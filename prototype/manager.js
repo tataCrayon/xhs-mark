@@ -30,7 +30,7 @@
       avatar: 'huapu', meta: '小红书号 lct0826，IP属地 山东',
       bio: '独立设计生产，主打天然石与性价比。\n关注配色、配绳和日常叠戴灵感。',
       note: '配线留 2cm 余量这条要照抄。发货只等一天，价格是同类里最狠的。',
-      tags: ['珠宝设计师', '值得长期跟'], last: '昨天', title: '花扑Huapu，安静的蓝调色', live: true
+      tags: ['珠宝设计师', '值得长期跟'], last: '昨天', title: '花扑Huapu · 安静的蓝调色', live: true
     },
     '白玉小铺': {
       avatar: 'baiyu', meta: '小红书号 baiyu_daily，IP属地 浙江',
@@ -165,7 +165,7 @@
   }
 
   function hint(count) {
-    if (state.query) return `命中 ${count} 篇 · Esc 清空`;
+    if (state.query) return `命中 ${count} 篇，按 Esc 清空`;
     if (state.filter === 'all') {
       const archived = cards().filter(card => card.dataset.archived === 'true').length;
       return archived ? `${count} 篇，含已归档 ${archived} 篇` : `${count} 篇`;
@@ -285,7 +285,7 @@
       also.hidden = !others.length;
       also.innerHTML = others.map(row => {
         const [, otherDirection] = pathParts(rowPath(row));
-        return `<button class="btn btn--text btn--sm acct__also-link" type="button" data-goto-path="${esc(rowPath(row))}">也在「${esc(otherDirection)}」下 · ${esc(row.dataset.count)} 篇</button>`;
+        return `<button class="btn btn--text btn--sm acct__also-link" type="button" data-goto-path="${esc(rowPath(row))}">也在「${esc(otherDirection)}」下，${esc(row.dataset.count)} 篇</button>`;
       }).join('');
     }
 
@@ -674,8 +674,8 @@
       const strong = summary.querySelector('strong');
       const parts = summary.querySelectorAll('span');
       if (strong) strong.textContent = `${facts.length} 篇笔记`;
-      if (parts[0]) parts[0].textContent = `${unique(rows().filter(row => row.dataset.select === 'account').map(row => row.dataset.name))} 个账号`;
-      if (parts[1]) parts[1].textContent = `${rows().filter(row => row.dataset.select === 'direction').length} 个方向`;
+      if (parts[0]) parts[0].textContent = `，${unique(rows().filter(row => row.dataset.select === 'account').map(row => row.dataset.name))} 个账号`;
+      if (parts[1]) parts[1].textContent = `，${rows().filter(row => row.dataset.select === 'direction').length} 个方向`;
     }
     return facts.length;
   }

@@ -28,47 +28,47 @@
     {
       id: 'n2',
       title: '素银叠戴的两种戴法',
-      owner: '花扑HUAPU',
+      owner: '花扑Huapu',
       meta: '2026-09-10 发布 · 山东',
       cover: './assets/img/note-suyin.jpg',
       alt: '手腕上叠戴的银色细手镯，冷调自然光',
       body: '素银最怕的是叠成一坨。两条不同粗细分开戴，中间留一根手指的距离，光从缝里进去才好看。\n\n细的那条戴靠近手腕的位置，粗的往上挪两厘米，视觉上拉长。冬天配毛衣也不打结。',
       tags: ['#素银', '#叠戴'],
       stats: ['♡ 1,206', '收藏 412', '评论 33'],
-      path: ['串珠领域', '做手链的', '花扑HUAPU'],
+      path: ['串珠领域', '做手链的', '花扑Huapu'],
       annotation: '细在上、粗在下这个顺序要记住，之前总是反着戴。',
       chips: ['配色参考'],
-      titleText: '花扑HUAPU · 素银叠戴'
+      titleText: '花扑Huapu · 素银叠戴'
     },
     {
       id: 'n1',
       title: '安静的蓝调色 淡淡的天空蓝',
-      owner: '花扑HUAPU',
+      owner: '花扑Huapu',
       meta: '2026-09-14 发布 · 山东',
       cover: './assets/img/note-lanjing.jpg',
       alt: '浅蓝色蓝水晶珠手链，被手指提起，暖木色桌面，桌上有一杯咖啡',
       body: '这串是今年最想复刻的一条。\n\n蓝晶是雾蓝色的，不是那种很冲的蓝，光下会偏一点点灰，配 0.3mm 的银线刚好。线留 2cm 余量绕两圈，手围 15 的姐妹直接照抄就行。\n\n视频里那条是同款，不是我拍得好，是石头本身就很安静。🌸',
       tags: ['#串珠', '#蓝水晶', '#手链搭配'],
       stats: ['♡ 2,418', '收藏 863', '评论 57'],
-      path: ['串珠领域', '做手链的', '花扑HUAPU'],
+      path: ['串珠领域', '做手链的', '花扑Huapu'],
       annotation: '她的配线留了 2cm 余量，耳环也能照抄。蓝晶和银线一起拍比单拍好看，下次找她要配色号。',
       chips: ['配色参考', '待复刻'],
-      titleText: '花扑HUAPU · 安静的蓝调色'
+      titleText: '花扑Huapu · 安静的蓝调色'
     },
     {
       id: 'n3',
       title: '和田白玉配绳收尾',
-      owner: '花扑HUAPU',
+      owner: '花扑Huapu',
       meta: '2026-09-02 发布 · 山东',
       cover: './assets/img/note-baiyu.jpg',
       alt: '白色和田玉珠手链配红绳，浅色亚麻布上',
       body: '白玉配红绳是干净的做法，但收尾最容易废。\n\n烧绳头的时候离珠子留出三毫米，烫完立刻按平，别让它鼓起来。收尾藏在最后一颗珠子的孔里，正面完全看不出来。',
       tags: ['#和田玉', '#配绳'],
       stats: ['♡ 986', '收藏 328', '评论 21'],
-      path: ['串珠领域', '做手链的', '花扑HUAPU'],
+      path: ['串珠领域', '做手链的', '花扑Huapu'],
       annotation: '',
       chips: ['待复刻'],
-      titleText: '花扑HUAPU · 和田白玉配绳'
+      titleText: '花扑Huapu · 和田白玉配绳'
     }
   ];
 
@@ -190,12 +190,12 @@
     }
     $('[data-reader-prev] .reader__pagelabel').hidden = !prev;
     $('[data-reader-next] .reader__pagelabel').hidden = !next;
-    setText('[data-reader-index]', `第 ${state.index + 1} / ${state.list.length} 篇 · 按 ← → 翻页`);
+    setText('[data-reader-index]', `第 ${state.index + 1} / ${state.list.length} 篇`);
   }
 
   function renderStatus(note) {
     const text = (state.annotations.get(note.id) || '').trim();
-    setText('[data-note-state]', text ? '已存 · 只在本机' : '自动保存 · 只在本机');
+    setText('[data-note-state]', text ? '已存在本机' : '自动保存在本机');
   }
 
   function renderEmpty() {
@@ -310,7 +310,7 @@
       // 自动保存已经在做了；⌘↵ 只是「现在就存」，给习惯按它的人一个确定感
       event.preventDefault();
       saver?.flush();
-      if (current() && UI.isTyping(event)) setText('[data-note-state]', '已存 · 只在本机');
+      if (current() && UI.isTyping(event)) setText('[data-note-state]', '已存在本机');
       return;
     }
     if (UI.isTyping(event) || event.altKey || UI.isMeta(event)) return;

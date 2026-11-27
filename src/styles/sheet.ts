@@ -384,12 +384,13 @@ export const SHEET = `
 .rn-mgr-page{min-height:100vh;background:var(--rn-canvas)}
 .rn-mgr-page .rn-topbar{background:var(--rn-paper-3);min-height:56px;padding:8px 24px;gap:16px}
 .rn-mgr-page .rn-wordmark{font-size:var(--rn-text-lg);letter-spacing:-.02em}
-.rn-mgr{display:grid;grid-template-columns:minmax(360px,1.05fr) minmax(320px,.85fr) minmax(440px,1.5fr);
+/* 方案 B（2026-11-27）：树 | 笔记网格（主角）| 右侧检查器（账号 / 分类 / 这条笔记） */
+.rn-mgr{display:grid;grid-template-columns:minmax(280px,320px) minmax(440px,1fr) minmax(300px,360px);
   gap:24px;align-items:start;max-width:2400px;margin:0 auto;padding:20px 24px 40px;
   background:transparent;color:var(--rn-ink)}
 /* 用户拖过分隔条之后（2026-11-23）：宽度改由 CSS 变量定，第三栏吃剩下的。
    分隔条自己占一格 10px，热区就在这一格里，不额外吃排版空隙。 */
-.rn-mgr--sized{grid-template-columns:var(--rn-col-tree) 10px var(--rn-col-account) 10px minmax(360px,1fr);
+.rn-mgr--sized{grid-template-columns:var(--rn-col-tree) 10px minmax(360px,1fr) 10px var(--rn-col-account);
   gap:0}
 .rn-split{position:relative;align-self:stretch;width:10px;cursor:col-resize;
   border:0;background:transparent;touch-action:none}
@@ -410,20 +411,35 @@ export const SHEET = `
   border-radius:var(--rn-radius-panel);background:var(--rn-paper-2);
   position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
 .rn-mgr__notes{min-width:0;padding:0 0 48px}
+/* 检查器里的「这条笔记」：和账号卡同一只盒子；主按钮在标题下，归档 / 删除在底部 */
+.rn-inspnote{min-width:0;display:flex;flex-direction:column;gap:var(--rn-space-md);padding:var(--rn-space-lg);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-panel);background:var(--rn-paper-2);
+  position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
+.rn-inspnote__back{align-self:flex-start;margin:calc(var(--rn-space-xs) * -1) 0 0 calc(var(--rn-space-xs) * -1)}
+.rn-inspnote__head{display:grid;grid-template-columns:72px minmax(0,1fr);gap:var(--rn-space-md);align-items:start}
+.rn-inspnote__cover{width:72px;aspect-ratio:3/4;object-fit:cover;border-radius:var(--rn-radius-input);background:var(--rn-paper-3)}
+.rn-inspnote__cover--blank{display:grid;place-items:center;color:var(--rn-accent);font-weight:600;background:var(--rn-accent-soft)}
+.rn-inspnote__title{margin:0;font-size:var(--rn-text-lg);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.rn-inspnote__meta{margin:var(--rn-space-2xs) 0 0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
+.rn-inspnote__tab{margin:0;font-size:var(--rn-text-sm);font-weight:500;overflow-wrap:anywhere}
+.rn-inspnote__foot{display:flex;align-items:center;margin-top:auto;padding-top:var(--rn-space-md);border-top:1px solid var(--rn-rule)}
+.rn-profile__actions-gap{flex:1}
+.rn-notecard.is-selected{outline:2px solid var(--rn-accent);outline-offset:2px}
 .rn-mgr__head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
   margin:0 0 8px;padding:0 4px}
 .rn-mgr__head h2{margin:0;font-size:var(--rn-text-sm);font-weight:600}
 .rn-mgr__head h1{margin:0;font-size:var(--rn-text-xl);font-weight:600}
 .rn-mgr__head span{color:var(--rn-muted);font-size:var(--rn-text-xs)}
 @media (max-width:87.5rem){
-  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(340px,1.1fr) minmax(300px,.9fr);
-    grid-template-areas:"tree account" "tree notes";align-items:start;gap:24px}
+  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(280px,320px) minmax(0,1fr);
+    grid-template-areas:"tree notes" "insp insp";align-items:start;gap:24px}
   .rn-mgr__tree{grid-area:tree}
-  .rn-mgr__account{grid-area:account;position:static;max-height:none}
   .rn-mgr__notes{grid-area:notes;padding-bottom:24px}
+  .rn-mgr__account,.rn-inspnote{grid-area:insp;position:static;max-height:none}
+  .rn-mgr .rn-split{display:none}
 }
 @media (max-width:60rem){
-  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(0,1fr);grid-template-areas:"tree" "account" "notes";padding:16px}
+  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(0,1fr);grid-template-areas:"tree" "notes" "insp";padding:16px}
   .rn-mgr__tree{position:static;max-height:none;overflow:visible}
 }
 

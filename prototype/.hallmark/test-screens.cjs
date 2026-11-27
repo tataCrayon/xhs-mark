@@ -180,14 +180,14 @@ function check(name, ok, detail) {
   check('阅读器：一个返回、没有移动下拉、没有第二个管理页出口', chrome.back === 1 && chrome.selects === 0 && chrome.manager === 0 && !chrome.move && chrome.save === 0, chrome);
   check('阅读器：面包屑三级都能点并带定位目标', chrome.crumbLinks.length === 3 && chrome.crumbLinks.every(Boolean), chrome.crumbLinks);
 
-  // 批注自动保存：停手 600ms 就存，状态一行「已存 · 只在本机」，翻走再翻回来还在
+  // 批注自动保存：停手 600ms 就存，状态一行「已存在本机」，翻走再翻回来还在
   await page.focus('#reader-note');
   await page.evaluate(() => { document.querySelector('#reader-note').value = ''; });
   await page.keyboard.type('新写的批注');
   const typing = await text('[data-note-state]');
   await new Promise(resolve => setTimeout(resolve, 900));
   const autosaved = await text('[data-note-state]');
-  check('阅读器：批注停手后自动保存', /正在存/.test(typing) && autosaved === '已存 · 只在本机', { typing, autosaved });
+  check('阅读器：批注停手后自动保存', /正在存/.test(typing) && autosaved === '已存在本机', { typing, autosaved });
   await page.evaluate(() => document.body.focus());
   await click('[data-reader-next]');
   await click('[data-reader-prev]');
@@ -289,7 +289,7 @@ function check(name, ok, detail) {
     path: document.querySelector('[data-capture-chosen]')?.textContent
   }));
   check('注入层：点收藏按钮展开面板', panel.open, panel);
-  check('注入层：笔记归属锁在这个号下面、没有可选列表', panel.radios === 0 && panel.path === '串珠领域 / 做手链的 / 花扑HUAPU', panel);
+  check('注入层：笔记归属锁在这个号下面、没有可选列表', panel.radios === 0 && panel.path === '串珠领域 / 做手链的 / 花扑Huapu', panel);
 
   // 左侧 1 / 2 目录 + 右侧一次只显示一步：默认停在第一步，第二步还不露脸
   const stepper = await page.evaluate(() => ({
@@ -307,7 +307,7 @@ function check(name, ok, detail) {
     stepper.nav.length === 2 && stepper.nav[0].current && stepper.nav[1].state === '随后'
     && stepper.step2Hidden && stepper.prevOff && !stepper.nextOn, stepper);
   check('注入层：笔记默认落在这个号下面',
-    stepper.home === '串珠领域 / 做手链的 / 花扑HUAPU', stepper);
+    stepper.home === '串珠领域 / 做手链的 / 花扑Huapu', stepper);
 
   // v0.7：每一步底栏只露出一个实心按钮——第 1 步是「下一步」，第 2 步是「收进红笺」
   const footOf = () => page.evaluate(() => {
@@ -330,9 +330,11 @@ function check(name, ok, detail) {
     state: document.querySelector('[data-step-state="account"]').textContent.trim(),
     dest: document.querySelector('[data-capture-dest]').hidden === false
   }));
-  check('注入层：下一步收下这个号、才露出第 2 步（底栏写明归到哪）',
+  // 下一步只是「认好」：号和笔记在「收进红笺」时一起落库（与扩展实现一致）；认好不弹提示（gate 16）
+  const toastsAfterNext = await page.evaluate(() => document.querySelector('[data-toasts]')?.textContent || '');
+  check('注入层：下一步认好这个号、才露出第 2 步（底栏写明归到哪），不弹提示',
     stepped.step1Hidden && !stepped.step2Hidden && !stepped.prevOff
-    && stepped.state.includes('已收进') && stepped.dest, stepped);
+    && stepped.state.includes('已认好') && stepped.dest && !toastsAfterNext.includes('收进'), { stepped, toastsAfterNext });
   const foot2 = await footOf();
   check('注入层：第 2 步只有一个实心按钮「收进红笺」，左边是上一步',
     foot2.solid.length === 1 && foot2.solid[0] === '收进红笺'
@@ -349,7 +351,7 @@ function check(name, ok, detail) {
     path: document.querySelector('[data-capture-chosen]')?.textContent.trim(),
     signature: document.querySelector('[data-signature-title]')?.textContent.trim()
   }));
-  check('注入层：第 1 步换方向，笔记跟着号走到新方向', repicked.path === '串珠领域 / 中国风 / 花扑HUAPU', repicked);
+  check('注入层：第 1 步换方向，笔记跟着号走到新方向', repicked.path === '串珠领域 / 中国风 / 花扑Huapu', repicked);
   await click('[data-back-account]');
   check('注入层：「回第 1 步改」能回到第 1 步',
     await page.evaluate(() => !document.querySelector('[data-account-stage]').hidden), '');
@@ -370,21 +372,21 @@ function check(name, ok, detail) {
     toast: document.querySelector('[data-toasts]')?.textContent || '',
   }));
   check('注入层：收藏后面板收起、按钮变成已收进并提示归类',
-    !captured.open && captured.fab.includes('已收进红笺') && captured.toast.includes('中国风 / 花扑HUAPU'), captured);
+    !captured.open && captured.fab.includes('已收进红笺') && captured.toast.includes('中国风 / 花扑Huapu'), captured);
   const afterSave = await page.evaluate(() => ({
     inline: document.querySelector('[data-inline-save]').textContent.trim(),
     title: document.title,
     undo: [...document.querySelectorAll('[data-toasts] .toast__action')].map(node => node.textContent.trim())
   }));
   check('注入层：作者行入口也变「已收进红笺」，标签页标题真的改了，回执带撤销',
-    afterSave.inline === '已收进红笺' && afterSave.title.startsWith('花扑HUAPU · ') && afterSave.undo.includes('撤销'), afterSave);
+    afterSave.inline === '已收进红笺' && afterSave.title.startsWith('花扑Huapu · ') && afterSave.undo.includes('撤销'), afterSave);
   await page.evaluate(() => [...document.querySelectorAll('[data-toasts] .toast__action')].find(node => node.textContent.trim() === '撤销').click());
   const undone = await page.evaluate(() => ({
     inline: document.querySelector('[data-inline-save]').textContent.trim(),
     title: document.title
   }));
   check('注入层：撤销后入口回到「收进红笺」、标签页标题还原',
-    undone.inline === '收进红笺' && !undone.title.startsWith('花扑HUAPU · '), undone);
+    undone.inline === '收进红笺' && !undone.title.startsWith('花扑Huapu · '), undone);
 
   await page.reload({ waitUntil: 'networkidle0' });
   check('注入层：重开页面仍记得上次的方向',
@@ -412,6 +414,25 @@ function check(name, ok, detail) {
 
   await page.keyboard.press('Escape');
   check('注入层：Esc 收起面板', await page.evaluate(() => document.querySelector('[data-capture]').hidden === true), '');
+
+  /* ================= 注入层 · 身份的两种退化态（Hallmark audit 2026-11-27） ================= */
+  for (const kind of ['loading', 'unreadable']) {
+    await go(`inject.html?state=${kind}`);
+    const degraded = await page.evaluate(k => ({
+      identityHidden: document.querySelector('[data-identity]').hidden,
+      shown: !document.querySelector(k === 'loading' ? '[data-identity-loading]' : '[data-identity-unreadable]').hidden,
+      nextDisabled: document.querySelector('[data-step-next]').disabled,
+      why: document.querySelector('[data-step-next]').title,
+      preview: document.querySelector('[data-signature-title]').textContent.trim()
+    }), kind);
+    check(`注入层：${kind === 'loading' ? '正在认作者' : '认不出作者'}时不猜——下一步禁用并写明原因，标题预览不出现猜的名字`,
+      degraded.identityHidden && degraded.shown && degraded.nextDisabled && degraded.why.length > 0
+      && !degraded.preview.includes('Huapu'), degraded);
+  }
+  await click('[data-identity-manual]');
+  check('注入层：认不出时「手动填账号」打开更正表单并恢复下一步',
+    await page.evaluate(() => !document.querySelector('[data-identity-form]').hidden
+      && !document.querySelector('[data-step-next]').disabled), '');
 
   /* ================= 注入层 · 账号主页（2026-11-22 补充场景） ================= */
   await go('inject.html');

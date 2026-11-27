@@ -725,7 +725,7 @@
   gap: var(--space-sm);
   align-content: start;
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-card);
   background: var(--color-paper);
 }
@@ -772,7 +772,7 @@
   gap: var(--space-xs);
   align-items: start;
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-card);
   background: var(--color-paper);
 }
@@ -984,8 +984,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-input);
   background: var(--color-paper-2);
 }
 
@@ -1222,7 +1221,6 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .tree-card {
   padding: var(--space-sm);
-  border: 1px solid var(--color-rule);
   border-radius: var(--radius-card);
   background: var(--color-paper-2);
 }
@@ -1234,7 +1232,6 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .recents {
   padding: var(--space-sm);
-  border: 1px solid var(--color-rule);
   border-radius: var(--radius-card);
   background: var(--color-paper-2);
 }
@@ -1561,7 +1558,6 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 /* ---------- identity: a visible default guess, correctable in one step ---------- */
 .identity {
   padding: var(--space-md);
-  border: 1px solid var(--color-rule);
   border-radius: var(--radius-card);
   background: var(--color-paper-2);
 }
@@ -1644,11 +1640,13 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 /* ---------- the note step's read-only detail: the whole note, not an excerpt ----------
  * 用户原话「笔记详情页做大一点，内容全一点，不然会忘记做了什么了」：封面放大到能认出图，
  * 正文整段照排（不截断、保留分段），话题和发布时间都在；全部只读，红笺不改写页面上的任何字段。 */
+/* 原文是「别人的内容」：一张纸，带接触影；我的字段在旁边的井里。和井分开配方（F7） */
 .note-detail {
   min-width: 0;
   padding: var(--space-md);
   border-radius: var(--radius-card);
-  background: var(--color-paper-2);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
 }
 .note-detail__top { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--space-md); align-items: start; }
 .note-detail__cover {
@@ -1846,7 +1844,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .sheet__stage {
   padding: var(--space-lg);
-  border: 1px solid var(--color-rule);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-card);
   background: var(--color-paper);
   box-shadow: var(--shadow-raised);

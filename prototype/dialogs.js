@@ -140,7 +140,7 @@
         return;
       }
       setRow('delete-account', true, '已删除');
-      undoable('已删除「花扑HUAPU」和 4 篇笔记', () => setRow('delete-account', false));
+      undoable('已删除「花扑Huapu」和 4 篇笔记', () => setRow('delete-account', false));
     },
     deleteDomain() {
       setRow('delete-domain', true, '已删除');
@@ -160,9 +160,9 @@
   wires['delete-account'] = (root, ctx) => {
     const data = ctx.data || {};
     if (data.bulk) {
-      $('[data-slot="title"]', root).textContent = '删除这 2 个账号？';
-      $('[data-slot="lose"]', root).textContent = '11 篇笔记、6 条批注';
-      $('[data-slot="confirm"]', root).textContent = '删除 2 个账号和 11 篇笔记';
+      $('[data-part="title"]', root).textContent = '删除这 2 个账号？';
+      $('[data-part="lose"]', root).textContent = '11 篇笔记、6 条批注';
+      $('[data-part="confirm"]', root).textContent = '删除 2 个账号和 11 篇笔记';
     }
     $('[data-confirm]', root).addEventListener('click', () => {
       ctx.close();
@@ -290,7 +290,7 @@
     button.addEventListener('click', () => {
       const picked = radios.find(radio => radio.checked);
       ctx.close();
-      undoable(`已把「花扑HUAPU」和 4 篇笔记移到 ${picked.value}`);
+      undoable(`已把「花扑Huapu」和 4 篇笔记移到 ${picked.value}`);
     });
   };
 
@@ -345,8 +345,8 @@
   const SAMPLE = {
     app: '红笺',
     version: 1,
-    tree: [{ name: '串珠领域', directions: [{ name: '做手链的', accounts: [{ owner: '花扑HUAPU', notes: ['n1'] }] }] }],
-    notes: [{ id: 'n1', title: '安静的蓝调色 淡淡的天空蓝', owner: '花扑HUAPU', domain: '串珠领域', direction: '做手链的', tags: ['配色参考'] }]
+    tree: [{ name: '串珠领域', directions: [{ name: '做手链的', accounts: [{ owner: '花扑Huapu', notes: ['n1'] }] }] }],
+    notes: [{ id: 'n1', title: '安静的蓝调色 淡淡的天空蓝', owner: '花扑Huapu', domain: '串珠领域', direction: '做手链的', tags: ['配色参考'] }]
   };
 
   function validate(model) {
@@ -430,14 +430,14 @@
     root.addEventListener('change', () => {
       status.textContent = '正在存…';
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => { status.textContent = '已存 · 只存在本机'; }, 400);
+      timer = window.setTimeout(() => { status.textContent = '已存在本机'; }, 400);
     });
     $('[data-demo-settings-done]', root).addEventListener('click', () => {
       const limit = $('input[type="number"]', root).value;
       const rewrite = $('[data-setting="rewrite"]', root).checked;
       const identify = $('[data-setting="identify"]', root).checked;
       const archive = $('select', root).value.split('（')[0];
-      if (!ctx.modal) UI.toast(`当前设置：最多 ${limit} 页 · ${archive} · 改标题${rewrite ? '开' : '关'} · 认账号${identify ? '开' : '关'}`);
+      if (!ctx.modal) UI.toast(`当前设置：最多 ${limit} 页，${archive}，改标题${rewrite ? '开' : '关'}，认账号${identify ? '开' : '关'}`);
     });
   };
 
@@ -449,12 +449,12 @@
 
   const MENU_ACTIONS = {
     open: () => UI.openOriginal(true),
-    'open-profile': () => UI.toast('已切到「花扑HUAPU」的主页标签页'),
+    'open-profile': () => UI.toast('已切到「花扑Huapu」的主页标签页'),
     tag: () => openModal('tags'),
     annotate: () => UI.toast('在阅读器里打开了这篇的批注栏'),
     copy: () => UI.toast('已复制链接'),
     archive: () => actions.archiveNote(),
-    'archive-all': () => undoable('已归档「花扑HUAPU」的 4 篇笔记'),
+    'archive-all': () => undoable('已归档「花扑Huapu」的 4 篇笔记'),
     delete: () => actions.deleteNote(),
     move: () => openModal('move'),
     rename: () => openModal('rename'),

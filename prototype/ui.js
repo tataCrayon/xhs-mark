@@ -197,7 +197,7 @@
   }
 
   /* ---------- 自动保存（DESIGN-SYSTEM §8）：停手 600ms 或失焦就存，状态写进 statusEl ---------- */
-  function autosave(field, statusEl, onSave, idle = '自动保存 · 只在本机') {
+  function autosave(field, statusEl, onSave, idle = '自动保存在本机') {
     if (!field) return;
     let timer = 0;
     let last = field.value;
@@ -206,7 +206,7 @@
       if (field.value === last) return;
       last = field.value;
       onSave?.(field.value);
-      if (statusEl) statusEl.textContent = '已存 · 只在本机';
+      if (statusEl) statusEl.textContent = '已存在本机';
     };
     field.addEventListener('input', () => {
       if (statusEl) statusEl.textContent = '正在存…';

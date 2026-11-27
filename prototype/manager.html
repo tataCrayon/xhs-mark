@@ -45,6 +45,8 @@
 
 <!-- 「数据」菜单：导入导出这类一个月用一次的动作收在这里，清空排最后、标红。 -->
 <div class="menu menu--float" role="menu" aria-label="数据" data-data-list hidden>
+  <button class="menu__item menu__item--narrow" type="button" role="menuitem" data-sweep-menu>归纳打开中的页面</button>
+  <div class="menu__sep menu__item--narrow" role="separator"></div>
   <button class="menu__item" type="button" role="menuitem" data-import>导入 JSON…</button>
   <button class="menu__item" type="button" role="menuitem" data-export>导出 JSON</button>
   <button class="menu__item" type="button" role="menuitem" data-export-md>导出 Markdown</button>
@@ -57,7 +59,7 @@
   <section class="workbench__tree navigator" aria-labelledby="navigator-title">
     <header class="navigator__head">
       <h2 class="navigator__title" id="navigator-title">内容导航</h2>
-      <p class="navigator__summary"><strong>12 篇笔记</strong><span>6 个账号</span><span>6 个方向</span></p>
+      <p class="navigator__summary"><strong>12 篇笔记</strong><span>，6 个账号</span><span>，6 个方向</span></p>
     </header>
     <div class="navigator__tools" role="toolbar" aria-label="树的操作">
       <button class="btn btn--text btn--sm" type="button" data-add-account>
@@ -111,7 +113,7 @@
                         <img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="28" height="28">
                         <span class="node__body">
                           <span class="node__titleline">
-                            <span class="node__name">花扑<small class="brand-suffix">Huapu</small></span>
+                            <span class="node__name">花扑Huapu</span>
                             <span class="node__live" title="2 个标签页开着"><span class="visually-hidden">2 个标签页开着</span></span>
                             <span class="node__badge">4 篇</span>
                           </span>
@@ -322,7 +324,7 @@
                         <img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="28" height="28">
                         <span class="node__body">
                           <span class="node__titleline">
-                            <span class="node__name">花扑<small class="brand-suffix">Huapu</small></span>
+                            <span class="node__name">花扑Huapu</span>
                             <span class="node__badge">1 篇</span>
                           </span>
                         </span>
@@ -472,103 +474,6 @@
     </div>
   </section>
 
-  <!-- 中栏：选中账号时是账号卡，选中领域 / 方向时是分类卡。两张卡同一套骨架：
-       身份 → 去处 → 位置 → 本地事实 → 我写的东西 → 管理（删除排最后）。 -->
-  <aside class="workbench__account acct" aria-label="账号详情" data-account-panel>
-    <header class="acct__head">
-      <img class="avatar acct__avatar" src="./assets/img/avatar-huapu.jpg" alt="花扑Huapu 的头像" width="56" height="56" data-account-avatar>
-      <span class="avatar acct__avatar avatar--text" data-account-avatar-text hidden>花</span>
-      <div class="acct__id">
-        <h2 class="acct__name" data-account-name>花扑Huapu</h2>
-        <p class="acct__meta" data-account-meta>小红书号 lct0826，IP属地 山东</p>
-      </div>
-    </header>
-
-    <div class="acct__open">
-      <a class="btn btn--quiet btn--sm" href="./reader.html?account=%E8%8A%B1%E6%89%91Huapu" data-account-home>看主页</a>
-      <button class="btn btn--text btn--sm" type="button" data-account-original title="原页签开着就切过去，关了才新开">打开原页</button>
-    </div>
-
-    <section class="acct__where" aria-labelledby="acct-where-title">
-      <h3 class="acct__h" id="acct-where-title">放在</h3>
-      <div class="acct__where-row">
-        <p class="acct__path" data-account-path>串珠领域 / 做手链的</p>
-        <button class="btn btn--quiet btn--sm" type="button" data-account-move>换方向…</button>
-      </div>
-      <p class="acct__also" data-account-also hidden></p>
-    </section>
-
-    <p class="acct__bio" data-account-bio>独立设计生产，主打天然石与性价比。
-关注配色、配绳和日常叠戴灵感。</p>
-
-    <dl class="acct__facts" data-account-stats>
-      <div><dt>收进红笺</dt><dd><b>5 篇</b></dd></div>
-      <div><dt>我写的批注</dt><dd><b>2 条</b></dd></div>
-      <div><dt>最近收藏</dt><dd><b>昨天</b></dd></div>
-    </dl>
-
-    <section class="acct__sec" aria-labelledby="acct-tags-title">
-      <h3 class="acct__h" id="acct-tags-title">标签</h3>
-      <div class="acct__chips" data-account-tags>
-        <button class="chip acct__chip" type="button" aria-label="去掉标签 珠宝设计师">珠宝设计师<span aria-hidden="true">×</span></button>
-        <button class="chip acct__chip" type="button" aria-label="去掉标签 值得长期跟">值得长期跟<span aria-hidden="true">×</span></button>
-        <label class="visually-hidden" for="acct-tag-input">给账号加标签</label>
-        <input class="chip-input" id="acct-tag-input" type="text" placeholder="+ 标签" autocomplete="off" data-account-tag-input>
-      </div>
-    </section>
-
-    <section class="acct__sec" aria-labelledby="acct-note-title">
-      <div class="acct__sec-head">
-        <h3 class="acct__h" id="acct-note-title">我的批注</h3>
-        <span class="acct__status" data-account-note-status>自动保存 · 只在本机</span>
-      </div>
-      <label class="visually-hidden" for="acct-note">给这个账号的批注</label>
-      <textarea class="input acct__note" id="acct-note" rows="3" placeholder="比如：配线留 2cm 余量这条要照抄" data-account-note>配线留 2cm 余量这条要照抄。发货只等一天，价格是同类里最狠的。</textarea>
-    </section>
-
-    <section class="acct__sec" aria-labelledby="acct-tab-title">
-      <div class="acct__sec-head">
-        <h3 class="acct__h" id="acct-tab-title">标签页标题</h3>
-        <span class="acct__status"><i class="live-dot" aria-hidden="true"></i>主页开着</span>
-      </div>
-      <dl class="acct__swap">
-        <div><dt>现在</dt><dd>小红书 - 你的生活兴趣社区</dd></div>
-        <div><dt>改成</dt><dd class="is-write" data-tab-title>花扑Huapu，安静的蓝调色</dd></div>
-      </dl>
-      <button class="btn btn--quiet btn--sm acct__swap-btn" type="button" data-tab-write>改标题</button>
-    </section>
-
-    <footer class="acct__foot" aria-label="管理这个账号">
-      <button class="btn btn--text btn--sm" type="button" data-account-rename>改名</button>
-      <button class="btn btn--text btn--sm" type="button" data-account-archive>归档 4 篇</button>
-      <span class="acct__foot-gap"></span>
-      <button class="btn btn--danger-text btn--sm" type="button" data-account-delete>删除账号…</button>
-    </footer>
-  </aside>
-
-  <aside class="workbench__account acct acct--scope" aria-label="分类概览" data-scope-panel hidden>
-    <header class="acct__head acct__head--scope">
-      <div class="acct__id">
-        <h2 class="acct__name" data-scope-name>串珠领域</h2>
-        <p class="acct__meta" data-scope-meta>这个领域下有 4 个方向、5 个账号、9 篇笔记</p>
-      </div>
-    </header>
-    <section class="acct__sec acct__sec--first" aria-labelledby="scope-list-title">
-      <div class="acct__sec-head">
-        <h3 class="acct__h" id="scope-list-title" data-scope-list-title>下面的方向</h3>
-        <button class="btn btn--text btn--sm" type="button" data-scope-new>新建方向</button>
-      </div>
-      <ul class="scope__list" data-scope-list></ul>
-    </section>
-    <footer class="acct__foot" aria-label="管理这个分类">
-      <button class="btn btn--text btn--sm" type="button" data-scope-rename>改名</button>
-      <button class="btn btn--text btn--sm" type="button" data-scope-archive>归档 9 篇</button>
-      <span class="acct__foot-gap"></span>
-      <button class="btn btn--danger-text btn--sm" type="button" data-scope-delete>删除领域…</button>
-    </footer>
-  </aside>
-
-  <!-- 右栏：笔记。整张卡就是「阅读」的唯一入口；卡上的 ⋯ 只放整理动作。 -->
   <section class="workbench__notes" aria-label="收藏的笔记" id="recent-notes">
     <header class="notes__head">
       <nav class="notes__crumb" aria-label="当前位置" data-selection-path></nav>
@@ -582,7 +487,7 @@
           <button class="seg__btn" type="button"><span data-seg-label>我标注过的</span><span class="seg__count" data-seg-count>5</span></button>
           <button class="seg__btn" type="button"><span data-seg-label>全部收藏</span><span class="seg__count" data-seg-count>12</span></button>
         </div>
-        <p class="notes__sort">按收藏时间 · 新的在前</p>
+        <p class="notes__sort">新收藏的在前</p>
       </div>
     </header>
 
@@ -725,6 +630,165 @@
     <p class="notes__foot" data-notes-foot>以上是这里的全部 4 篇。</p>
   </section>
 
+  <!-- 右栏：检查器。选中账号看账号，选中一条笔记卡就看这条笔记：同一列、同一套骨架，
+       主按钮永远在标题下面，归档 / 删除永远在底部（DESIGN-SYSTEM §7）。 -->
+  <div class="workbench__insp" role="region" aria-label="检查器">
+    <nav class="insp__tabs" role="tablist" aria-label="看哪个">
+      <button class="insp__tab is-on" type="button" role="tab" aria-selected="true" data-insp-tab="owner" data-insp-owner-tab>花扑Huapu</button>
+      <button class="insp__tab" type="button" role="tab" aria-selected="false" data-insp-tab="note" data-insp-note-tab disabled title="先点一张笔记卡">这条笔记</button>
+    </nav>
+
+  <!-- 中栏：选中账号时是账号卡，选中领域 / 方向时是分类卡。两张卡同一套骨架：
+       身份 → 去处 → 位置 → 本地事实 → 我写的东西 → 管理（删除排最后）。 -->
+  <aside class="workbench__account acct" aria-label="账号详情" data-account-panel>
+    <header class="acct__head">
+      <img class="avatar acct__avatar" src="./assets/img/avatar-huapu.jpg" alt="花扑Huapu 的头像" width="56" height="56" data-account-avatar>
+      <span class="avatar acct__avatar avatar--text" data-account-avatar-text hidden>花</span>
+      <div class="acct__id">
+        <h2 class="acct__name" data-account-name>花扑Huapu</h2>
+        <p class="acct__meta" data-account-meta>小红书号 lct0826，IP属地 山东</p>
+      </div>
+    </header>
+
+    <div class="acct__open">
+      <a class="btn btn--quiet btn--sm" href="./reader.html?account=%E8%8A%B1%E6%89%91Huapu" data-account-home>看主页</a>
+      <button class="btn btn--text btn--sm" type="button" data-account-original title="原页签开着就切过去，关了才新开">打开原页</button>
+    </div>
+
+    <section class="acct__where" aria-labelledby="acct-where-title">
+      <h3 class="acct__h" id="acct-where-title">放在</h3>
+      <div class="acct__where-row">
+        <p class="acct__path" data-account-path>串珠领域 / 做手链的</p>
+        <button class="btn btn--quiet btn--sm" type="button" data-account-move>换方向…</button>
+      </div>
+      <p class="acct__also" data-account-also hidden></p>
+    </section>
+
+    <p class="acct__bio" data-account-bio>独立设计生产，主打天然石与性价比。
+关注配色、配绳和日常叠戴灵感。</p>
+
+    <dl class="acct__facts" data-account-stats>
+      <div><dt>收进红笺</dt><dd><b>5 篇</b></dd></div>
+      <div><dt>我写的批注</dt><dd><b>2 条</b></dd></div>
+      <div><dt>最近收藏</dt><dd><b>昨天</b></dd></div>
+    </dl>
+
+    <section class="acct__sec" aria-labelledby="acct-tags-title">
+      <h3 class="acct__h" id="acct-tags-title">标签</h3>
+      <div class="acct__chips" data-account-tags>
+        <button class="chip acct__chip" type="button" aria-label="去掉标签 珠宝设计师">珠宝设计师<span aria-hidden="true">×</span></button>
+        <button class="chip acct__chip" type="button" aria-label="去掉标签 值得长期跟">值得长期跟<span aria-hidden="true">×</span></button>
+        <label class="visually-hidden" for="acct-tag-input">给账号加标签</label>
+        <input class="chip-input" id="acct-tag-input" type="text" placeholder="+ 标签" autocomplete="off" data-account-tag-input>
+      </div>
+    </section>
+
+    <section class="acct__sec" aria-labelledby="acct-note-title">
+      <div class="acct__sec-head">
+        <h3 class="acct__h" id="acct-note-title">我的批注</h3>
+        <span class="acct__status" data-account-note-status>自动保存在本机</span>
+      </div>
+      <label class="visually-hidden" for="acct-note">给这个账号的批注</label>
+      <textarea class="input acct__note" id="acct-note" rows="3" placeholder="比如：配线留 2cm 余量这条要照抄" data-account-note>配线留 2cm 余量这条要照抄。发货只等一天，价格是同类里最狠的。</textarea>
+    </section>
+
+    <section class="acct__sec" aria-labelledby="acct-tab-title">
+      <div class="acct__sec-head">
+        <h3 class="acct__h" id="acct-tab-title">标签页标题</h3>
+        <span class="acct__status"><i class="live-dot" aria-hidden="true"></i>主页开着</span>
+      </div>
+      <dl class="acct__swap">
+        <div><dt>现在</dt><dd>小红书 - 你的生活兴趣社区</dd></div>
+        <div><dt>改成</dt><dd class="is-write" data-tab-title>花扑Huapu · 安静的蓝调色</dd></div>
+      </dl>
+      <button class="btn btn--quiet btn--sm acct__swap-btn" type="button" data-tab-write>改标题</button>
+    </section>
+
+    <footer class="acct__foot" aria-label="管理这个账号">
+      <button class="btn btn--text btn--sm" type="button" data-account-rename>改名</button>
+      <button class="btn btn--text btn--sm" type="button" data-account-archive>归档 4 篇</button>
+      <span class="acct__foot-gap"></span>
+      <button class="btn btn--danger-text btn--sm" type="button" data-account-delete>删除账号…</button>
+    </footer>
+  </aside>
+
+  <aside class="workbench__account acct acct--scope" aria-label="分类概览" data-scope-panel hidden>
+    <header class="acct__head acct__head--scope">
+      <div class="acct__id">
+        <h2 class="acct__name" data-scope-name>串珠领域</h2>
+        <p class="acct__meta" data-scope-meta>这个领域下有 4 个方向、5 个账号、9 篇笔记</p>
+      </div>
+    </header>
+    <section class="acct__sec acct__sec--first" aria-labelledby="scope-list-title">
+      <div class="acct__sec-head">
+        <h3 class="acct__h" id="scope-list-title" data-scope-list-title>下面的方向</h3>
+        <button class="btn btn--text btn--sm" type="button" data-scope-new>新建方向</button>
+      </div>
+      <ul class="scope__list" data-scope-list></ul>
+    </section>
+    <footer class="acct__foot" aria-label="管理这个分类">
+      <button class="btn btn--text btn--sm" type="button" data-scope-rename>改名</button>
+      <button class="btn btn--text btn--sm" type="button" data-scope-archive>归档 9 篇</button>
+      <span class="acct__foot-gap"></span>
+      <button class="btn btn--danger-text btn--sm" type="button" data-scope-delete>删除领域…</button>
+    </footer>
+  </aside>
+
+    <!-- 这条笔记：点卡片进来，改的是这一条，不是整个号 -->
+    <section class="inspnote" aria-label="这条笔记" data-note-inspector hidden>
+      <div class="inspnote__head">
+        <img class="inspnote__cover" src="./assets/img/note-lanjing.jpg" alt="" width="72" height="96" data-insp-cover>
+        <div class="inspnote__id">
+          <h2 class="inspnote__title" data-insp-title>安静的蓝调色 淡淡的天空蓝</h2>
+          <p class="inspnote__meta" data-insp-meta>花扑Huapu，昨天收</p>
+        </div>
+      </div>
+
+      <div class="inspnote__acts">
+        <button class="btn btn--sm" type="button" data-insp-original>打开原页</button>
+        <a class="btn btn--quiet btn--sm" href="./reader.html?note=n1" data-insp-read>阅读</a>
+      </div>
+
+      <section class="inspnote__sec" aria-labelledby="insp-note-annot">
+        <div class="inspnote__sec-head">
+          <h3 class="acct__h" id="insp-note-annot">我的批注</h3>
+          <span class="acct__status" data-insp-annot-status>自动保存在本机</span>
+        </div>
+        <label class="visually-hidden" for="insp-note-text">这条笔记的批注</label>
+        <textarea class="input inspnote__note" id="insp-note-text" rows="3" placeholder="边读边记：配色、做法、要抄的细节…" data-insp-annot></textarea>
+      </section>
+
+      <section class="inspnote__sec" aria-labelledby="insp-note-tags">
+        <h3 class="acct__h" id="insp-note-tags">标签</h3>
+        <div class="acct__chips" data-insp-tags>
+          <label class="visually-hidden" for="insp-tag-input">给这条笔记加标签</label>
+          <input class="chip-input" id="insp-tag-input" type="text" placeholder="+ 标签" autocomplete="off" data-insp-tag-input>
+        </div>
+      </section>
+
+      <section class="inspnote__sec" aria-labelledby="insp-note-tab">
+        <h3 class="acct__h" id="insp-note-tab">标签页</h3>
+        <p class="inspnote__tab" data-insp-tab-state="drifted">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span data-insp-tab-text>页签开着，标题被网页换掉了</span>
+          <button class="btn btn--text btn--sm" type="button" data-insp-tab-fix>改回红笺标题</button>
+        </p>
+        <dl class="acct__swap inspnote__swap">
+          <div><dt>现在</dt><dd data-insp-tab-now>小红书 - 你的生活兴趣社区</dd></div>
+          <div><dt>改成</dt><dd class="is-write" data-insp-tab-title>花扑Huapu · 安静的蓝调色</dd></div>
+        </dl>
+      </section>
+
+      <footer class="acct__foot inspnote__foot" aria-label="管理这条笔记">
+        <button class="btn btn--text btn--sm" type="button" data-insp-archive>归档</button>
+        <span class="acct__foot-gap"></span>
+        <button class="btn btn--danger-text btn--sm" type="button" data-insp-delete>删除…</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- 右栏：笔记。整张卡就是「阅读」的唯一入口；卡上的 ⋯ 只放整理动作。 -->
+
 </div>
 
 <!-- 收纳箱：「归纳打开中的页面」得到的草稿。草稿不进树，逐条决定收进还是去掉。 -->
@@ -732,7 +796,7 @@
   <header class="inbox__head">
     <div>
       <h1 class="notes__title" id="inbox-title">收纳箱</h1>
-      <p class="notes__hint" data-inbox-hint>3 条草稿 · 去掉的页面下次归纳不会再出现</p>
+      <p class="notes__hint" data-inbox-hint>3 条草稿。去掉的页面下次归纳不会再出现</p>
     </div>
     <button class="btn" type="button" data-inbox-all>按建议全部收进</button>
   </header>

@@ -17,10 +17,10 @@
   <header class="topbar">
     <p class="brand">红笺</p>
     <span class="topbar__spacer"></span>
-    <span class="toolbar__label">注入层原型 · 宿主页为模拟</span>
+    <span class="toolbar__label">注入层原型：宿主页是模拟的</span>
   </header>
 
-  <!-- ============ 场景一 · 笔记详情页 ============ -->
+  <!-- ============ 场景一：笔记详情页 ============ -->
   <main class="host" data-host-note>
 
     <div class="host__bar">
@@ -29,7 +29,7 @@
       <span>关注</span>
       <span>视频</span>
       <span>我</span>
-      <span class="host__bar-note">场景一 · 笔记详情页</span>
+      <span class="host__bar-note">场景一：笔记详情页</span>
     </div>
 
     <div class="host__body">
@@ -38,7 +38,7 @@
       <div>
         <div class="host__byline">
           <img class="avatar avatar--md" src="./assets/img/avatar-huapu.jpg" alt="" width="36" height="36">
-          <b>花扑HUAPU</b>
+          <b>花扑Huapu</b>
           <span class="host__byline-actions">
             <button class="btn btn--brand" type="button" data-inline-save aria-haspopup="dialog">收进红笺</button>
             <button class="btn btn--brand" type="button" data-demo-follow>关注</button>
@@ -72,7 +72,7 @@
 
   </main>
 
-  <!-- ============ 场景二 · 账号主页（顶栏入口 + 笔记网格快捷收藏） ============ -->
+  <!-- ============ 场景二：账号主页（顶栏入口 + 笔记网格快捷收藏） ============ -->
   <main class="host host--profile">
 
     <div class="host__bar">
@@ -80,7 +80,7 @@
       <span>首页</span>
       <span>发现</span>
       <span>我</span>
-      <span class="host__bar-note">场景二 · 账号主页</span>
+      <span class="host__bar-note">场景二：账号主页</span>
     </div>
 
     <div class="profilepage">
@@ -88,7 +88,7 @@
         <img class="avatar avatar--xl" src="./assets/img/avatar-jing-shi.jpg" alt="晶石记事的头像" width="96" height="96">
         <div class="profilepage__info">
           <h2 class="profilepage__name">晶石记事</h2>
-          <p class="profilepage__meta">小红书号 jingshi-note · IP属地 山东</p>
+          <p class="profilepage__meta">小红书号 jingshi-note，IP属地 山东</p>
           <p class="profilepage__bio">天然水晶｜原创设计。每周三晚上架，配色大胆，适合照着配。</p>
           <div class="tagrow"><span class="tag">时尚博主</span></div>
           <p class="profilepage__stats"><span>关注 27</span><span>粉丝 105</span><span>获赞与收藏 1112</span></p>
@@ -169,14 +169,14 @@
 
   </main>
 
-  <!-- ============ 场景三 · 右键记个笔记 ============ -->
+  <!-- ============ 场景三：右键记个笔记 ============ -->
   <main class="host host--profile">
 
     <div class="host__bar">
       <span>小红书</span>
       <span>首页</span>
       <span>我</span>
-      <span class="host__bar-note">场景三 · 右键记个笔记</span>
+      <span class="host__bar-note">场景三：右键记个笔记</span>
     </div>
 
     <div class="notebook">
@@ -251,7 +251,7 @@
 
         <div class="tabpeek" aria-live="polite">
           <p class="tabpeek__label">收进后，标签页显示为</p>
-          <p class="tabpeek__tab"><span class="tabpeek__icon" aria-hidden="true"></span><span class="tabpeek__title" data-signature-title>花扑HUAPU · 安静的蓝调色 淡淡的天空蓝</span></p>
+          <p class="tabpeek__tab"><span class="tabpeek__icon" aria-hidden="true"></span><span class="tabpeek__title" data-signature-title>花扑Huapu · 安静的蓝调色 淡淡的天空蓝</span></p>
         </div>
       </nav>
 
@@ -265,15 +265,30 @@
             <div class="identity" data-identity>
               <img class="identity__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="44" height="44">
               <div class="identity__stack">
-                <p class="identity__name" data-identity-name>花扑HUAPU</p>
-                <p class="identity__meta"><span class="identity__badge" data-identity-badge>按当前页面</span><span class="identity__source" data-identity-source>默认采用 · 可更正</span></p>
+                <p class="identity__name" data-identity-name>花扑Huapu</p>
+                <p class="identity__meta"><span class="identity__badge" data-identity-badge>按当前页面</span><span class="identity__source" data-identity-source>默认采用，可以改</span></p>
               </div>
               <button class="btn btn--quiet btn--sm identity__edit" type="button" data-identity-edit aria-expanded="false" aria-controls="identity-form">不是这个号？</button>
               <div class="identity__form" id="identity-form" data-identity-form hidden>
                 <label class="identity__formlabel" for="identity-input">改成哪个账号</label>
-                <input class="input input--line input--sm" id="identity-input" type="text" value="花扑HUAPU" autocomplete="off">
+                <input class="input input--line input--sm" id="identity-input" type="text" value="花扑Huapu" autocomplete="off">
                 <button class="btn btn--quiet btn--sm" type="button" data-identity-apply>用这个</button>
                 <button class="btn btn--text btn--sm" type="button" data-identity-cancel>取消</button>
+              </div>
+            </div>
+
+            <!-- 身份认不出来时的两种状态（扩展里真的会出现）：预览用 ?state=loading 或 ?state=unreadable -->
+            <div class="identity-state" data-identity-loading hidden aria-live="polite">
+              <span class="identity-state__avatar" aria-hidden="true"></span>
+              <span class="identity-state__lines" aria-hidden="true"><span></span><span></span></span>
+              <p class="identity-state__text">正在认这条笔记的作者。认出来之前不能收，也不改标签页标题。</p>
+            </div>
+            <div class="identity-state identity-state--error" data-identity-unreadable hidden role="status">
+              <p class="identity-state__title">没认出作者</p>
+              <p class="identity-state__text">页面上有好几个账号链接，红笺不猜。填上账号名就能继续；确认之前不收、不改标题。</p>
+              <div class="identity-state__actions">
+                <button class="btn btn--quiet btn--sm" type="button" data-identity-retry>再认一次</button>
+                <button class="btn btn--text" type="button" data-identity-manual>手动填账号</button>
               </div>
             </div>
 
@@ -288,6 +303,10 @@
                   <label class="spick__row"><input type="radio" name="stage-account-pick" value="串珠领域 / 做手链的" checked><span>做手链的</span><em class="pick__hint">上次用</em></label>
                   <label class="spick__row"><input type="radio" name="stage-account-pick" value="串珠领域 / 蓝色水晶"><span>蓝色水晶</span><em class="pick__hint">3 个号</em></label>
                   <label class="spick__row"><input type="radio" name="stage-account-pick" value="串珠领域 / 中国风"><span>中国风</span></label>
+                  <label class="spick__row"><input type="radio" name="stage-account-pick" value="串珠领域 / ins 风"><span>ins 风</span><em class="pick__hint">已有这个号</em></label>
+                  <p class="dirlist__domain">金融投资</p>
+                  <label class="spick__row"><input type="radio" name="stage-account-pick" value="金融投资 / 科技领域"><span>科技领域</span><em class="pick__hint">2 个号</em></label>
+                  <label class="spick__row"><input type="radio" name="stage-account-pick" value="金融投资 / 传统消费"><span>传统消费</span></label>
                 </div>
                 <p class="fgroup__help">没有合适的方向，可以先到管理页新建。</p>
               </div>
@@ -324,7 +343,7 @@
                     <p class="note-detail__title" data-note-title>安静的蓝调色 淡淡的天空蓝</p>
                     <p class="note-detail__byline">
                       <img class="note-detail__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="24" height="24">
-                      <span class="note-detail__author" data-note-author>花扑HUAPU</span>
+                      <span class="note-detail__author" data-note-author>花扑Huapu</span>
                     </p>
                     <p class="note-detail__date" data-note-date>2026-09-14 发布于山东</p>
                     <div class="tagrow note-detail__tags">
@@ -374,7 +393,7 @@
               <svg class="btn__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>上一步
             </button>
           </div>
-          <p class="dest" data-capture-dest hidden><span class="dest__label">归到</span><span class="dest__path" data-capture-chosen>串珠领域 / 做手链的 / 花扑HUAPU</span></p>
+          <p class="dest" data-capture-dest hidden><span class="dest__label">归到</span><span class="dest__path" data-capture-chosen>串珠领域 / 做手链的 / 花扑Huapu</span></p>
           <button class="btn" type="button" data-step-next>下一步
             <svg class="btn__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
           </button>
@@ -400,7 +419,7 @@
     <img class="identity__avatar" src="./assets/img/avatar-jing-shi.jpg" alt="" width="36" height="36">
     <div class="identity__stack">
       <p class="identity__name" data-account-identity-name>晶石记事</p>
-      <p class="identity__meta"><span class="identity__badge" data-account-identity-badge>按当前主页</span><span class="identity__source" data-account-identity-source>默认采用 · 可更正</span></p>
+      <p class="identity__meta"><span class="identity__badge" data-account-identity-badge>按当前主页</span><span class="identity__source" data-account-identity-source>默认采用，可以改</span></p>
     </div>
     <button class="btn btn--text btn--sm identity__edit" type="button" data-account-identity-edit aria-expanded="false" aria-controls="account-identity-form">更正</button>
     <div class="identity__form" id="account-identity-form" data-account-identity-form hidden>
@@ -520,7 +539,7 @@
     <div class="dirlist" role="radiogroup" aria-labelledby="nb-pick-label">
       <p class="dirlist__domain">串珠领域</p>
       <label class="spick__row"><input type="radio" name="nb-pick" value="串珠领域 / 蓝色水晶 / 晶石记事" checked><span>蓝色水晶 / 晶石记事</span><em class="pick__hint">上次用</em></label>
-      <label class="spick__row"><input type="radio" name="nb-pick" value="串珠领域 / 做手链的 / 花扑HUAPU"><span>做手链的 / 花扑HUAPU</span></label>
+      <label class="spick__row"><input type="radio" name="nb-pick" value="串珠领域 / 做手链的 / 花扑Huapu"><span>做手链的 / 花扑Huapu</span></label>
       <p class="dirlist__domain">金融投资</p>
       <label class="spick__row"><input type="radio" name="nb-pick" value="金融投资 / 传统消费 / 消费笔记"><span>传统消费 / 消费笔记</span></label>
     </div>

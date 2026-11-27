@@ -2,6 +2,7 @@
  * paper: oklch(99.2% 0.004 285) · accent: oklch(52% 0.19 21) · display: PingFang SC · body: PingFang SC
  * nav: a paper bar, the wordmark on a red seal edge, one field, one action · signature: the tree row that shows the title it writes into the browser tab · states: loading, empty, error, full
  * brand: 小红书 Xiaohongshu (spec 2026-10-31) · axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.1.0 */
+/* Hallmark · dropped manager.html?focus=%E8%8A%B1%E6%89%91HUAPU · the same account link now spells the name 花扑Huapu like every other screen; ?focus matches names case-insensitively, so it lands on the same row */
 /* reader 屏专属样式（v0.7 重做）。在 app.css 之后加载；规范见 ../DESIGN-SYSTEM.md
  * 只覆盖 .page--reader 下的东西，不碰共享组件本身。
  * 结构：白纸（别人的内容）+ 灰井（我的东西：批注、标签、归属、页签、归档/删除）。 */
@@ -11,7 +12,7 @@
 .page--reader .reader-bar { gap: var(--space-sm); flex-wrap: nowrap; }
 .reader-bar__icon { width: 14px; height: 14px; }
 .reader-bar__crumb { flex-wrap: nowrap; min-width: 0; overflow: hidden; white-space: nowrap; }
-.reader-bar__crumb a { flex-shrink: 0; padding: var(--space-2xs) var(--space-3xs); border-radius: var(--radius-row); }
+.reader-bar__crumb a { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: var(--space-2xs) var(--space-3xs); border-radius: var(--radius-row); }
 .reader-bar__crumb a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .reader-bar__here { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-2); }
 
@@ -211,3 +212,16 @@
   .page--reader .reader__pagebtn, .page--reader .reader__pagebtn--next { justify-self: stretch; }
   .reader__index { order: -1; text-align: center; }
 }
+
+@media (max-width: 30rem) {
+  /* 手机上只留「返回」和当前账号一级，领域 / 方向收起，不把整页撑出横向滚动 */
+  .reader-bar__crumb a:not(:nth-last-of-type(1)), .reader-bar__crumb .crumb__sep:not(:nth-last-of-type(1)) { display: none; }
+}
+
+/* finish review：旧版的翻页提示比新版好，补回来，不用点串 */
+.page--reader .reader__index { grid-column: 2; grid-row: 1; }
+.reader__keys { grid-column: 2; grid-row: 2; margin: 0; justify-self: center; color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
+.reader__keys kbd { padding: 0 var(--space-2xs); border: 1px solid var(--color-rule-strong); border-radius: var(--space-2xs); font: inherit; }
+.page--reader .reader__pagebtn { grid-row: 1 / span 2; }
+@media (max-width: 40rem) { .reader__keys { display: none; } }
+

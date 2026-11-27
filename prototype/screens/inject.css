@@ -216,7 +216,8 @@ html.has-js .page--inject .fab:not(.is-shown) {
 .capture .capture-nav__state { font: 400 var(--text-xs)/1.35 var(--font-body); }
 .capture .capture-nav__item.is-done .capture-nav__state { color: var(--color-success); }
 
-.tabpeek { margin-top: auto; padding: 0 var(--space-2xs); }
+/* finish review #3：标签页预览贴着两步目录，不再被推到栏底 */
+.tabpeek { margin-top: var(--space-md); padding: 0 var(--space-2xs); }
 .tabpeek__label { margin: 0 0 var(--space-xs); color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
 /* 画成一枚浏览器标签：上圆下平，左边是站点图标 */
 .tabpeek__tab {
@@ -257,17 +258,19 @@ html.has-js .page--inject .fab:not(.is-shown) {
 .capture-step__cols--note { grid-template-columns: minmax(0, 1fr) minmax(0, 17.5rem); }
 .capture .capture-step__side { display: grid; gap: var(--space-lg); }
 
-/* 身份：一张卡、一行字。名字最大，来历一行小字，更正是旁边的次级按钮 */
+/* 身份：弹窗里不再套一张卡（Hallmark gate 4）。一行：头像、名字、来历，更正在右；
+   和下面的字段之间靠一道细线分组，而不是一圈边框 */
 .capture .identity,
 .quickpop .identity {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-card);
-  background: var(--color-paper);
+  padding: 0 0 var(--space-lg);
+  border: 0;
+  border-bottom: 1px solid var(--color-rule);
+  border-radius: 0;
+  background: transparent;
 }
 .capture .identity__avatar { width: 44px; height: 44px; }
 .identity__stack { flex: 1 1 auto; min-width: 0; display: grid; gap: var(--space-3xs); }
@@ -306,8 +309,9 @@ html.has-js .page--inject .fab:not(.is-shown) {
 .fgroup .chips { margin-top: 0; }
 
 /* 方向列表：领域是一行小字分组，方向是一行一个单选；选中行用品牌红竖条，不用红底大块 */
+/* 方向列表是第 1 步的主体：全部领域的方向都列出来（和树一致），列表撑满这一栏，长了在里面滚 */
 .dirlist {
-  max-height: 15rem;
+  max-height: 22rem;
   overflow-y: auto;
   padding: var(--space-2xs);
   border: 1px solid var(--color-rule);
@@ -413,7 +417,7 @@ html.has-js .page--inject .fab:not(.is-shown) {
 .quickpop__notetext { min-width: 0; display: grid; gap: var(--space-3xs); }
 .quickpop__notetext .quickpop__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-.quickpop .identity { padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-input); }
+.quickpop .identity { padding: 0 0 var(--space-sm); }
 .quickpop .identity__avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .quickpop .dirlist { max-height: 11rem; }
 
@@ -517,3 +521,30 @@ html.has-js .page--inject .fab:not(.is-shown) {
   .dirlist .spick__row:active,
   .page--inject .ctxmenu__item:active { transform: none; }
 }
+
+/* ---------- 身份的两种退化态：和身份那一行同一个位置、同样的分组线 ---------- */
+.identity-state {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: 0 0 var(--space-lg);
+  border-bottom: 1px solid var(--color-rule);
+}
+.identity-state__avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--color-paper-4); }
+.identity-state__lines { display: grid; gap: var(--space-xs); }
+.identity-state__lines span { display: block; height: 10px; border-radius: var(--space-2xs); background: var(--color-paper-4); }
+.identity-state__lines span:first-child { width: 40%; }
+.identity-state__lines span:last-child { width: 64%; }
+.identity-state__text { grid-column: 1 / -1; margin: 0; color: var(--color-ink-3); font: 400 var(--text-sm)/1.6 var(--font-body); }
+.identity-state--error { grid-template-columns: minmax(0, 1fr); }
+.identity-state__title { display: inline-flex; align-items: center; gap: var(--space-xs); margin: 0; color: var(--color-ink); font: 600 var(--text-md)/1.4 var(--font-body); }
+/* 红的只有标题前那个标记，说明用正文色 */
+.identity-state__title::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-error); }
+.identity-state__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+@media (prefers-reduced-motion: no-preference) {
+  .identity-state__avatar, .identity-state__lines span { animation: identity-pulse 1.2s var(--ease-in-out) infinite alternate; }
+}
+@keyframes identity-pulse { to { opacity: 0.55; } }
+
+.capture .capture-step__title + .identity, .capture .capture-step__title + .identity-state { margin-top: var(--space-sm); }

@@ -24,7 +24,7 @@ import {
   listPaths, noteCount, accountCount, renameNode,
   setAccountAnnotation, setAccountTags, capture, addDirection, toMarkdown, validateBoard,
   emptyAccounts, pruneEmptyAccounts, emptyBoard, setArchived,
-  moveNote, moveAccount, addAccount
+  moveNote, moveAccount, addAccount, removeNote
 } from '../shared/board';
 import { accountFacts, accountStats, formatCapturedAt, filterNotes, allTags, formatSavedAt } from '../shared/views';
 import { recentNotes } from '../shared/board';
@@ -820,6 +820,130 @@ function ScopeCard({ kind, id }: { kind: 'domain' | 'direction'; id: string }): 
 
 /* ---- 右栏：路径 + 大标题 + 分段 + 封面网格 ---- */
 
+/** 方案 B 的「这条笔记」：点卡片进来，右栏换这一条。主按钮在标题下面，归档 / 删除在底部。
+ *  批注停手 600ms 自动保存（与阅读器同一条规则），不离开管理页就能整理。 */
+function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void }): React.ReactElement | null {
+  const board = useManager(s => s.board);
+  const apply = useManager(s => s.apply);
+  const setNotice = useManager(s => s.setNotice);
+  const note = board.notes[noteId];
+  const [draft, setDraft] = useState(note?.annotation || '');
+  const [tagDraft, setTagDraft] = useState('');
+  const [state, setState] = useState<'idle' | 'typing' | 'saved'>('idle');
+  const timer = useRef<number | undefined>(undefined);
+  const live = useRef({ draft, note, board });
+  live.current = { draft, note, board };
+
+  // 换了一条才重置；同一条存盘回来（annotation 变了）不能把「已存」冲掉
+  useEffect(() => {
+    setDraft(live.current.note?.annotation || '');
+    setState('idle');
+  }, [noteId]);
+
+  const flush = (): void => {
+    window.clearTimeout(timer.current);
+    const { draft: text, note: n, board: b } = live.current;
+    const current = n ? b.notes[n.id] : null;
+    if (!current || current.annotation === text.trim()) return;
+    apply({ ...b, notes: { ...b.notes, [n!.id]: { ...current, annotation: text.trim() } } });
+    setState('saved');
+  };
+  useEffect(() => () => flush(), []);
+
+  if (!note) return null;
+  const head = note.title.split(/[\s：:，,|｜]/)[0] || note.title;
+  const tabTitle = `${note.accountName} · ${head.length > 12 ? `${head.slice(0, 12)}…` : head}`;
+  const tags = note.tags || [];
+
+  const addTag = (): void => {
+    const t = tagDraft.trim().replace(/^#/, '');
+    if (!t || tags.includes(t)) { setTagDraft(''); return; }
+    apply({ ...board, notes: { ...board.notes, [note.id]: { ...note, tags: [...tags, t] } } });
+    setTagDraft('');
+  };
+
+  return (
+    <aside className="rn-inspnote" aria-label="这条笔记" data-note-inspector>
+      <button className="rn-btn rn-btn--text rn-btn--tiny rn-inspnote__back" type="button" onClick={onBack}>← 回到账号</button>
+
+      <div className="rn-inspnote__head">
+        {note.cover
+          ? <img className="rn-inspnote__cover" src={note.cover} alt="" />
+          : <span className="rn-inspnote__cover rn-inspnote__cover--blank" aria-hidden="true">{initial(note.title)}</span>}
+        <div>
+          <h2 className="rn-inspnote__title" data-insp-title>{note.title}</h2>
+          <p className="rn-inspnote__meta" data-insp-meta>{note.accountName}，{formatSavedAt(note.savedAt)}</p>
+        </div>
+      </div>
+
+      <div className="rn-profile__actions">
+        <button className="rn-btn rn-btn--tiny" type="button" data-insp-original
+          onClick={() => openOriginalPage(note.href)}>打开原页</button>
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-insp-read
+          onClick={() => openReader(note.id)}>阅读</button>
+      </div>
+
+      <div className="rn-block">
+        <div className="rn-section__head">
+          <h3 className="rn-block__head">我的批注</h3>
+          <span className="rn-section__hint" role="status" data-insp-annot-status>
+            {state === 'typing' ? '正在存…' : state === 'saved' ? '已存在本机' : '自动保存在本机'}
+          </span>
+        </div>
+        <textarea className="rn-input rn-textarea" rows={3} value={draft} aria-label="这条笔记的批注"
+          data-insp-annot
+          onChange={e => {
+            setDraft(e.target.value);
+            setState('typing');
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(flush, 600);
+          }}
+          onBlur={flush} />
+      </div>
+
+      <div className="rn-block">
+        <h3 className="rn-block__head">标签</h3>
+        <div className="rn-chips">
+          {tags.map(t => (
+            <button key={t} className="rn-chip is-on" type="button" aria-label={`去掉标签 ${t}`} data-insp-tag={t}
+              onClick={() => apply({ ...board, notes: { ...board.notes, [note.id]: { ...note, tags: tags.filter(x => x !== t) } } })}>
+              {t} ×
+            </button>
+          ))}
+          <input className="rn-input rn-chip-input" placeholder="＋ 加标签" value={tagDraft} aria-label="加标签"
+            data-insp-tag-input
+            onChange={e => setTagDraft(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} />
+        </div>
+      </div>
+
+      <div className="rn-block">
+        <h3 className="rn-block__head">标签页</h3>
+        <p className="rn-inspnote__tab" data-insp-tab-title>{tabTitle}</p>
+        <p className="rn-section__hint">这段会写进这条笔记所在的浏览器标签页；改标题在阅读页或笔记页上做。</p>
+      </div>
+
+      <div className="rn-inspnote__foot">
+        <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-insp-archive
+          onClick={() => {
+            const before = board;
+            apply(setArchived(before, [note.id], true));
+            setNotice(`已归档「${note.title}」，在「全部收藏」里还能看到。`);
+            onBack();
+          }}>归档</button>
+        <span className="rn-profile__actions-gap" />
+        <button className="rn-btn rn-btn--danger-text rn-btn--tiny" type="button" data-insp-delete
+          onClick={() => {
+            const before = board;
+            apply(removeNote(before, note.id));
+            setNotice(`已删除「${note.title}」。`);
+            onBack();
+          }}>删除…</button>
+      </div>
+    </aside>
+  );
+}
+
 function NotesColumn(): React.ReactElement {
   const board = useManager(s => s.board);
   const query = useManager(s => s.query);
@@ -831,6 +955,7 @@ function NotesColumn(): React.ReactElement {
   const openMenu = useShell(s => s.openMenu);
   const [segment, setSegment] = useState<NoteSegment>('scope');
   const [revealId, setRevealId] = useState<string | null>(null);
+  const selectedNote = useManager(s => s.selectedNote);
 
   /* 右键「在右侧打开」的笔记：把它的卡片滚进视口并闪一下（原型语义是「定位」，不是跳走）。 */
   useEffect(() => {
@@ -953,13 +1078,17 @@ function NotesColumn(): React.ReactElement {
         <>
           <div className="rn-notecards" data-note-grid>
             {list.map(n => (
-              <div key={n.id} className={`rn-notecard${n.archived ? ' is-archived' : ''}${revealId === n.id ? ' is-revealed' : ''}`}
+              <div key={n.id} className={`rn-notecard${n.archived ? ' is-archived' : ''}${revealId === n.id ? ' is-revealed' : ''}${selectedNote === n.id ? ' is-selected' : ''}`}
                 data-note-id={n.id} data-note-card data-archived={n.archived ? 'true' : undefined}
                 role="button" tabIndex={0}
-                onClick={() => openReader(n.id)}
+                onClick={e => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { openReader(n.id); return; }
+                  // 方案 B：卡片点一下把这条放进右栏检查器，整理不用离开管理页
+                  useManager.getState().selectNote(n.id);
+                }}
                 onContextMenu={e => { e.preventDefault(); openMenu({ kind: 'note', id: n.id, name: n.title, href: n.href, directionId: n.directionId }, e.clientX, e.clientY); }}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openReader(n.id); }
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useManager.getState().selectNote(n.id); }
                   if (e.key === 'o' || e.key === 'O') openOriginalPage(n.href);
                 }}>
                 <div className="rn-notecard__acts">
@@ -1069,6 +1198,8 @@ export function ManagerApp(): React.ReactElement {
     reader.readAsText(file);
   };
 
+  const selectedNote = useManager(s => s.selectedNote);
+  const selectedNoteView = selectedNote && board.notes[selectedNote] ? selectedNote : null;
   return (
     <div className="rn-app rn-mgr-page">
       <header className="rn-topbar">
@@ -1159,7 +1290,10 @@ export function ManagerApp(): React.ReactElement {
             <RecentsCard />
           </div>
           {wide && <ColumnSplit divider="tree" layout={layout} onChange={setLayout} />}
-          {selection?.kind === 'account' ? <AccountCard key={selection.id} accountId={selection.id} />
+          <NotesColumn />
+          {wide && <ColumnSplit divider="account" layout={layout} onChange={setLayout} />}
+          {selectedNoteView ? <NoteInspector key={selectedNoteView} noteId={selectedNoteView} onBack={() => useManager.getState().selectNote(null)} />
+            : selection?.kind === 'account' ? <AccountCard key={selection.id} accountId={selection.id} />
             : selection?.kind === 'domain' ? <ScopeCard key={selection.id} kind="domain" id={selection.id} />
               : selection?.kind === 'direction' ? <ScopeCard key={selection.id} kind="direction" id={selection.id} />
                 : (
@@ -1177,8 +1311,6 @@ export function ManagerApp(): React.ReactElement {
                     </div>
                   </aside>
                 )}
-          {wide && <ColumnSplit divider="account" layout={layout} onChange={setLayout} />}
-          <NotesColumn />
         </main>
       )}
 

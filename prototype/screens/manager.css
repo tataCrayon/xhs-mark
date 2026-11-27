@@ -55,3 +55,75 @@
 .skel-list { display: grid; gap: var(--space-md); padding: var(--space-md) var(--space-sm); }
 .skel-list .skel { height: 12px; }
 .skel-card { aspect-ratio: 3 / 4; border-radius: var(--radius-card); background: var(--color-paper-3); }
+
+/* Hallmark sweep 2026-11-27 · 34：手机宽度下笔记栏的分段托盘横向滚，不把整页撑宽（craft § 9 a tab row scrolls sideways） */
+.manager-page .notes__bar { min-width: 0; }
+.manager-page .notes__bar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.manager-page .notes__crumb, .manager-page .notes__titlerow { min-width: 0; overflow-wrap: anywhere; }
+
+/* finish review #5：手机上「归纳打开中的页面」不消失，挪进「数据」菜单第一项 */
+.menu .menu__item--narrow { display: none; }
+@media (max-width: 47.5rem) { .menu .menu__item--narrow { display: flex; } .menu .menu__sep.menu__item--narrow { display: block; } }
+
+/* ---------- 方案 B · 检查器（右栏） ----------
+ * 选中账号看账号，点一张笔记卡看这条笔记：同一列、同一套骨架。
+ * 主按钮永远在标题下面，归档 / 删除永远在底部，位置不随对象变。 */
+.manager-page .workbench__insp {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  border-left: 1px solid var(--color-rule);
+  background: var(--color-paper);
+}
+.insp__tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3xs);
+  margin: var(--space-sm) var(--space-md) 0;
+  padding: var(--space-3xs);
+  border-radius: var(--radius-input);
+  background: var(--color-paper-3);
+}
+.insp__tab {
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  overflow: hidden;
+  border: 0;
+  border-radius: calc(var(--radius-input) - var(--space-3xs));
+  background: transparent;
+  color: var(--color-ink-3);
+  font: 500 var(--text-sm)/1.2 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.insp__tab:disabled { color: var(--color-muted); cursor: default; }
+.insp__tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.insp__tab.is-on { background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-raised); }
+
+/* 这条笔记：标题下面是主按钮，往下依次是批注、标签、页签，底部归档 / 删除 */
+.inspnote { display: flex; flex: 1; flex-direction: column; gap: var(--space-lg); padding: var(--space-md) var(--space-lg) var(--space-lg); }
+.inspnote__head { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-md); align-items: start; }
+.inspnote__cover { width: 72px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-input); background: var(--color-paper-3); }
+.inspnote__id { min-width: 0; display: grid; gap: var(--space-2xs); align-content: start; }
+.inspnote__title { margin: 0; color: var(--color-ink); font: 600 var(--text-lg)/1.35 var(--font-display); overflow-wrap: anywhere; }
+.inspnote__meta { margin: 0; color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
+.inspnote__acts { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.inspnote__sec { display: grid; gap: var(--space-xs); }
+.inspnote__sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-xs); }
+.inspnote__note { min-height: 6rem; }
+.inspnote__tab { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin: 0; color: var(--color-ink-2); font: 500 var(--text-sm)/1.5 var(--font-body); }
+.inspnote__tab[data-insp-tab-state=closed] { color: var(--color-muted); }
+.inspnote__tab .live-dot { background: var(--color-brand); }
+.inspnote__tab[data-insp-tab-state=open] .live-dot { background: var(--color-success); }
+.inspnote__swap { margin-top: var(--space-2xs); }
+.inspnote__foot { margin-top: auto; padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+
+@media (max-width: 68.75rem) {
+  .manager-page .workbench__insp { border-left: 0; border-top: 1px solid var(--color-rule); }
+  .inspnote { padding: var(--space-md); }
+}
+

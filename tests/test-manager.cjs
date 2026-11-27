@@ -343,15 +343,50 @@ const lastBoard = (page) => page.evaluate(() => {
       tabActions.writes[0].title === '花扑HUAPU · 红笺',
       JSON.stringify(tabActions.writes));
 
-    /* 点笔记卡 → 按原型直接进插件内阅读器（不再是中栏的笔记详情面板） */
-    const beforeClick = await page.evaluate(() => (window.__opened || []).length);
+    /* 方案 B（2026-11-27）：点笔记卡 = 把这条放进右栏检查器；⌘/Ctrl 点才在插件内开阅读器 */
     await page.evaluate("document.querySelector('[data-note-grid] .rn-notecard[data-note-id=\"n1\"]').click()");
+    await page.waitForFunction(() => !!document.querySelector('[data-note-inspector]'), { timeout: 5000 });
+    const inspector = await page.evaluate(() => {
+      const panel = document.querySelector('[data-note-inspector]');
+      const grid = document.querySelector('[data-note-grid]').getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      const solid = [...panel.querySelectorAll('button.rn-btn')].filter(b =>
+        !/rn-btn--(quiet|text|danger|danger-text)/.test(b.className)).map(b => b.textContent.trim());
+      return {
+        title: panel.querySelector('[data-insp-title]').textContent,
+        rightOfGrid: box.left >= grid.right - 1,
+        selected: document.querySelector('.rn-notecard.is-selected')?.getAttribute('data-note-id'),
+        solid,
+        accountHidden: !document.querySelector('[data-account-panel]')
+      };
+    });
+    record('点笔记卡 → 右栏检查器换成这条笔记（在网格右边、卡片高亮、只有一个实心「打开原页」）',
+      inspector.title.includes('安静的蓝调色') && inspector.rightOfGrid && inspector.selected === 'n1'
+      && inspector.solid.length === 1 && inspector.solid[0] === '打开原页' && inspector.accountHidden,
+      JSON.stringify(inspector));
+
+    /* 检查器里写批注：停手自动保存进 chrome.storage.local */
+    await page.click('[data-insp-annot]');
+    await page.type('[data-insp-annot]', '检查器里记一笔');
+    await page.waitForFunction(() => document.querySelector('[data-insp-annot-status]').textContent.includes('已存'), { timeout: 5000 });
+    const afterInsp = await lastBoard(page);
+    record('检查器批注自动保存进 chrome.storage.local',
+      !!afterInsp && afterInsp.notes.n1.annotation.includes('检查器里记一笔'), afterInsp ? afterInsp.notes.n1.annotation : 'no write');
+
+    const beforeClick = await page.evaluate(() => (window.__opened || []).length);
+    await page.evaluate(() => {
+      const card = document.querySelector('[data-note-grid] .rn-notecard[data-note-id="n1"]');
+      card.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    });
     await page.waitForFunction(n => (window.__opened || []).length > n, { timeout: 5000 }, beforeClick);
     const openedFromCard = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
-    record('点笔记卡 → 在插件内打开阅读器（reader.html?note=n1）',
-      /reader\/reader\.html\?note=n1$/.test(openedFromCard) &&
-      !(await page.evaluate(() => !!document.querySelector('[data-note-panel]'))),
-      openedFromCard);
+    record('Ctrl 点笔记卡 → 在插件内打开阅读器（reader.html?note=n1）',
+      /reader\/reader\.html\?note=n1$/.test(openedFromCard), openedFromCard);
+
+    /* 点树上的账号 → 检查器回到账号卡 */
+    await page.evaluate(() => document.querySelector('[data-insp-delete]') && document.querySelector('.rn-inspnote__back').click());
+    await page.waitForFunction(() => !document.querySelector('[data-note-inspector]') && !!document.querySelector('[data-account-panel]'), { timeout: 5000 });
+    record('「回到账号」让检查器回到账号卡', true);
 
     /* 树里的笔记行、最近收藏、账号卡下的清单走同一条路 */
     const beforeTree = await page.evaluate(() => (window.__opened || []).length);

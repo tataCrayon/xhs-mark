@@ -61,6 +61,30 @@
     return account ? nameOf(directRow(account)) : '';
   }
 
+  /* 产品的招牌：这条笔记写进浏览器标签页的标题。规则和扩展一样：账号 · 标题第一句（最多 12 字）。
+     选中条和树行用同一个函数，同一篇在两处写法一致（finish review #1 / #4）。 */
+  function tabTitleOf(noteRow) {
+    const title = nameOf(noteRow);
+    const head = title.split(/[\s：:，,|｜]/)[0] || title;
+    const short = head.length > 12 ? `${head.slice(0, 12)}…` : head;
+    const owner = ownerOf(noteRow);
+    return owner ? `${owner} · ${short}` : short;
+  }
+
+  /* 原页签开着的那几行，在标题下面一行写出它此刻的标签页标题：在树里就认得出哪个页签是哪条 */
+  function paintRowSignatures() {
+    $$('.node--note', tree).forEach(row => {
+      let line = $('.node__sig', row);
+      if (row.dataset.tab !== 'open') { line?.remove(); return; }
+      if (!line) {
+        line = document.createElement('span');
+        line.className = 'node__sig';
+        row.append(line);
+      }
+      line.textContent = tabTitleOf(row);
+    });
+  }
+
   function directionOf(noteRow) {
     const direction = parentItem(parentItem(rowOf(noteRow)));
     return direction ? nameOf(directRow(direction)) : '';
@@ -182,10 +206,11 @@
     const accounts = new Set(itemsOfKind('account').filter(item => !item.hidden).map(item => nameOf(directRow(item)))).size;
     const filtered = Boolean(state.query) || state.filter !== 'all';
     holder.classList.toggle('is-filtered', filtered);
+    // 树的标题就是这棵树的事实：多少篇、多少个号（Hallmark gate 54：标题要带信息，不是给下面起名）
     holder.textContent = state.query ? `找到 ${total} 篇`
       : state.filter === 'annotated' ? `有批注的 ${total} 篇`
         : state.filter === 'unarchived' ? `没归档的 ${total} 篇`
-          : `${total} 篇 · ${accounts} 个账号`;
+          : `全部 ${total} 篇，${accounts} 个账号`;
   }
 
   function paintNoResult(total) {
@@ -211,8 +236,6 @@
     if (inbox) inbox.hidden = searching || state.inbox === 0;
     const recent = $('.panel__recent');
     if (recent) recent.hidden = searching || state.filter !== 'all';
-    const head = $('#sp-tree-head');
-    if (head) head.textContent = searching ? '搜到的' : '按领域';
     const collapse = $('[data-collapse-all]');
     if (collapse) collapse.hidden = searching || state.filter !== 'all';
     $('[data-scroll]')?.classList.toggle('is-searching', searching || state.filter !== 'all');
@@ -222,7 +245,7 @@
 
   function titleRows() {
     $$('.node', tree).forEach(row => {
-      const tab = row.dataset.tab === 'open' ? ' · 原页签开着' : row.dataset.tab === 'asleep' ? ' · 原页签休眠中' : '';
+      const tab = row.dataset.tab === 'open' ? '，原页签开着' : row.dataset.tab === 'asleep' ? '，原页签休眠中' : '';
       row.title = `${nameOf(row)}${tab}`;
     });
   }
@@ -313,14 +336,12 @@
       row.classList.contains('is-archived') ? '已归档' : ''
     ].filter(Boolean).join('，');
     const note = $('[data-editor-annot]', editor);
-    note.textContent = row.dataset.annot || '还没写批注 · 在阅读器或管理页里写';
+    note.textContent = row.dataset.annot || '还没写批注，去阅读器里写';
     note.classList.toggle('is-empty', !row.dataset.annot);
     // The product's signature: the title this note writes into its browser tab, with where that
     // tab is right now — that is also what tells you whether 打开原页 switches or opens.
     // Same rule as the extension: the first phrase of the title, at most 12 characters.
-    const head = title.split(/[s：:，,|｜]/)[0] || title;
-    const short = head.length > 12 ? `${head.slice(0, 12)}…` : head;
-    $('[data-panel-tab-title] b', editor).textContent = owner ? `${owner} · ${short}` : short;
+    $('[data-panel-tab-title] b', editor).textContent = tabTitleOf(row);
     const sig = $('[data-panel-tab-title]', editor);
     if (row.dataset.tab) sig.dataset.tab = row.dataset.tab;
     else delete sig.dataset.tab;
@@ -807,7 +828,7 @@
     const fill = $('.rail__fill', rail);
     if (fill) fill.style.width = `${Math.min(100, Math.round((state.tabs.active / limit) * 100))}%`;
     const text = $('[data-rail-text]', rail);
-    if (text) text.textContent = `开着 ${state.tabs.active} 页 · 上限 ${limit}`;
+    if (text) text.textContent = `开着 ${state.tabs.active} 页，上限 ${limit}`;
     $('[data-rail-meter]', rail)?.setAttribute('aria-label', `开着 ${state.tabs.active} 个小红书页面，上限 ${limit} 个`);
     rail?.classList.toggle('is-over', state.tabs.active > limit);
     const sweep = $('[data-empty] [data-sweep]');
@@ -1000,6 +1021,7 @@
   }
 
   apply();
+  paintRowSignatures();
   setTabs(state.tabs.active);
   paintEditor(selectedRow());
 })();

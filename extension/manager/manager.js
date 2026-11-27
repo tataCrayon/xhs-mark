@@ -7898,6 +7898,8 @@
     notice: "",
     organize: false,
     multi: [],
+    selectedNote: null,
+    selectNote: (id) => set({ selectedNote: id }),
     setBoard: (board) => set({ board }),
     setInbox: (inbox) => {
       set({ inbox });
@@ -7905,7 +7907,7 @@
     },
     setView: (view) => set({ view }),
     setQuery: (query) => set({ query }),
-    select: (selection) => set({ selection }),
+    select: (selection) => set({ selection, selectedNote: null }),
     setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
     toggle: (key) => set((s) => ({ expanded: { ...s.expanded, [key]: !s.expanded[key] } })),
     setNotice: (notice) => set({ notice }),
@@ -9096,7 +9098,7 @@
   }) {
     const drag = reactExports.useRef(null);
     const apply = reactExports.useCallback((dx, from) => {
-      onChange(shiftColumn(from, divider, dx));
+      onChange(shiftColumn(from, divider, divider === "account" ? -dx : dx));
     }, [divider, onChange]);
     reactExports.useEffect(() => {
       const onMove = (e) => {
@@ -9147,7 +9149,7 @@
         className: `rn-split rn-split--${divider}`,
         role: "separator",
         "aria-orientation": "vertical",
-        "aria-label": divider === "tree" ? "调整内容导航与详情栏的宽度" : "调整详情栏与笔记栏的宽度",
+        "aria-label": divider === "tree" ? "调整内容导航与笔记栏的宽度" : "调整笔记栏与右侧详情栏的宽度",
         tabIndex: 0,
         "data-split": divider,
         onPointerDown,
@@ -10163,6 +10165,179 @@
       ] })
     ] });
   }
+  function NoteInspector({ noteId, onBack }) {
+    const board = useManager((s) => s.board);
+    const apply = useManager((s) => s.apply);
+    const setNotice = useManager((s) => s.setNotice);
+    const note = board.notes[noteId];
+    const [draft, setDraft] = reactExports.useState((note == null ? void 0 : note.annotation) || "");
+    const [tagDraft, setTagDraft] = reactExports.useState("");
+    const [state, setState] = reactExports.useState("idle");
+    const timer = reactExports.useRef(void 0);
+    const live = reactExports.useRef({ draft, note, board });
+    live.current = { draft, note, board };
+    reactExports.useEffect(() => {
+      var _a;
+      setDraft(((_a = live.current.note) == null ? void 0 : _a.annotation) || "");
+      setState("idle");
+    }, [noteId]);
+    const flush = () => {
+      window.clearTimeout(timer.current);
+      const { draft: text, note: n, board: b } = live.current;
+      const current = n ? b.notes[n.id] : null;
+      if (!current || current.annotation === text.trim()) return;
+      apply({ ...b, notes: { ...b.notes, [n.id]: { ...current, annotation: text.trim() } } });
+      setState("saved");
+    };
+    reactExports.useEffect(() => () => flush(), []);
+    if (!note) return null;
+    const head = note.title.split(/[\s：:，,|｜]/)[0] || note.title;
+    const tabTitle = `${note.accountName} · ${head.length > 12 ? `${head.slice(0, 12)}…` : head}`;
+    const tags = note.tags || [];
+    const addTag = () => {
+      const t = tagDraft.trim().replace(/^#/, "");
+      if (!t || tags.includes(t)) {
+        setTagDraft("");
+        return;
+      }
+      apply({ ...board, notes: { ...board.notes, [note.id]: { ...note, tags: [...tags, t] } } });
+      setTagDraft("");
+    };
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("aside", { className: "rn-inspnote", "aria-label": "这条笔记", "data-note-inspector": true, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--text rn-btn--tiny rn-inspnote__back", type: "button", onClick: onBack, children: "← 回到账号" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-inspnote__head", children: [
+        note.cover ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { className: "rn-inspnote__cover", src: note.cover, alt: "" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-inspnote__cover rn-inspnote__cover--blank", "aria-hidden": "true", children: initial(note.title) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-inspnote__title", "data-insp-title": true, children: note.title }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-inspnote__meta", "data-insp-meta": true, children: [
+            note.accountName,
+            "，",
+            formatSavedAt(note.savedAt)
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-profile__actions", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--tiny",
+            type: "button",
+            "data-insp-original": true,
+            onClick: () => openOriginalPage(note.href),
+            children: "打开原页"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            type: "button",
+            "data-insp-read": true,
+            onClick: () => openReader(note.id),
+            children: "阅读"
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-block", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section__head", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "rn-block__head", children: "我的批注" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", role: "status", "data-insp-annot-status": true, children: state === "typing" ? "正在存…" : state === "saved" ? "已存在本机" : "自动保存在本机" })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "textarea",
+          {
+            className: "rn-input rn-textarea",
+            rows: 3,
+            value: draft,
+            "aria-label": "这条笔记的批注",
+            "data-insp-annot": true,
+            onChange: (e) => {
+              setDraft(e.target.value);
+              setState("typing");
+              window.clearTimeout(timer.current);
+              timer.current = window.setTimeout(flush, 600);
+            },
+            onBlur: flush
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-block", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "rn-block__head", children: "标签" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-chips", children: [
+          tags.map((t) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              className: "rn-chip is-on",
+              type: "button",
+              "aria-label": `去掉标签 ${t}`,
+              "data-insp-tag": t,
+              onClick: () => apply({ ...board, notes: { ...board.notes, [note.id]: { ...note, tags: tags.filter((x) => x !== t) } } }),
+              children: [
+                t,
+                " ×"
+              ]
+            },
+            t
+          )),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              className: "rn-input rn-chip-input",
+              placeholder: "＋ 加标签",
+              value: tagDraft,
+              "aria-label": "加标签",
+              "data-insp-tag-input": true,
+              onChange: (e) => setTagDraft(e.target.value),
+              onKeyDown: (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addTag();
+                }
+              }
+            }
+          )
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-block", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "rn-block__head", children: "标签页" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-inspnote__tab", "data-insp-tab-title": true, children: tabTitle }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", children: "这段会写进这条笔记所在的浏览器标签页；改标题在阅读页或笔记页上做。" })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-inspnote__foot", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--text rn-btn--tiny",
+            type: "button",
+            "data-insp-archive": true,
+            onClick: () => {
+              const before = board;
+              apply(setArchived(before, [note.id], true));
+              setNotice(`已归档「${note.title}」，在「全部收藏」里还能看到。`);
+              onBack();
+            },
+            children: "归档"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-profile__actions-gap" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--danger-text rn-btn--tiny",
+            type: "button",
+            "data-insp-delete": true,
+            onClick: () => {
+              const before = board;
+              apply(removeNote(before, note.id));
+              setNotice(`已删除「${note.title}」。`);
+              onBack();
+            },
+            children: "删除…"
+          }
+        )
+      ] })
+    ] });
+  }
   function NotesColumn() {
     const board = useManager((s) => s.board);
     const query = useManager((s) => s.query);
@@ -10174,6 +10349,7 @@
     const openMenu = useShell((s) => s.openMenu);
     const [segment, setSegment] = reactExports.useState("scope");
     const [revealId, setRevealId] = reactExports.useState(null);
+    const selectedNote = useManager((s) => s.selectedNote);
     reactExports.useEffect(() => {
       const onReveal = (event) => {
         var _a;
@@ -10305,13 +10481,19 @@
         /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-notecards", "data-note-grid": true, children: list.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
           "div",
           {
-            className: `rn-notecard${n.archived ? " is-archived" : ""}${revealId === n.id ? " is-revealed" : ""}`,
+            className: `rn-notecard${n.archived ? " is-archived" : ""}${revealId === n.id ? " is-revealed" : ""}${selectedNote === n.id ? " is-selected" : ""}`,
             "data-note-id": n.id,
             "data-note-card": true,
             "data-archived": n.archived ? "true" : void 0,
             role: "button",
             tabIndex: 0,
-            onClick: () => openReader(n.id),
+            onClick: (e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                openReader(n.id);
+                return;
+              }
+              useManager.getState().selectNote(n.id);
+            },
             onContextMenu: (e) => {
               e.preventDefault();
               openMenu({ kind: "note", id: n.id, name: n.title, href: n.href, directionId: n.directionId }, e.clientX, e.clientY);
@@ -10319,7 +10501,7 @@
             onKeyDown: (e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                openReader(n.id);
+                useManager.getState().selectNote(n.id);
               }
               if (e.key === "o" || e.key === "O") openOriginalPage(n.href);
             },
@@ -10457,6 +10639,8 @@
       };
       reader.readAsText(file);
     };
+    const selectedNote = useManager((s) => s.selectedNote);
+    const selectedNoteView = selectedNote && board.notes[selectedNote] ? selectedNote : null;
     return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-app rn-mgr-page", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "rn-topbar", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-wordmark", children: "红笺" }),
@@ -10672,7 +10856,9 @@
           /* @__PURE__ */ jsxRuntimeExports.jsx(RecentsCard, {})
         ] }),
         wide && /* @__PURE__ */ jsxRuntimeExports.jsx(ColumnSplit, { divider: "tree", layout, onChange: setLayout }),
-        (selection == null ? void 0 : selection.kind) === "account" ? /* @__PURE__ */ jsxRuntimeExports.jsx(AccountCard, { accountId: selection.id }, selection.id) : (selection == null ? void 0 : selection.kind) === "domain" ? /* @__PURE__ */ jsxRuntimeExports.jsx(ScopeCard, { kind: "domain", id: selection.id }, selection.id) : (selection == null ? void 0 : selection.kind) === "direction" ? /* @__PURE__ */ jsxRuntimeExports.jsx(ScopeCard, { kind: "direction", id: selection.id }, selection.id) : /* @__PURE__ */ jsxRuntimeExports.jsxs("aside", { className: "rn-mgr__account", "aria-label": "账号详情", "data-empty-panel": true, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(NotesColumn, {}),
+        wide && /* @__PURE__ */ jsxRuntimeExports.jsx(ColumnSplit, { divider: "account", layout, onChange: setLayout }),
+        selectedNoteView ? /* @__PURE__ */ jsxRuntimeExports.jsx(NoteInspector, { noteId: selectedNoteView, onBack: () => useManager.getState().selectNote(null) }, selectedNoteView) : (selection == null ? void 0 : selection.kind) === "account" ? /* @__PURE__ */ jsxRuntimeExports.jsx(AccountCard, { accountId: selection.id }, selection.id) : (selection == null ? void 0 : selection.kind) === "domain" ? /* @__PURE__ */ jsxRuntimeExports.jsx(ScopeCard, { kind: "domain", id: selection.id }, selection.id) : (selection == null ? void 0 : selection.kind) === "direction" ? /* @__PURE__ */ jsxRuntimeExports.jsx(ScopeCard, { kind: "direction", id: selection.id }, selection.id) : /* @__PURE__ */ jsxRuntimeExports.jsxs("aside", { className: "rn-mgr__account", "aria-label": "账号详情", "data-empty-panel": true, children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-scopecard__kicker", children: "还没有选中" }),
           /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-profile__name", children: "在左边点一个账号；点笔记就直接翻开读" }),
           /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-profile__meta", children: "这块会显示账号的本地事实、批注与标签；点领域或方向，这里换成分类概览。点树上的笔记、卡片或「阅读」，都按原型那样在插件内打开阅读器。" }),
@@ -10700,9 +10886,7 @@
               }
             )
           ] })
-        ] }),
-        wide && /* @__PURE__ */ jsxRuntimeExports.jsx(ColumnSplit, { divider: "account", layout, onChange: setLayout }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(NotesColumn, {})
+        ] })
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(LruBar, {}),
       /* @__PURE__ */ jsxRuntimeExports.jsx("footer", { className: "rn-foot", children: "数据只存本机 · 不向平台发起请求 · 只读你已经打开的页面" }),
@@ -11435,12 +11619,13 @@
 .rn-mgr-page{min-height:100vh;background:var(--rn-canvas)}
 .rn-mgr-page .rn-topbar{background:var(--rn-paper-3);min-height:56px;padding:8px 24px;gap:16px}
 .rn-mgr-page .rn-wordmark{font-size:var(--rn-text-lg);letter-spacing:-.02em}
-.rn-mgr{display:grid;grid-template-columns:minmax(360px,1.05fr) minmax(320px,.85fr) minmax(440px,1.5fr);
+/* 方案 B（2026-11-27）：树 | 笔记网格（主角）| 右侧检查器（账号 / 分类 / 这条笔记） */
+.rn-mgr{display:grid;grid-template-columns:minmax(280px,320px) minmax(440px,1fr) minmax(300px,360px);
   gap:24px;align-items:start;max-width:2400px;margin:0 auto;padding:20px 24px 40px;
   background:transparent;color:var(--rn-ink)}
 /* 用户拖过分隔条之后（2026-11-23）：宽度改由 CSS 变量定，第三栏吃剩下的。
    分隔条自己占一格 10px，热区就在这一格里，不额外吃排版空隙。 */
-.rn-mgr--sized{grid-template-columns:var(--rn-col-tree) 10px var(--rn-col-account) 10px minmax(360px,1fr);
+.rn-mgr--sized{grid-template-columns:var(--rn-col-tree) 10px minmax(360px,1fr) 10px var(--rn-col-account);
   gap:0}
 .rn-split{position:relative;align-self:stretch;width:10px;cursor:col-resize;
   border:0;background:transparent;touch-action:none}
@@ -11461,20 +11646,35 @@
   border-radius:var(--rn-radius-panel);background:var(--rn-paper-2);
   position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
 .rn-mgr__notes{min-width:0;padding:0 0 48px}
+/* 检查器里的「这条笔记」：和账号卡同一只盒子；主按钮在标题下，归档 / 删除在底部 */
+.rn-inspnote{min-width:0;display:flex;flex-direction:column;gap:var(--rn-space-md);padding:var(--rn-space-lg);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-panel);background:var(--rn-paper-2);
+  position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
+.rn-inspnote__back{align-self:flex-start;margin:calc(var(--rn-space-xs) * -1) 0 0 calc(var(--rn-space-xs) * -1)}
+.rn-inspnote__head{display:grid;grid-template-columns:72px minmax(0,1fr);gap:var(--rn-space-md);align-items:start}
+.rn-inspnote__cover{width:72px;aspect-ratio:3/4;object-fit:cover;border-radius:var(--rn-radius-input);background:var(--rn-paper-3)}
+.rn-inspnote__cover--blank{display:grid;place-items:center;color:var(--rn-accent);font-weight:600;background:var(--rn-accent-soft)}
+.rn-inspnote__title{margin:0;font-size:var(--rn-text-lg);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.rn-inspnote__meta{margin:var(--rn-space-2xs) 0 0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
+.rn-inspnote__tab{margin:0;font-size:var(--rn-text-sm);font-weight:500;overflow-wrap:anywhere}
+.rn-inspnote__foot{display:flex;align-items:center;margin-top:auto;padding-top:var(--rn-space-md);border-top:1px solid var(--rn-rule)}
+.rn-profile__actions-gap{flex:1}
+.rn-notecard.is-selected{outline:2px solid var(--rn-accent);outline-offset:2px}
 .rn-mgr__head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
   margin:0 0 8px;padding:0 4px}
 .rn-mgr__head h2{margin:0;font-size:var(--rn-text-sm);font-weight:600}
 .rn-mgr__head h1{margin:0;font-size:var(--rn-text-xl);font-weight:600}
 .rn-mgr__head span{color:var(--rn-muted);font-size:var(--rn-text-xs)}
 @media (max-width:87.5rem){
-  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(340px,1.1fr) minmax(300px,.9fr);
-    grid-template-areas:"tree account" "tree notes";align-items:start;gap:24px}
+  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(280px,320px) minmax(0,1fr);
+    grid-template-areas:"tree notes" "insp insp";align-items:start;gap:24px}
   .rn-mgr__tree{grid-area:tree}
-  .rn-mgr__account{grid-area:account;position:static;max-height:none}
   .rn-mgr__notes{grid-area:notes;padding-bottom:24px}
+  .rn-mgr__account,.rn-inspnote{grid-area:insp;position:static;max-height:none}
+  .rn-mgr .rn-split{display:none}
 }
 @media (max-width:60rem){
-  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(0,1fr);grid-template-areas:"tree" "account" "notes";padding:16px}
+  .rn-mgr,.rn-mgr--sized{grid-template-columns:minmax(0,1fr);grid-template-areas:"tree" "notes" "insp";padding:16px}
   .rn-mgr__tree{position:static;max-height:none;overflow:visible}
 }
 

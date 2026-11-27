@@ -18,9 +18,9 @@
   document.documentElement.classList.add('has-js');
 
   const LAST_KEY = 'rednote:last-path';
-  const FALLBACK = '串珠领域 / 做手链的 / 花扑HUAPU';
+  const FALLBACK = '串珠领域 / 做手链的 / 花扑Huapu';
   const SCENE_TITLE = '安静的蓝调色 淡淡的天空蓝';
-  const SCENE_AUTHOR = '花扑HUAPU';
+  const SCENE_AUTHOR = '花扑Huapu';
   const PAGE_TITLE = document.title;
 
   const fab = $('[data-fab]');
@@ -64,7 +64,10 @@
     const title = $('[data-note-title]');
     if (title) title.textContent = state.captureTitle;
     const signature = $('[data-signature-title]');
-    if (signature) signature.textContent = signatureText();
+    // 作者没认出来时不预览一个猜的名字：标题预览也说实话
+    const kind = state.identityKind || 'ok';
+    if (signature) signature.textContent = kind === 'ok' ? signatureText()
+      : kind === 'loading' ? '认出作者之后显示' : '填上账号名之后显示';
     const head = $('[data-capture-title]');
     if (head) head.textContent = state.captureTitle;
   }
@@ -86,7 +89,7 @@
   }
 
   function paintSteps() {
-    const done = state.accountSaved;
+    const done = state.accountReady || state.accountSaved;
     const step = state.step;
     $$('[data-step-go]').forEach(item => {
       const key = item.getAttribute('data-step-go');
@@ -101,13 +104,23 @@
       if (pane) pane.hidden = key !== step;
     });
     const accountState = $('[data-step-state="account"]');
-    if (accountState) accountState.textContent = done ? `已收进 ${leaf(state.accountPath)}` : '待确认';
+    // 第 1 步不单独落库：点「下一步」只是认好；「收进红笺」时号和笔记一起收（与扩展实现一致）
+    if (accountState) accountState.textContent = state.accountSaved ? `已收进 ${leaf(state.accountPath)}`
+      : done ? `已认好，挂在 ${leaf(state.accountPath)}` : '待确认';
     const noteState = $('[data-step-state="note"]');
     if (noteState) noteState.textContent = step === 'note' ? '正在填' : done ? '待填' : '随后';
 
     const onNote = step === 'note';
     setShown('[data-stage-only]', !onNote);
     setShown('[data-step-next]', !onNote, true);
+    // 退化态下「下一步」灰掉并说明原因，不能猜一个号收进去
+    const kind = state.identityKind || 'ok';
+    const next = $('[data-step-next]');
+    if (next && !onNote) {
+      next.disabled = kind !== 'ok';
+      next.setAttribute('aria-disabled', String(kind !== 'ok'));
+      next.title = kind === 'loading' ? '认出作者之后才能继续' : kind === 'unreadable' ? '先填上账号名' : '';
+    }
     setShown('[data-step-prev]', onNote, true);
     setShown('[data-capture-confirm]', onNote);
     setShown('[data-capture-dest]', onNote);
@@ -127,21 +140,23 @@
       input.closest('.spick__row')?.classList.toggle('spick__row--on', input.checked);
     });
     // 号已经收下之后再换方向：这个号是真的挪过去了，目录里的状态跟着说实话。
-    if (state.accountSaved) state.accountPath = stageAccountPath();
+    if (state.accountReady || state.accountSaved) state.accountPath = stageAccountPath();
     paintHome();
     paintSteps();
   }
 
-  /* 第 1 步的确认：认下这个号、把它收进方向。 */
+  /* 第 1 步认好：记下方向，步骤轨写「已认好」。效果就在左边那一栏里看得见，所以不弹提示（Hallmark gate 16）。 */
   function confirmAccount() {
-    if (state.accountSaved) return;
-    const path = stageAccountPath();
-    const note = ($('#stage-account-note')?.value || '').trim();
-    const tags = $$('[data-stage-chips] .chip[aria-pressed="true"]').map(chip => chip.textContent.trim());
-    state.accountSaved = true;
-    state.accountPath = path;
+    if (state.accountReady) return;
+    state.accountReady = true;
+    state.accountPath = stageAccountPath();
     paintSteps();
-    UI.toast(`已把「${state.identity.name}」收进 ${path}${note ? '，备注已带上' : ''}${tags.length ? `，标签 ${tags.join('、')}` : ''}`);
+  }
+
+  /* 真正落库：号和笔记一起，或者「只收这个号」 */
+  function commitAccount() {
+    confirmAccount();
+    state.accountSaved = true;
   }
 
   // 上次用的方向记在第 1 步：打开时先选中它（路径的前两段）。
@@ -268,10 +283,35 @@
     const badge = $('[data-identity-badge]');
     if (badge) badge.textContent = corrected ? '你改过' : '按当前页面';
     const source = $('[data-identity-source]');
-    if (source) source.textContent = corrected ? `原识别为 ${detected}` : '默认采用 · 可更正';
+    if (source) source.textContent = corrected ? `原识别为 ${detected}` : '默认采用，可以改';
     if (identityEl) identityEl.dataset.identityState = corrected ? 'corrected' : 'default';
     paintHome();
   }
+
+  /* 身份的三种结果之外，还有「正在认」「认不出」两种退化态：预览用 ?state=loading|unreadable。
+     退化态下「下一步」灰掉并说明原因（DESIGN-SYSTEM §8），不能猜一个号收进去。 */
+  const PREVIEW_STATE = new URLSearchParams(location.search).get('state');
+  function paintIdentityState(kind) {
+    const ok = kind !== 'loading' && kind !== 'unreadable';
+    state.identityKind = ok ? 'ok' : kind;
+    if (identityEl) identityEl.hidden = !ok;
+    const loading = $('[data-identity-loading]');
+    if (loading) loading.hidden = kind !== 'loading';
+    const unreadable = $('[data-identity-unreadable]');
+    if (unreadable) unreadable.hidden = kind !== 'unreadable';
+    $$('[data-step-go="note"]').forEach(item => { item.disabled = !ok; });
+    paintHome();
+    paintSteps();
+  }
+
+  $('[data-identity-retry]')?.addEventListener('click', () => {
+    paintIdentityState('loading');
+    window.setTimeout(() => paintIdentityState('ok'), 900);
+  });
+  $('[data-identity-manual]')?.addEventListener('click', () => {
+    paintIdentityState('ok');
+    $('[data-identity-edit]')?.click();
+  });
 
   function closeIdentityForm() {
     const form = $('[data-identity-form]');
@@ -294,12 +334,16 @@
   });
 
   $('[data-identity-apply]')?.addEventListener('click', () => {
-    const name = ($('#identity-input')?.value || '').trim();
-    if (!name) { UI.toast('先写一个账号名，或者点取消'); return; }
+    const input = $('#identity-input');
+    const name = (input?.value || '').trim();
+    // 空着就在字段上说，不弹提示：错误留在出错的地方
+    if (!name) { input?.setAttribute('aria-invalid', 'true'); input?.focus(); return; }
+    input?.removeAttribute('aria-invalid');
     state.identity = { ...state.identity, name, corrected: name !== state.identity.detected };
     paintIdentity();
     closeIdentityForm();
-    UI.toast(`账号改成「${name}」，笔记和标签页标题都跟着它`);
+    // 名字、徽标、标题预览都已经在眼前变了：不再弹「账号改成…」（gate 16）
+    $('[data-identity-edit]')?.focus();
   });
 
   // 更正框里按 Esc 只收更正框，不关弹窗。
@@ -327,16 +371,15 @@
     const tags = $$('[data-inject-chips] .chip[aria-pressed="true"]').map(chip => chip.textContent.trim());
     const starred = $('[data-inject-star]')?.getAttribute('aria-pressed') === 'true';
     // 在第 1 步直接确认（键盘或别的入口）等于「号 + 笔记一起收」。
-    confirmAccount();
+    commitAccount();
     markSaved(path);
     paintHome();
     close();
-    // 标签页标题是这件事唯一看不见的那一半：原型里真的改 document.title，再用 Toast 说一声。
+    // 一条提示说两件看不见的事：落在了哪、标签页标题改成了什么；带「撤销」。按钮自己已经写着「已收进红笺」。
     const signature = signatureText();
     document.title = signature;
-    UI.toast(`已收进 ${path}${annotation ? '，批注已带上' : ''}${tags.length ? `，标签 ${tags.join('、')}` : ''}${starred ? '，已标星' : ''}`,
+    UI.toast(`已收进 ${path}，标签页标题改成「${signature}」${starred ? '，已标星' : ''}`,
       { label: '撤销', run: () => undoSave() });
-    UI.toast(`标签页标题已改成「${signature}」`);
   });
 
   panel?.addEventListener('change', event => {
@@ -355,7 +398,7 @@
   $$('[data-step-go]').forEach(item => {
     item.addEventListener('click', () => {
       const key = item.getAttribute('data-step-go');
-      if (key === 'note' && !state.accountSaved) confirmAccount();
+      if (key === 'note') confirmAccount();
       goStep(key);
     });
   });
@@ -363,7 +406,7 @@
   /* 只收这个号：第 1 步落库，笔记不收，弹窗关掉。 */
   $('[data-stage-only]')?.addEventListener('click', () => {
     const path = stageAccountPath();
-    confirmAccount();
+    commitAccount();
     markSaved(currentPath());
     close();
     UI.toast(`只收了「${state.identity.name}」：已进 ${path}，这条笔记没收`,
@@ -470,7 +513,7 @@
     const badge = $('[data-account-identity-badge]');
     if (badge) badge.textContent = corrected ? '你改过' : '按当前主页';
     const source = $('[data-account-identity-source]');
-    if (source) source.textContent = corrected ? `原识别为 ${detected}` : '默认采用 · 可更正';
+    if (source) source.textContent = corrected ? `原识别为 ${detected}` : '默认采用，可以改';
     const section = $('[data-account-identity]');
     if (section) section.dataset.identityState = corrected ? 'corrected' : 'default';
     paintCardChosen();
@@ -812,4 +855,6 @@
   paintAccountChosen();
   paintSteps();
   paintEntries();
+  // 预览退化态最后套上，免得被上面的初始绘制盖掉
+  if (PREVIEW_STATE === 'loading' || PREVIEW_STATE === 'unreadable') paintIdentityState(PREVIEW_STATE);
 })();

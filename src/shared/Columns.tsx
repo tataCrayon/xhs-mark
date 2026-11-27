@@ -57,8 +57,9 @@ export function ColumnSplit({
 }): React.ReactElement {
   const drag = useRef<{ startX: number; start: LayoutState } | null>(null);
 
+  // 方案 B：检查器在最右边，它左侧那条分隔条往右拖是让检查器变窄，所以方向反过来
   const apply = useCallback((dx: number, from: LayoutState): void => {
-    onChange(shiftColumn(from, divider, dx));
+    onChange(shiftColumn(from, divider, divider === 'account' ? -dx : dx));
   }, [divider, onChange]);
 
   useEffect(() => {
@@ -102,7 +103,7 @@ export function ColumnSplit({
       className={`rn-split rn-split--${divider}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label={divider === 'tree' ? '调整内容导航与详情栏的宽度' : '调整详情栏与笔记栏的宽度'}
+      aria-label={divider === 'tree' ? '调整内容导航与笔记栏的宽度' : '调整笔记栏与右侧详情栏的宽度'}
       tabIndex={0}
       data-split={divider}
       onPointerDown={onPointerDown}

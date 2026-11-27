@@ -83,7 +83,7 @@ function hasIdentityContract(html) {
     });
     check('注入层：面板默认打开且身份区可见', initial.open && initial.identityVisible, initial);
     check('注入层：默认态标注「默认采用 · 可更正」', initial.state === 'default' && /默认采用/.test(initial.source || ''), initial);
-    check('注入层：识别到的账号完整显示，不被截断', initial.name === '花扑HUAPU' && !initial.clipped, initial);
+    check('注入层：识别到的账号完整显示，不被截断', initial.name === '花扑Huapu' && !initial.clipped, initial);
     check('注入层：弹窗完整落在视口内，浮动按钮被遮罩盖住',
       initial.captureTop >= 0 && initial.captureBottom <= initial.viewport
       && initial.captureLeft >= 0 && initial.captureRight <= initial.viewportWidth
@@ -126,7 +126,7 @@ function hasIdentityContract(html) {
     await click('[data-capture-confirm]');
     const toast = await read(() => document.querySelector('[data-toasts]')?.textContent || '');
     check('注入层：标签页标题改写跟着更正后的账号走',
-      toast.includes('白玉小铺 · 安静的蓝调色') && !toast.includes('花扑HUAPU · 安静的蓝调色'), toast);
+      toast.includes('白玉小铺 · 安静的蓝调色') && !toast.includes('花扑Huapu · 安静的蓝调色'), toast);
 
     await go('inject.html');
     await page.evaluate(() => document.querySelector('[data-capture-cancel]').click());

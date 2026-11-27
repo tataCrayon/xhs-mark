@@ -2,6 +2,7 @@
  * paper: oklch(99.2% 0.004 285) · accent: oklch(52% 0.19 21) · display: PingFang SC · body: PingFang SC
  * nav: a paper bar, the wordmark on a red seal edge, one field, one action · signature: the tree row that shows the title it writes into the browser tab · states: loading, empty, error, full
  * brand: 小红书 Xiaohongshu (spec 2026-10-31) · axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.1.0 */
+/* Hallmark · reworded "按领域" to "全部 9 篇，6 个账号" · 54 names a heading that only names what follows; the tree heading now carries its count */
 /* side-panel 屏专属样式（v0.7 重做）。在 app.css 之后加载；规范见 ../DESIGN-SYSTEM.md
  *
  * 结构：找（搜索 + 筛选）/ 看（唯一滚动区：收纳箱、最近、树）/ 选中的那一篇 / 开着的标签页。
@@ -194,11 +195,10 @@
   text-align: left;
   cursor: pointer;
 }
+/* finish review #7：去掉没有含义的灰点，用同样宽度的空位对齐树的文字线 */
 .panel__recent-item button::before {
   content: "";
   flex: 0 0 var(--space-lg);
-  height: var(--space-lg);
-  background: radial-gradient(circle, var(--color-rule-strong) 0 2.5px, transparent 3px);
 }
 .panel__recent-item button:hover { background: var(--color-paper-2); color: var(--color-ink); }
 .panel__recent-item button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
@@ -360,6 +360,9 @@
 /* ---------- 7. 选中的那一篇：封面 + 标题 + 出处一行，批注一句，标签页标题（招牌），一排动作 ---------- */
 
 .panel .panel__editor {
+  /* 选中条钉在面板底部、从不随树滚动：sticky 把这件事写明（树在自己的滚动区里滚到它下面时是被裁掉，不是被盖住） */
+  position: sticky;
+  bottom: 0;
   display: block;
   overflow: visible;
   padding: var(--space-sm) var(--space-md) var(--space-md);
@@ -572,3 +575,28 @@
 }
 .search__input:disabled ~ .search__kbd { display: none; }
 .panel__recent:has(.panel__fold[aria-expanded="false"]) + .panel__treesec { margin-top: 0; }
+
+/* finish review #4：招牌落在树行上。原页签开着的笔记，标题下面一行写着它此刻的标签页标题，
+   和选中条里的同一个字符串（tabTitleOf），左边对齐标题、不对齐圆点 */
+.panel .node--note[data-tab="open"] {
+  display: grid;
+  grid-template-columns: var(--space-lg) minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 0;
+  padding-block: var(--space-2xs);
+}
+.panel .node--note[data-tab="open"]::before { grid-row: 1; grid-column: 1; }
+.panel .node--note[data-tab="open"] .node__name { grid-row: 1; grid-column: 2; }
+.panel .node--note[data-tab="open"] .node__annot { grid-row: 1; grid-column: 3; }
+.panel .node__sig {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font: 400 var(--text-xs)/1.4 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel .node.is-selected .node__sig { color: var(--color-ink-3); }
+

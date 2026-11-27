@@ -115,7 +115,7 @@ function check(name, ok, detail) {
     };
   });
   check('多选：浮出批量条并标出节点', bulk.bar && bulk.marked === 2 && bulk.selected === 2, bulk);
-  check('多选：计数带笔记总数', /已选 2 个节点 · 6 篇笔记/.test(bulk.count), bulk.count);
+  check('多选：计数带笔记总数', /已选 2 个节点，共 6 篇笔记/.test(bulk.count), bulk.count);
   check('批量条：删除单独一组、排在动作最后、用危险样式；同一行控件同高 32',
     bulk.danger && bulk.separate && bulk.lastAction && bulk.heights.length === 1 && bulk.heights[0] === 32, bulk);
   await click('[data-bulk-delete]');
@@ -325,7 +325,7 @@ function check(name, ok, detail) {
     scope: !document.querySelector('[data-scope-panel]').hidden
   }));
   check('?focus=方向名：选中并展开，中栏换成分类卡', focusDir.selected === '科技领域' && focusDir.expanded === 'true' && focusDir.scope, focusDir);
-  await go(`?focus=${encodeURIComponent('花扑HUAPU')}&action=move`);
+  await go(`?focus=${encodeURIComponent('花扑Huapu')}&action=move`);
   check('?focus=账号&action=move：直接打开换方向', await page.evaluate(() => document.querySelector('[data-dlg-move]').open), '');
   await go('?focus=nope');
   check('?focus=找不到：Toast 说清楚，页面照常', (await toastText()).includes('没找到'), await toastText());
@@ -337,9 +337,11 @@ function check(name, ok, detail) {
     domains: model.tree.length, notes: model.notes.length
   });
   check('校验：拒绝外部 JSON', await page.evaluate(() => window.RedNoteAdmin.validate({ hello: 1 })) !== '', '');
-  check('数据菜单：导入导出收进「数据」，清空排最后且标红', await page.evaluate(() => {
-    const items = [...document.querySelectorAll('[data-data-list] .menu__item')];
-    return items.length === 4 && items[3].matches('[data-reset].menu__item--danger');
+  check('数据菜单：导入导出收进「数据」，清空排最后且标红（手机上「归纳」作为第一项）', await page.evaluate(() => {
+    const items = [...document.querySelectorAll('[data-data-list] .menu__item')].filter(n => !n.matches('.menu__sep'));
+    const last = items[items.length - 1];
+    return items.some(n => n.matches('[data-import]')) && items.some(n => n.matches('[data-export]'))
+      && last.matches('[data-reset].menu__item--danger') && items[0].matches('[data-sweep-menu]');
   }), '');
   await click('[data-import]');
   await page.evaluate(text => { document.querySelector('#dlg-import-paste').value = text; }, JSON.stringify(model));
@@ -477,6 +479,66 @@ function check(name, ok, detail) {
   }));
   check('树键盘：↓ 走一行，且树里只有一个 tab 停靠点', walked.tag !== 'BODY' && walked.tabStops === 1, walked);
 
+  /* 13d · 方案 B 的检查器：点卡片 → 右栏换成这条笔记；树节点 → 回到账号；批注自动保存；删除可撤销 */
+  await reset();
+  await page.click('.notecard[data-note-id="n1"]');
+  const inspNote = await page.evaluate(() => {
+    const panel = document.querySelector('[data-note-inspector]');
+    const box = panel.getBoundingClientRect();
+    const notes = document.querySelector('.workbench__notes').getBoundingClientRect();
+    return {
+      shown: !panel.hidden,
+      accountHidden: document.querySelector('[data-account-panel]').hidden,
+      rightColumn: box.left >= notes.right - 1,
+      title: panel.querySelector('[data-insp-title]').textContent.trim(),
+      marked: [...document.querySelectorAll('.notecard.is-on')].map(c => c.dataset.noteId),
+      noteTabOn: document.querySelector('[data-insp-note-tab]').classList.contains('is-on'),
+      solid: [...panel.querySelectorAll('.btn:not(.btn--quiet):not(.btn--text):not(.btn--danger):not(.btn--danger-text)')]
+        .filter(n => n.offsetParent).map(n => n.textContent.trim())
+    };
+  });
+  check('检查器：点卡片就把这条笔记放进右栏，标题对、卡片高亮、只有一个实心「打开原页」',
+    inspNote.shown && inspNote.accountHidden && inspNote.rightColumn && inspNote.title.includes('安静的蓝调色')
+    && inspNote.marked.length === 1 && inspNote.marked[0] === 'n1' && inspNote.noteTabOn
+    && inspNote.solid.length === 1 && inspNote.solid[0] === '打开原页', inspNote);
+
+  await page.click('[data-select="account"][data-name="花扑Huapu"]');
+  check('检查器：再点树里的账号就切回账号那一页',
+    await page.evaluate(() => !document.querySelector('[data-account-panel]').hidden
+      && document.querySelector('[data-note-inspector]').hidden), '');
+  await page.click('[data-insp-note-tab]');
+  check('检查器：页签能切回刚才那条笔记',
+    await page.evaluate(() => !document.querySelector('[data-note-inspector]').hidden), '');
+
+  await page.click('[data-insp-annot]');
+  await page.type('[data-insp-annot]', '这条要照抄');
+  await page.waitForFunction(() => document.querySelector('[data-insp-annot-status]').textContent.includes('已存'), { timeout: 4000 });
+  check('检查器：批注自动保存写在卡片上（不用点存）',
+    await page.evaluate(() => document.querySelector('.notecard[data-note-id="n1"]').dataset.annot.includes('这条要照抄')), '');
+
+  await page.click('[data-insp-archive]');
+  const inspArchived = await page.evaluate(() => ({
+    archived: document.querySelector('.notecard[data-note-id="n1"]').dataset.archived,
+    toast: (document.querySelector('[data-toasts]') || {}).textContent || '',
+    back: !document.querySelector('[data-account-panel]').hidden
+  }));
+  check('检查器：归档后回到账号页，Toast 带撤销',
+    inspArchived.archived === 'true' && inspArchived.toast.includes('撤销') && inspArchived.back, inspArchived);
+  await page.click('[data-toasts] .toast__action');
+  check('检查器：撤销归档把这条放回来',
+    await page.evaluate(() => document.querySelector('.notecard[data-note-id="n1"]').dataset.archived !== 'true'), '');
+
+  await page.click('.notecard[data-note-id="n2"]');
+  await page.click('[data-insp-delete]');
+  const inspDeleted = await page.evaluate(() => ({
+    gone: !document.querySelector('.notecard[data-note-id="n2"]'),
+    toast: (document.querySelector('[data-toasts]') || {}).textContent || ''
+  }));
+  check('检查器：删除这条后卡片消失，Toast 带撤销', inspDeleted.gone && inspDeleted.toast.includes('撤销'), inspDeleted);
+  await page.click('[data-toasts] .toast__action');
+  check('检查器：撤销删除把这条放回来',
+    await page.evaluate(() => !!document.querySelector('.notecard[data-note-id="n2"]')), '');
+
   /* 13e · one solid primary button visible at a time; one control height per row. */
   for (const [width, height] of [[1440, 900], [1280, 800], [1920, 1080]]) {
     await page.setViewport({ width, height });
@@ -485,11 +547,13 @@ function check(name, ok, detail) {
       const solid = [...document.querySelectorAll('.btn:not(.btn--quiet):not(.btn--text):not(.btn--danger):not(.btn--danger-text)')]
         .filter(node => node.offsetParent && !node.closest('dialog'));
       const notes = document.querySelector('.workbench__notes').getBoundingClientRect();
-      const account = document.querySelector('[data-account-panel]').getBoundingClientRect();
+      // 方案 B：树 | 笔记（主角）| 检查器；账号 / 笔记详情都在第三栏里
+      const insp = document.querySelector('.workbench__insp').getBoundingClientRect();
+      const tree = document.querySelector('.workbench__tree').getBoundingClientRect();
       return {
         solid: solid.length,
         gridOnScreen: notes.left < innerWidth && notes.width > 400,
-        threePanes: account.width > 0 && account.right <= notes.left + 1,
+        threePanes: insp.width > 240 && insp.left >= notes.right - 1 && tree.width > 240 && notes.left >= tree.right - 1,
         overflow: document.documentElement.scrollWidth > innerWidth,
         cardsInRow: new Set([...document.querySelectorAll('.notecard:not([hidden])')].map(card => Math.round(card.getBoundingClientRect().top))).size
       };

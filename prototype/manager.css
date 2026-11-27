@@ -37,8 +37,9 @@
 .mgr-top__caret { width: 12px; height: 12px; }
 
 .manager-page .workbench {
-  grid-template-columns: 340px 320px minmax(0, 1fr);
-  grid-template-areas: "tree account notes";
+  /* 方案 B：笔记网格是主角，账号 / 笔记详情统一收进右侧检查器 */
+  grid-template-columns: 300px minmax(0, 1fr) 340px;
+  grid-template-areas: "tree notes insp";
   gap: 0;
   max-width: none;
   min-height: 0;
@@ -48,6 +49,7 @@
 }
 
 .manager-page .workbench__tree,
+.manager-page .workbench__insp,
 .manager-page .workbench__account,
 .manager-page .workbench__notes {
   position: static;
@@ -90,7 +92,6 @@
   font-variant-numeric: tabular-nums;
 }
 .navigator__summary strong { color: var(--color-ink-2); font-weight: 500; }
-.navigator__summary span::before { content: "·"; margin-right: var(--space-2xs); }
 
 /* Four tree tools in one 32px row: create on the left, change-the-view on the right. */
 .navigator__tools {
@@ -242,7 +243,7 @@
 .manager-page .navigator .node.is-selected .node__name { color: var(--color-ink); font-weight: 600; }
 .manager-page .navigator .node.is-collapsed .node__name { color: var(--color-ink-3); }
 .manager-page .navigator .node.is-archived .node__name { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-rule-strong); }
-.manager-page .navigator .node.is-archived .node__meta::after { content: " · 已归档"; }
+.manager-page .navigator .node.is-archived .node__meta::after { content: "，已归档"; }
 
 /* ?focus= lands here: a ring that fades, so the eye finds the row and then forgets it. */
 .manager-page .is-focused { animation: mgr-focus 2.4s var(--ease-out) 1; }
@@ -285,13 +286,14 @@
 
 /* ---------- pane 2 · the object card (account or scope) ---------- */
 
+/* 账号 / 分类面板现在住在检查器里（方案 B）：边框由外层 .workbench__insp 画，面板自己只排版 */
 .manager-page .workbench__account {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
   padding: var(--space-lg);
-  border-right: 1px solid var(--color-rule);
-  background: var(--color-paper);
+  border-right: 0;
+  background: transparent;
 }
 
 .acct__head { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-md); align-items: center; }
@@ -497,7 +499,7 @@
 .is-loading [data-note-grid],
 .is-loading .workbench__account,
 .is-loading .notes__foot { display: none; }
-.is-loading .workbench { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: "tree notes"; }
+.is-loading .workbench { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "tree notes"; }
 
 /* ---------- inbox view ---------- */
 
@@ -573,12 +575,12 @@
    < 760: one column. */
 
 @media (min-width: 105rem) {
-  .manager-page .workbench { grid-template-columns: 380px 360px minmax(0, 1fr); }
+  .manager-page .workbench { grid-template-columns: 340px minmax(0, 1fr) 380px; }
   .manager-page .workbench__notes { padding-inline: var(--space-2xl); }
 }
 
 @media (max-width: 85rem) {
-  .manager-page .workbench { grid-template-columns: 316px 296px minmax(0, 1fr); }
+  .manager-page .workbench { grid-template-columns: 280px minmax(0, 1fr) 300px; }
   .manager-page .workbench__notes { padding-inline: var(--space-lg); }
   .manager-page .workbench__account { padding: var(--space-md); }
   .mgr-top__kbd { display: none; }
@@ -587,9 +589,9 @@
 @media (max-width: 68.75rem) {
   .manager-page { display: block; height: auto; overflow: visible; }
   .manager-page .workbench,
-  .manager-page .workbench.workbench--category { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "tree account" "tree notes"; }
+  .manager-page .workbench.workbench--category { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "tree notes" "insp insp"; }
   .manager-page .workbench__tree { position: sticky; top: 0; max-height: 100vh; }
-  .manager-page .workbench__account { overflow: visible; border-right: 0; border-bottom: 1px solid var(--color-rule); }
+  .manager-page .workbench__insp { overflow: visible; border-left: 0; border-top: 1px solid var(--color-rule); }
   .manager-page .workbench__notes { overflow: visible; }
   .mgr-top { flex-wrap: wrap; }
   .mgr-top__search { order: 3; flex-basis: 100%; max-width: none; }
@@ -597,9 +599,10 @@
 
 @media (max-width: 47.5rem) {
   .manager-page .workbench,
-  .manager-page .workbench.workbench--category { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tree" "account" "notes"; }
+  .manager-page .workbench.workbench--category { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tree" "notes" "insp"; }
   .manager-page .workbench__tree { position: static; max-height: 60vh; border-right: 0; border-bottom: 1px solid var(--color-rule); }
   .mgr-top__tools .btn--quiet { display: none; }
+  .menu .menu__item--narrow { display: flex; }
   .draft { grid-template-columns: 48px minmax(0, 1fr); }
   .draft__dest, .draft__acts { grid-column: 1 / -1; }
   .bulkbar { flex-wrap: wrap; left: var(--space-sm); right: var(--space-sm); transform: none; max-width: none; }
@@ -607,8 +610,8 @@
 }
 
 /* Search or nothing selected: no object card, the grid takes the middle pane too. */
-.manager-page .workbench.workbench--wide { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: "tree notes"; }
-@media (min-width: 105rem) { .manager-page .workbench.workbench--wide { grid-template-columns: 380px minmax(0, 1fr); } }
-@media (max-width: 85rem) { .manager-page .workbench.workbench--wide { grid-template-columns: 316px minmax(0, 1fr); } }
+.manager-page .workbench.workbench--wide { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "tree notes"; }
+@media (min-width: 105rem) { .manager-page .workbench.workbench--wide { grid-template-columns: 340px minmax(0, 1fr); } }
+@media (max-width: 85rem) { .manager-page .workbench.workbench--wide { grid-template-columns: 300px minmax(0, 1fr); } }
 @media (max-width: 68.75rem) { .manager-page .workbench.workbench--wide { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "tree notes"; } }
 @media (max-width: 47.5rem) { .manager-page .workbench.workbench--wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tree" "notes"; } }

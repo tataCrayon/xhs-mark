@@ -447,6 +447,193 @@
     openMenu(found.target, box.right - 200, box.bottom + 4, found.anchor);
   });
 
+  /* ---------- 检查器（方案 B）：选中账号看账号，点一张卡就看这条笔记 ----------
+   * 卡片本身仍是链接：⌘ / Ctrl / Shift / Alt 点照旧在新页签打开阅读器；普通点击改成「选中」，
+   * 把这一条放进右栏，整理笔记（批注、标签、页签标题）不用离开管理页。 */
+  const insp = {
+    panel: $('[data-note-inspector]'),
+    ownerTab: $('[data-insp-owner-tab]'),
+    noteTab: $('[data-insp-note-tab]'),
+    noteId: ''
+  };
+
+  function scopeSelected() {
+    const type = Red.state.selected?.type;
+    return type === 'domain' || type === 'direction';
+  }
+
+  function showInspector(which) {
+    const onNote = which === 'note' && Boolean(insp.noteId);
+    const account = $('[data-account-panel]');
+    const scope = $('[data-scope-panel]');
+    if (account) account.hidden = onNote || scopeSelected();
+    if (scope) scope.hidden = onNote || !scopeSelected();
+    if (insp.panel) insp.panel.hidden = !onNote;
+    if (insp.ownerTab) {
+      insp.ownerTab.classList.toggle('is-on', !onNote);
+      insp.ownerTab.setAttribute('aria-selected', String(!onNote));
+    }
+    if (insp.noteTab) {
+      insp.noteTab.classList.toggle('is-on', onNote);
+      insp.noteTab.setAttribute('aria-selected', String(onNote));
+      insp.noteTab.disabled = !insp.noteId;
+      insp.noteTab.title = insp.noteId ? '' : '先点一张笔记卡';
+    }
+  }
+
+  function paintNoteInspector(id) {
+    const card = Red.cardById(id);
+    if (!card) { showInspector('owner'); return; }
+    const model = readNote(id);
+    const panel = insp.panel;
+    const set = (selector, text) => { const node = $(selector, panel); if (node) node.textContent = text; };
+    const cover = $('[data-insp-cover]', panel);
+    if (cover) { cover.src = model.cover; cover.alt = model.alt || ''; cover.hidden = !model.cover; }
+    set('[data-insp-title]', model.title);
+    set('[data-insp-meta]', [model.owner, model.savedAt].filter(Boolean).join('，'));
+    const read = $('[data-insp-read]', panel);
+    if (read) read.href = `./reader.html?note=${encodeURIComponent(id)}`;
+    // 招牌：这段会被写进浏览器标签页的标题，和各屏同一个规则（账号 · 标题第一句）
+    const head = model.title.split(/[s：:，,|｜]/)[0] || model.title;
+    set('[data-insp-tab-title]', `${model.owner} · ${head.length > 12 ? `${head.slice(0, 12)}…` : head}`);
+    const annot = $('[data-insp-annot]', panel);
+    if (annot) annot.value = card.dataset.annot || '';
+    set('[data-insp-annot-status]', '自动保存在本机');
+    const tabState = card.dataset.tab || 'drifted';
+    const tabBox = $('.inspnote__tab', panel);
+    if (tabBox) tabBox.dataset.inspTabState = tabState;
+    set('[data-insp-tab-text]', tabState === 'open' ? '页签开着，标题已是红笺标题'
+      : tabState === 'closed' ? '页签已关' : '页签开着，标题被网页换掉了');
+    const fix = $('[data-insp-tab-fix]', panel);
+    if (fix) fix.hidden = tabState !== 'drifted';
+    set('[data-insp-tab-now]', tabState === 'closed' ? '页签没开' : '小红书 - 你的生活兴趣社区');
+    const tags = $('[data-insp-tags]', panel);
+    if (tags) {
+      tags.querySelectorAll('[data-insp-tag]').forEach(node => node.remove());
+      const input = $('[data-insp-tag-input]', tags);
+      model.tags.forEach(tag => {
+        const chip = document.createElement('button');
+        chip.className = 'chip acct__chip';
+        chip.type = 'button';
+        chip.dataset.inspTag = tag;
+        chip.setAttribute('aria-label', `去掉标签 ${tag}`);
+        const label = document.createElement('span');
+        label.textContent = tag;
+        const cross = document.createElement('span');
+        cross.setAttribute('aria-hidden', 'true');
+        cross.textContent = '×';
+        chip.append(label, cross);
+        if (input) tags.insertBefore(chip, input); else tags.append(chip);
+      });
+    }
+    showInspector('note');
+  }
+
+  function selectCard(id) {
+    insp.noteId = id;
+    Red.cards().forEach(card => card.classList.toggle('is-on', card.dataset.noteId === id));
+    paintNoteInspector(id);
+  }
+
+  grid?.addEventListener('click', event => {
+    const card = event.target.closest('.notecard');
+    if (!card || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    selectCard(card.dataset.noteId);
+  });
+
+  insp.ownerTab?.addEventListener('click', () => showInspector('owner'));
+  insp.noteTab?.addEventListener('click', () => { if (insp.noteId) showInspector('note'); });
+
+  // 在树里点任何一个节点（账号 / 方向 / 领域）都回到「账号」那一页；卡片上选中的高亮保留，随时能切回这条笔记
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-select]')) showInspector('owner');
+  });
+
+  /* 批注自动保存：停手 600ms 或失焦就写回卡片；这一屏的数据源就是 DOM 本身 */
+  const inspNote = $('[data-insp-annot]', insp.panel);
+  const inspStatus = $('[data-insp-annot-status]', insp.panel);
+  if (inspNote) {
+    let timer = 0;
+    const commit = () => {
+      window.clearTimeout(timer);
+      const card = Red.cardById(insp.noteId);
+      if (!card) return;
+      const text = inspNote.value.trim();
+      if (text) card.dataset.annot = text; else delete card.dataset.annot;
+      if (inspStatus) inspStatus.textContent = '已存在本机';
+    };
+    inspNote.addEventListener('input', () => {
+      if (inspStatus) inspStatus.textContent = '正在存…';
+      window.clearTimeout(timer);
+      timer = window.setTimeout(commit, 600);
+    });
+    inspNote.addEventListener('blur', commit);
+  }
+
+  $('[data-insp-tags]', insp.panel)?.addEventListener('click', event => {
+    const chip = event.target.closest('[data-insp-tag]');
+    if (!chip) return;
+    const card = Red.cardById(insp.noteId);
+    if (!card) return;
+    const keep = Red.tagsOf(card).filter(tag => tag !== chip.dataset.inspTag);
+    card.dataset.tags = keep.join(',');
+    paintNoteInspector(insp.noteId);
+  });
+
+  $('[data-insp-tag-input]', insp.panel)?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const value = event.currentTarget.value.trim().replace(/^#/, '');
+    const card = Red.cardById(insp.noteId);
+    if (!value || !card) return;
+    const tags = Red.tagsOf(card);
+    if (!tags.includes(value)) {
+      card.dataset.tags = [...tags, value].join(',');
+      const holder = $('.notecard__tags', card);
+      const markup = card.dataset.tags.split(',').map(tag => `<span class="tag">${tag.replace(/[<>&]/g, '')}</span>`).join('');
+      if (holder) holder.innerHTML = markup;
+      else card.insertAdjacentHTML('beforeend', `<div class="notecard__tags">${markup}</div>`);
+    }
+    event.currentTarget.value = '';
+    paintNoteInspector(insp.noteId);
+    Red.render();
+  });
+
+  $('[data-insp-original]', insp.panel)?.addEventListener('click', () => {
+    const card = Red.cardById(insp.noteId);
+    if (card) window.open(card.getAttribute('href'), '_blank', 'noopener');
+  });
+  $('[data-insp-read]', insp.panel)?.addEventListener('click', () => {
+    const card = Red.cardById(insp.noteId);
+    if (!card) return;
+    location.href = card.getAttribute('href');
+  });
+  $('[data-insp-tab-fix]', insp.panel)?.addEventListener('click', () => {
+    const card = Red.cardById(insp.noteId);
+    if (!card) return;
+    card.dataset.tab = 'open';
+    paintNoteInspector(insp.noteId);
+    toast('标签页标题已改回红笺标题');
+  });
+  $('[data-insp-archive]', insp.panel)?.addEventListener('click', () => {
+    const card = Red.cardById(insp.noteId);
+    if (!card) return;
+    const title = Red.cardTitle(card);
+    Red.archiveCards([insp.noteId], true);
+    showInspector('owner');
+    toast(`已归档「${title}」`, { label: '撤销', run: () => { Red.archiveCards([insp.noteId], false); } });
+  });
+  $('[data-insp-delete]', insp.panel)?.addEventListener('click', () => {
+    const card = Red.cardById(insp.noteId);
+    if (!card) return;
+    const id = insp.noteId;
+    const records = Red.deleteCards([id]);
+    insp.noteId = '';
+    showInspector('owner');
+    toast('已删除这条笔记', { label: '撤销', run: () => Red.restoreDeleted(records) });
+  });
+
   // Keyboard: Shift+F10 or the menu key opens the same menu on a focused row or card.
   document.addEventListener('keydown', event => {
     if (!((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu')) return;
@@ -1138,7 +1325,7 @@
     const profile = Red.profileOf(Red.state.selected.name);
     if (profile.note === noteField.value) return;
     profile.note = noteField.value;
-    if (noteStatus) noteStatus.textContent = '已存 · 只在本机';
+    if (noteStatus) noteStatus.textContent = '已存在本机';
   };
   noteField?.addEventListener('input', () => {
     if (noteStatus) noteStatus.textContent = '正在存…';
@@ -1146,7 +1333,7 @@
     noteTimer = window.setTimeout(saveNote, 600);
   });
   noteField?.addEventListener('blur', saveNote);
-  document.addEventListener('rednote:selection', () => { if (noteStatus) noteStatus.textContent = '自动保存 · 只在本机'; });
+  document.addEventListener('rednote:selection', () => { if (noteStatus) noteStatus.textContent = '自动保存在本机'; });
 
   // Empty-state action.
   $('[data-notes-empty-action]')?.addEventListener('click', event => {
@@ -1183,12 +1370,12 @@
     });
     $('[data-bulk-clear]', bulkbar).textContent = idle ? '退出整理' : '取消选择';
     if (idle) {
-      $('[data-bulk-count]', bulkbar).textContent = '整理模式 · 点树上的行来多选';
+      $('[data-bulk-count]', bulkbar).textContent = '整理模式：点树上的行来多选';
       return;
     }
     const notes = bulkTarget().titles.length;
     const label = buttons.length === 1 ? '已选 1 个节点' : `已选 ${buttons.length} 个节点`;
-    $('[data-bulk-count]', bulkbar).textContent = `${label} · ${notes} 篇笔记`;
+    $('[data-bulk-count]', bulkbar).textContent = `${label}，共 ${notes} 篇笔记`;
   }
 
   document.addEventListener('rednote:multi', bulkMarkup);
@@ -1255,7 +1442,7 @@
     const count = $('[data-inbox-count]');
     if (count) { count.textContent = String(drafts.length); count.hidden = !drafts.length; }
     const hintNode = $('[data-inbox-hint]');
-    if (hintNode) hintNode.textContent = drafts.length ? `${drafts.length} 条草稿 · 按建议的方向收进，或者去掉；去掉的下次归纳不会再出现` : '没有待处理的草稿';
+    if (hintNode) hintNode.textContent = drafts.length ? `${drafts.length} 条草稿。按建议的方向收进，或者去掉；去掉的下次归纳不会再出现` : '没有待处理的草稿';
     const empty = $('[data-inbox-empty]');
     if (empty) empty.hidden = drafts.length !== 0;
     const all = $('[data-inbox-all]');
@@ -1337,6 +1524,7 @@
     toast(next ? '放进收纳箱 1 个页面，跳过 2 个已经收过的' : '开着的页面都处理过了，没有新的草稿');
   }
   $('[data-sweep]')?.addEventListener('click', sweep);
+  $('[data-sweep-menu]')?.addEventListener('click', () => { $('[data-data-list]').hidden = true; sweep(); });
 
   /* ---------- keep the destination pickers in step with the tree ---------- */
 
@@ -1355,7 +1543,7 @@
 
   /* ---------- ?focus= : other screens land here on a row (DESIGN-SYSTEM §7) ---------- */
 
-  // Accepts a note id, a note title, a node name (any case: the reader writes 花扑HUAPU) or a
+  // Accepts a note id, a note title, a node name (any case: the reader writes 花扑Huapu) or a
   // full path. Selects it, opens every ancestor, scrolls it into view and marks it for a beat.
   function focusOn(raw) {
     const key = lower(raw);

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>管理页 · 方案 B · 树 + 网格 + 检查器</title>
+<meta name="description" content="管理页结构方案 B：笔记网格居中做主角，账号与笔记的详情统一放进右侧检查器。">
+<link rel="stylesheet" href="../../prototype/tokens.css">
+<link rel="stylesheet" href="../../prototype/base.css">
+<link rel="stylesheet" href="../../prototype/app.css">
+<link rel="stylesheet" href="./wire.css">
+</head>
+<body class="wf">
+
+<header class="wf-top">
+  <p class="wf-brand">红笺</p>
+  <nav class="wf-seg"><span class="is-on">工作台</span><span>收纳箱 3</span></nav>
+  <div class="wf-search">搜账号、笔记标题或标签<kbd>⌘K</kbd></div>
+  <span class="wf-grow"></span>
+  <button class="btn btn--quiet btn--sm">归纳打开中的页面</button>
+  <button class="btn btn--text btn--sm">数据 ▾</button>
+</header>
+
+<div class="wfb">
+  <aside class="wf-tree">
+    <div class="wf-tree__head"><b>12 篇笔记，6 个账号</b><span>＋ 新建</span></div>
+    <ul>
+      <li class="d">串珠领域<em>9</em></li>
+      <li class="r">做手链的<em>6</em></li>
+      <li class="a is-on"><img src="../../prototype/assets/img/avatar-huapu.jpg" alt="">花扑Huapu<em>4</em></li>
+      <li class="a"><img src="../../prototype/assets/img/avatar-baiyu.jpg" alt="">白玉小铺<em>2</em></li>
+      <li class="r">蓝色水晶<em>1</em></li>
+      <li class="a"><img src="../../prototype/assets/img/avatar-jing-shi.jpg" alt="">晶石记事<em>1</em></li>
+      <li class="r">中国风<em>1</em></li>
+      <li class="r">ins 风<em>1</em></li>
+      <li class="d">金融投资<em>3</em></li>
+      <li class="r">科技领域<em>2</em></li>
+      <li class="r">传统消费<em>1</em></li>
+    </ul>
+  </aside>
+
+  <main class="wfb-main">
+    <p class="wf-crumb">串珠领域 / 做手链的 / 花扑Huapu</p>
+    <h1>花扑Huapu 的笔记 <span class="wf-muted">4 篇</span></h1>
+    <div class="wf-bar">
+      <nav class="wf-seg"><span class="is-on">这个账号 4</span><span>我标注过的 5</span><span>全部收藏 12</span></nav>
+      <span class="wf-muted">新收藏的在前</span>
+    </div>
+    <div class="wf-grid wf-grid--3">
+      <figure class="is-on"><img src="../../prototype/assets/img/note-lanjing.jpg" alt=""><figcaption>安静的蓝调色 淡淡的天空蓝<small>● 页签开着 · 昨天收</small></figcaption></figure>
+      <figure><img src="../../prototype/assets/img/note-suyin.jpg" alt=""><figcaption>素银叠戴的两种戴法<small>3 天前收</small></figcaption></figure>
+      <figure><img src="../../prototype/assets/img/note-baiyu.jpg" alt=""><figcaption>和田白玉配绳收尾<small>10 分钟前收</small></figcaption></figure>
+    </div>
+  </main>
+
+  <!-- 右：检查器。选中账号看账号，选中笔记看笔记；两种都是同一套骨架 -->
+  <aside class="wfb-insp">
+    <nav class="wf-seg wfb-insp__tabs"><span>账号</span><span class="is-on">这条笔记</span></nav>
+    <img class="wfb-insp__cover" src="../../prototype/assets/img/note-lanjing.jpg" alt="">
+    <h2>安静的蓝调色 淡淡的天空蓝</h2>
+    <p class="wf-muted">花扑Huapu，2026-09-14 发布，昨天收</p>
+    <div class="wfb-insp__acts"><button class="btn btn--sm">打开原页</button><button class="btn btn--quiet btn--sm">阅读</button></div>
+    <h3>我的批注</h3>
+    <p class="wfb-insp__box">她的配线留了 2cm 余量，耳环也能照抄。</p>
+    <h3>标签</h3>
+    <div class="wf-chips"><span class="chip">配色参考</span><span class="chip">待复刻</span><span class="chip-input">＋</span></div>
+    <h3>标签页</h3>
+    <p class="wf-muted">● 开着，标题被网页换掉了 <button class="btn btn--text btn--sm">改回</button></p>
+    <footer class="wfb-insp__foot"><button class="btn btn--text btn--sm">归档</button><span class="wf-grow"></span><button class="btn btn--danger-text btn--sm">删除</button></footer>
+  </aside>
+</div>
+
+<aside class="wf-note">
+  <h2>方案 B：树 + 网格 + 检查器</h2>
+  <ul>
+    <li><b>三栏，但主次分明</b>：树 280 | 笔记网格（最宽，是主角）| 检查器 320。像 Finder / Figma：中间是东西，右边是「选中的那个东西」的属性。</li>
+    <li><b>检查器一个位置管两种对象</b>：选中账号显示账号（资料、换方向、标签、批注）；点一张笔记卡显示这条笔记（批注、标签、页签状态），不用跳阅读页就能改。</li>
+    <li><b>按钮位置固定</b>：每个对象的主按钮都在检查器标题下方同一处（账号「打开主页」/ 笔记「打开原页」），归档 / 删除固定在检查器底部。</li>
+    <li><b>好处</b>：整理笔记（打标签、写批注）不离开管理页；侧边栏、阅读页的右栏也是同一套「属性栏」，三处一致。</li>
+    <li><b>代价</b>：网格只有 3 列；1280 宽时检查器要能收起。</li>
+  </ul>
+</aside>
+</body>
+</html>

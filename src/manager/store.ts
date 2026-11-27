@@ -32,6 +32,9 @@ interface ManagerState {
   notice: string;
   organize: boolean;
   multi: string[];
+  /** 方案 B：右栏检查器正在看的那条笔记；null = 看选中的账号 / 分类 */
+  selectedNote: string | null;
+  selectNote: (id: string | null) => void;
   setBoard: (board: Board) => void;
   setInbox: (inbox: Inbox) => void;
   setView: (view: WorkView) => void;
@@ -57,6 +60,8 @@ export const useManager = create<ManagerState>((set) => ({
   notice: '',
   organize: false,
   multi: [],
+  selectedNote: null,
+  selectNote: id => set({ selectedNote: id }),
   setBoard: board => set({ board }),
   setInbox: (inbox: Inbox) => {
     set({ inbox });
@@ -64,7 +69,7 @@ export const useManager = create<ManagerState>((set) => ({
   },
   setView: (view: WorkView) => set({ view }),
   setQuery: query => set({ query }),
-  select: selection => set({ selection }),
+  select: selection => set({ selection, selectedNote: null }),
   setFilters: patch => set(s => ({ filters: { ...s.filters, ...patch } })),
   toggle: key => set(s => ({ expanded: { ...s.expanded, [key]: !s.expanded[key] } })),
   setNotice: notice => set({ notice }),

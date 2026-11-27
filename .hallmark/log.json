@@ -1,5 +1,19 @@
 [
  {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "brand",
+  "axes": "light/grotesk-sans/warm",
+  "signature": "the tab title a note writes, under its tree row and as the capture preview",
+  "waived": [
+   "72"
+  ],
+  "prompt": "红笺 six app screens, Hallmark audit + full redesign 2026-11-27",
+  "date": "2026-11-27"
+ },
+ {
   "shape": "app screen",
   "scope": "app",
   "theme": "custom, brand spec 小红书 2026-10-31",
