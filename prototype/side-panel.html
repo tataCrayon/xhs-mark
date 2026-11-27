@@ -4,193 +4,303 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>红笺 · 侧边栏原型</title>
-<meta name="description" content="小红书页面整理器的 Chrome 侧边栏原型，把打开的小红书页面按领域、方向、账号收进一棵树。">
+<meta name="description" content="小红书页面整理器的 Chrome 侧边栏原型：搜索、最近收进来的、按领域的树、选中笔记和开着的标签页。">
 <link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./screens/side-panel.css">
+<script src="./ui.js" defer></script>
+<script src="./tree.js" defer></script>
+<script src="./side-panel.js" defer></script>
 </head>
-<body class="page">
+<body class="page page--panel">
 <div class="stage">
 
+  <!-- 四段，从上到下：找（搜索 + 筛选）/ 看（唯一滚动区：收纳箱、最近、树）/ 选中的那一篇 / 开着的标签页 -->
   <aside class="panel" aria-label="红笺侧边栏">
 
-    <header class="topbar">
+    <header class="topbar panel__top">
       <p class="brand">红笺</p>
       <div class="search">
-        <label class="visually-hidden" for="q-panel">搜索账号、笔记或批注</label>
+        <label class="visually-hidden" for="q-panel">搜索笔记、账号或批注</label>
         <svg class="search__icon" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
           <path d="M10.4 10.4 L14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
         </svg>
-        <input class="search__input" id="q-panel" type="search" placeholder="搜索账号、笔记或批注" autocomplete="off">
+        <input class="search__input" id="q-panel" type="search" placeholder="搜笔记、账号或批注" autocomplete="off" aria-keyshortcuts="Control+K Meta+K">
+        <kbd class="search__kbd" aria-hidden="true">Ctrl K</kbd>
+        <button class="search__clear" type="button" aria-label="清空搜索" data-search-clear hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5 L11 11M11 5 L5 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+        </button>
       </div>
-      <button class="icon-btn" type="button" aria-label="打开管理页">
+      <button class="icon-btn" type="button" aria-label="打开管理页" title="打开管理页（已经开着就切过去）" data-go-manager>
         <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M9.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
-          <path d="M13.5 2.5 L8 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
-          <path d="M12 9.6v3a1 1 0 0 1-1 1H3.9a1 1 0 0 1-1-1V4.9a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          <rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"></rect>
+          <path d="M6.2 2.8 V13.2" fill="none" stroke="currentColor" stroke-width="1.4"></path>
         </svg>
       </button>
     </header>
 
-    <div class="toolbar">
-      <div class="seg" role="group" aria-label="视图">
+    <div class="toolbar panel__filters">
+      <div class="seg" role="group" aria-label="只看">
         <button class="seg__btn" type="button" aria-current="page">全部</button>
         <button class="seg__btn" type="button">有批注</button>
         <button class="seg__btn" type="button">未归档</button>
       </div>
+      <p class="panel__total num" data-total aria-live="polite">9 篇 · 6 个账号</p>
     </div>
 
-    <div class="panel__tree">
-      <ul class="tree" role="tree" aria-label="小红书页面树">
+    <div class="panel__scroll" data-scroll>
 
-        <li role="treeitem" aria-expanded="true">
-          <div class="node node--domain">
-            <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 串珠领域">
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-            </button>
-            <span class="node__name">串珠领域</span>
-            <span class="node__count num">7 篇</span>
-          </div>
-          <ul role="group">
+      <button class="panel__inbox" type="button" data-inbox>
+        <svg class="panel__inbox-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.5 9.5 L4.2 3.6 H11.8 L13.5 9.5 V12.4 H2.5 Z M2.5 9.5 H5.8 L6.6 10.9 H9.4 L10.2 9.5 H13.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path>
+        </svg>
+        <span class="panel__inbox-name">收纳箱</span>
+        <span class="panel__inbox-meta"><span class="num" data-inbox-count>3</span> 条待归类</span>
+        <svg class="panel__inbox-go" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
 
-            <li role="treeitem" aria-expanded="true">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 做手链的">
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-                  </svg>
-                </button>
-                <span class="node__name">做手链的</span>
-                <span class="node__count num">3 篇</span>
-              </div>
-              <ul role="group">
+      <section class="panel__recent" aria-labelledby="sp-recent-head">
+        <h2 class="panel__sechead" id="sp-recent-head"><button class="panel__fold" type="button" aria-expanded="true" aria-controls="sp-recent-list" data-recent-fold>最近收进来的<span class="panel__fold-count num">3</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></h2>
+        <ul class="panel__recent-list" id="sp-recent-list">
+          <li class="panel__recent-item"><button type="button" data-reveal="紫水晶的一百种串法"><span>紫水晶的一百种串法</span><em>刚刚</em></button></li>
+          <li class="panel__recent-item"><button type="button" data-reveal="缠花手链的做法拆解"><span>缠花手链的做法拆解</span><em>10 分钟前</em></button></li>
+          <li class="panel__recent-item"><button type="button" data-reveal="和田白玉配绳收尾"><span>和田白玉配绳收尾</span><em>昨天</em></button></li>
+        </ul>
+      </section>
 
-                <li role="treeitem" aria-expanded="true">
-                  <div class="node node--account">
-                    <span class="node__id"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU</span>
-                    <span class="node__tab node__tab--live">2 个标签页</span>
-                  </div>
-                  <ul role="group">
-                    <li role="treeitem">
-                      <div class="node node--note is-selected">
-                        <span class="node__name">安静的蓝调色 淡淡的天空蓝</span>
-                        <span class="tag tag--live">有批注</span>
-                      </div>
-                    </li>
-                    <li role="treeitem">
-                      <div class="node node--note">
-                        <span class="node__name">素银叠戴的两种戴法</span>
-                      </div>
-                    </li>
-                  </ul>
-                </li>
-
-                <li role="treeitem">
-                  <div class="node node--account">
-                    <span class="node__id"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="22" height="22">白玉小铺</span>
-                    <span class="node__tab">1 个标签页</span>
-                  </div>
-                  <ul role="group">
-                    <li role="treeitem">
-                      <div class="node node--note">
-                        <span class="node__name">和田白玉配绳收尾</span>
-                      </div>
-                    </li>
-                  </ul>
-                </li>
-
-              </ul>
-            </li>
-
-            <li role="treeitem">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 蓝色水晶">
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-                  </svg>
-                </button>
-                <span class="node__name">蓝色水晶</span>
-                <span class="node__count num">1 篇</span>
-              </div>
-            </li>
-
-            <li role="treeitem">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 中国风">
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-                  </svg>
-                </button>
-                <span class="node__name">中国风</span>
-                <span class="node__count num">1 篇</span>
-              </div>
-            </li>
-
-            <li role="treeitem">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 ins 风">
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-                  </svg>
-                </button>
-                <span class="node__name">ins 风</span>
-                <span class="node__count num">1 篇</span>
-              </div>
-            </li>
-
-            <li role="treeitem">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 水晶运营">
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-                  </svg>
-                </button>
-                <span class="node__name">水晶运营</span>
-                <span class="node__count num">1 篇</span>
-              </div>
-            </li>
-
-          </ul>
-        </li>
-
-        <li role="treeitem" aria-expanded="false">
-          <div class="node node--domain">
-            <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 金融投资">
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-            </button>
-            <span class="node__name">金融投资</span>
-            <span class="node__count num">3 篇</span>
-          </div>
-        </li>
-
-      </ul>
-    </div>
-
-    <section class="panel__editor" aria-label="选中笔记">
-      <img class="panel__cover" src="./assets/img/note-lanjing.jpg" alt="" width="48" height="64">
-      <div>
-        <h1>安静的蓝调色 淡淡的天空蓝</h1>
-        <p class="panel__note">花扑HUAPU · 她的配线留了 2cm 余量。</p>
-        <div class="chips mt-sm">
-          <span class="tag tag--live">有批注</span>
-          <span class="tag">配色参考</span>
-          <button class="chip" type="button">在管理页打开</button>
+      <section class="panel__treesec" aria-labelledby="sp-tree-head">
+        <div class="panel__secbar">
+          <h2 class="panel__sechead" id="sp-tree-head">按领域</h2>
+          <button class="btn btn--text btn--sm" type="button" data-collapse-all>全部收起</button>
         </div>
+        <div class="panel__tree">
+      <ul class="tree" role="tree" aria-label="按领域收好的笔记">
+        <li role="treeitem" aria-expanded="true"><div class="node node--domain"><button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 串珠领域"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">串珠领域</span><span class="node__count num">6 篇</span></div>
+        <ul role="group">
+          <li role="treeitem" aria-expanded="true"><div class="node node--direction"><button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 做手链的"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">做手链的</span><span class="node__count num">3 篇</span></div>
+          <ul role="group">
+            <li role="treeitem" aria-expanded="true"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 花扑HUAPU 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="20" height="20">花扑HUAPU</span><span class="node__count num">2 篇</span></div>
+            <ul role="group">
+              <li role="treeitem"><button class="node node--note is-selected" type="button" data-tab="open" data-cover="note-lanjing.jpg" data-saved="前天" data-annot="她的配线留了 2cm 余量，收尾不用再补线。" data-tags="配色参考"><span class="node__name">安静的蓝调色 淡淡的天空蓝</span><span class="node__annot" role="img" aria-label="有批注" title="有批注"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10h2.2l5.6-5.6-2.2-2.2L2 7.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg></span></button></li>
+              <li role="treeitem"><button class="node node--note" type="button" data-tab="open" data-cover="note-suyin.jpg" data-saved="3 天前"><span class="node__name">素银叠戴的两种戴法</span></button></li>
+            </ul></li>
+            <li role="treeitem" aria-expanded="true"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 白玉小铺 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="20" height="20">白玉小铺</span><span class="node__count num">1 篇</span></div>
+            <ul role="group">
+              <li role="treeitem"><button class="node node--note" type="button" data-tab="asleep" data-cover="note-baiyu.jpg" data-saved="昨天"><span class="node__name">和田白玉配绳收尾</span></button></li>
+            </ul></li>
+          </ul></li>
+          <li role="treeitem" aria-expanded="false"><div class="node node--direction"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 蓝色水晶"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">蓝色水晶</span><span class="node__count num">1 篇</span></div>
+          <ul role="group" hidden>
+            <li role="treeitem" aria-expanded="false"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 晶石记事 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><img class="node__avatar" src="./assets/img/avatar-jing-shi.jpg" alt="" width="20" height="20">晶石记事</span><span class="node__count num">1 篇</span></div>
+            <ul role="group" hidden>
+              <li role="treeitem"><button class="node node--note" type="button" data-cover="note-jingji.jpg" data-saved="上周" data-annot="净度看侧光，正光会骗人。" data-tags="原矿参考"><span class="node__name">蓝晶原矿的纹理与净度</span><span class="node__annot" role="img" aria-label="有批注" title="有批注"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10h2.2l5.6-5.6-2.2-2.2L2 7.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg></span></button></li>
+            </ul></li>
+          </ul></li>
+          <li role="treeitem" aria-expanded="false"><div class="node node--direction"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 中国风"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">中国风</span><span class="node__count num">1 篇</span></div>
+          <ul role="group" hidden>
+            <li role="treeitem" aria-expanded="false"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 青瓷杂货 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><span class="node__avatar node__avatar--text" aria-hidden="true">青</span>青瓷杂货</span><span class="node__count num">1 篇</span></div>
+            <ul role="group" hidden>
+              <li role="treeitem"><button class="node node--note" type="button" data-tab="open" data-cover="note-chanhua.jpg" data-saved="10 分钟前"><span class="node__name">缠花手链的做法拆解</span></button></li>
+            </ul></li>
+          </ul></li>
+          <li role="treeitem" aria-expanded="false"><div class="node node--direction"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 ins 风"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">ins 风</span><span class="node__count num">1 篇</span></div>
+          <ul role="group" hidden>
+            <li role="treeitem" aria-expanded="false"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 花扑HUAPU 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="20" height="20">花扑HUAPU</span><span class="node__count num">1 篇</span></div>
+            <ul role="group" hidden>
+              <li role="treeitem"><button class="node node--note" type="button" data-tab="open" data-cover="note-zijingshui.jpg" data-saved="刚刚" data-annot="第 37 种适合细手腕。" data-tags="待复刻"><span class="node__name">紫水晶的一百种串法</span><span class="node__annot" role="img" aria-label="有批注" title="有批注"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10h2.2l5.6-5.6-2.2-2.2L2 7.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg></span></button></li>
+            </ul></li>
+          </ul></li>
+        </ul></li>
+        <li role="treeitem" aria-expanded="false"><div class="node node--domain"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 金融投资"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">金融投资</span><span class="node__count num">3 篇</span></div>
+        <ul role="group" hidden>
+          <li role="treeitem" aria-expanded="false"><div class="node node--direction"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 科技领域"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">科技领域</span><span class="node__count num">2 篇</span></div>
+          <ul role="group" hidden>
+            <li role="treeitem" aria-expanded="false"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 科技观察 · 每周一篇行业深度拆解 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><span class="node__avatar node__avatar--text" aria-hidden="true">科</span>科技观察 · 每周一篇行业深度拆解</span><span class="node__count num">2 篇</span></div>
+            <ul role="group" hidden>
+              <li role="treeitem"><button class="node node--note" type="button" data-cover="note-yuan.jpg" data-saved="上个月"><span class="node__name">科技行业的年度观察：从消费电子到 AI 硬件的十个变化</span></button></li>
+              <li role="treeitem"><button class="node node--note" type="button" data-cover="note-xiaofei.jpg" data-saved="上个月"><span class="node__name">科技与消费的交叉趋势</span></button></li>
+            </ul></li>
+          </ul></li>
+          <li role="treeitem" aria-expanded="false"><div class="node node--direction"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 传统消费"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__name">传统消费</span><span class="node__count num">1 篇</span></div>
+          <ul role="group" hidden>
+            <li role="treeitem" aria-expanded="false"><div class="node node--account"><button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 消费笔记 的笔记"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="node__id"><span class="node__avatar node__avatar--text" aria-hidden="true">消</span>消费笔记</span><span class="node__count num">1 篇</span></div>
+            <ul role="group" hidden>
+              <li role="treeitem"><button class="node node--note" type="button" data-cover="note-xiaofei.jpg" data-saved="上个月" data-annot="老品牌的复购靠渠道，不靠广告。"><span class="node__name">传统消费品牌观察</span><span class="node__annot" role="img" aria-label="有批注" title="有批注"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10h2.2l5.6-5.6-2.2-2.2L2 7.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg></span></button></li>
+            </ul></li>
+          </ul></li>
+        </ul></li>      </ul>
+        </div>
+        <div class="panel__noresult" data-noresult hidden>
+          <p class="panel__noresult-title" data-noresult-title>没找到</p>
+          <p class="panel__noresult-lead" data-noresult-lead>换个词，或者搜账号名、批注里的字。</p>
+          <button class="btn btn--quiet btn--sm" type="button" data-noresult-reset>清空搜索</button>
+        </div>
+      </section>
+
+      <div class="panel__empty" data-empty hidden>
+        <div class="panel__empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h2 class="panel__empty-title">还没收进笔记</h2>
+        <p class="panel__empty-lead">在小红书笔记页点右下角<b>「收藏到红笺」</b>，笔记会带着改好的标签页标题出现在这里。</p>
+        <button class="btn" type="button" data-sweep>把开着的 12 个页面先放进收纳箱</button>
+        <p class="panel__empty-help">只是先放着，不进树；之后在管理页一条条归类。</p>
+      </div>
+
+      <div class="panel__loading" data-loading hidden aria-busy="true" aria-label="正在读取本机数据">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+    </div>
+
+    <section class="panel__editor" aria-labelledby="sp-note-title" data-editor>
+      <div class="panel__ident">
+        <img class="panel__cover" src="./assets/img/note-lanjing.jpg" alt="" width="40" height="54" data-editor-cover>
+        <div class="panel__head">
+          <h1 id="sp-note-title" data-editor-title>安静的蓝调色 淡淡的天空蓝</h1>
+          <p class="panel__meta" data-editor-meta><span data-editor-path>做手链的 / 花扑HUAPU</span><span data-editor-when>前天收进</span></p>
+        </div>
+        <button class="icon-btn panel__close" type="button" aria-label="收起这条笔记" data-editor-close>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5 L11.5 11.5M11.5 4.5 L4.5 11.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+        </button>
+      </div>
+      <p class="panel__note" data-editor-annot>她的配线留了 2cm 余量，收尾不用再补线。</p>
+      <p class="panel__tabtitle" data-panel-tab-title data-tab="open"><span class="panel__tabtitle-label">标签页标题</span><b>花扑HUAPU · 安静的蓝调色</b></p>
+      <div class="panel__actions">
+        <button class="btn btn--sm" type="button" data-open-original>打开原页</button>
+        <button class="btn btn--quiet btn--sm" type="button" data-open-reader>阅读</button>
+        <button class="btn btn--text btn--sm panel__tomgr" type="button" data-open-manager>在管理页打开</button>
       </div>
     </section>
 
-    <footer class="rail">
-      <span class="rail__text">活跃标签页 12 / 15</span>
-      <span class="rail__meter" role="img" aria-label="活跃标签页 12 个，上限 15 个">
+    <footer class="rail panel__rail">
+      <span class="rail__meter" role="img" aria-label="开着 12 个小红书页面，上限 15 个" data-rail-meter>
         <span class="rail__fill rail__fill--12"></span>
       </span>
-      <button class="btn btn--quiet" type="button">归档最久未用</button>
+      <span class="rail__text num" data-rail-text>开着 12 页 · 上限 15</span>
+      <button class="btn btn--text btn--sm" type="button" data-sweep data-rail-sweep title="把开着、还没收的小红书页面先放进收纳箱">归纳开着的页面</button>
+      <button class="icon-btn panel__more" type="button" aria-label="标签页设置" aria-haspopup="menu" data-rail-more>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"></circle><circle cx="8" cy="8" r="1.2" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.2" fill="currentColor"></circle></svg>
+      </button>
     </footer>
 
+    <!-- 多选时盖住底部那条：数量 + 四个动作，删除放最后 -->
+    <div class="bulkbar" role="toolbar" aria-label="批量操作" data-bulkbar hidden>
+      <span class="bulkbar__count num" data-bulk-count>已选 0 项</span>
+      <button class="btn btn--quiet btn--sm" type="button" data-bulk-move>移动</button>
+      <button class="btn btn--quiet btn--sm" type="button" data-bulk-tag>标签</button>
+      <button class="btn btn--quiet btn--sm" type="button" data-bulk-archive>归档</button>
+      <button class="btn btn--quiet btn--sm bulkbar__danger" type="button" data-bulk-delete>删除</button>
+      <button class="icon-btn bulkbar__close" type="button" aria-label="取消多选（Esc）" data-bulk-clear>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      </button>
+    </div>
+
+    <div class="toasts" data-toasts role="status" aria-live="polite"></div>
+
   </aside>
+
+<!-- 行菜单：去哪 / 整理 / 归档与删除，三组；对这一类节点不适用的项直接不出现 -->
+<div class="menu menu--float" role="menu" aria-label="节点操作" data-menu hidden>
+  <button class="menu__item" type="button" role="menuitem" data-action="open">打开原页<span class="menu__key">Enter</span></button>
+  <button class="menu__item" type="button" role="menuitem" data-action="manager">在管理页打开</button>
+  <div class="menu__sep" role="separator" data-sep="go"></div>
+  <button class="menu__item" type="button" role="menuitem" data-action="rename">重命名<span class="menu__key">F2</span></button>
+  <button class="menu__item" type="button" role="menuitem" data-action="move">移动到…</button>
+  <button class="menu__item" type="button" role="menuitem" data-action="tag">加标签…</button>
+  <button class="menu__item" type="button" role="menuitem" data-action="newdir">新建方向…</button>
+  <button class="menu__item" type="button" role="menuitem" data-action="copy">复制链接</button>
+  <div class="menu__sep" role="separator"></div>
+  <button class="menu__item" type="button" role="menuitem" data-action="archive">归档</button>
+  <button class="menu__item menu__item--danger" type="button" role="menuitem" data-action="delete">删除<span class="menu__key">Del</span></button>
+</div>
+
+<!-- 底栏「⋯」：标签页休眠的设置，低频，收在菜单里 -->
+<div class="menu menu--float" role="menu" aria-label="标签页设置" data-rail-menu hidden>
+  <button class="menu__item" type="button" role="menuitem" data-action="sleep">现在休眠最久没看的</button>
+  <div class="menu__sep" role="separator"></div>
+  <button class="menu__item" type="button" role="menuitemcheckbox" aria-checked="true" data-action="auto">超过上限自动休眠</button>
+  <p class="menu__label">上限</p>
+  <button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-action="limit" data-limit="10">10 页</button>
+  <button class="menu__item" type="button" role="menuitemradio" aria-checked="true" data-action="limit" data-limit="15">15 页</button>
+  <button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-action="limit" data-limit="20">20 页</button>
+  <button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-action="limit" data-limit="30">30 页</button>
+</div>
+
+<dialog class="dlg" aria-labelledby="dlg-rename-title" data-dlg-rename>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-rename-title">重命名</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-rename-input">新名字</label>
+      <input class="input input--line" id="dlg-rename-input" type="text" autocomplete="off">
+      <span class="field__help" data-rename-help>下面的笔记跟着走，不会断。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>改名</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-move-title" data-dlg-move>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-move-title">移动到</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-move-target">放到哪个方向下</label>
+      <select class="input input--line" id="dlg-move-target" data-move-target></select>
+      <span class="field__help">账号换方向时，它在原方向下的笔记一起搬过去。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>移动</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-tag-title" data-dlg-tag>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-tag-title">加标签</h2></div>
+  <div class="dlg__body">
+    <div class="chips" data-tag-choices></div>
+    <div class="field mt-md">
+      <label class="field__label" for="dlg-tag-input">新标签</label>
+      <input class="input input--line" id="dlg-tag-input" type="text" placeholder="比如：配绳收尾" autocomplete="off">
+      <span class="field__help">多个用逗号隔开；新标签下次直接出现在上面。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>打上标签</button>
+  </div>
+</dialog>
+
+<!-- 只有删方向 / 删领域走这里：一次带走很多篇。删笔记、删账号直接删，Toast 里能撤销 -->
+<dialog class="dlg" aria-labelledby="dlg-delete-title" data-dlg-delete>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-delete-title">删除？</h2></div>
+  <div class="dlg__body">
+    <p class="dlg__copy" data-delete-copy>里面的笔记、批注和标签会一起删掉。</p>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn btn--danger" type="button" data-confirm>删除</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-new-title" data-dlg-new>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-new-title">新建方向</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-new-parent">放在哪个领域下</label>
+      <select class="input input--line" id="dlg-new-parent" data-new-parent></select>
+    </div>
+    <div class="field mt-md">
+      <label class="field__label" for="dlg-new-name">名字</label>
+      <input class="input input--line" id="dlg-new-name" type="text" placeholder="比如：银饰叠戴" autocomplete="off">
+      <span class="field__help" data-new-help>同名会提示，不会重复建。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>创建</button>
+  </div>
+</dialog>
 
 </div>
 </body>

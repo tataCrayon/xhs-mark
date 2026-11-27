@@ -3,163 +3,314 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>红笺 · 状态预览</title>
-<meta name="description" content="红笺管理页的四种数据状态与控件八态预览，供实现时对照。">
+<title>红笺 · 状态与控件</title>
+<meta name="description" content="红笺的控件层级与状态、两档控件高度、四个主要区域的加载、空、出错、完整四态，以及身份识别的三种结果。实现时逐格对照。">
 <link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./screens/states.css">
+<script src="./ui.js" defer></script>
+<script src="./states.js" defer></script>
 </head>
-<body class="page">
+<body class="page page--states">
 
 <header class="topbar">
   <p class="brand">红笺</p>
   <span class="topbar__spacer"></span>
-  <span class="toolbar__label">状态预览</span>
+  <nav class="st-jump" aria-label="跳到">
+    <a href="#st-buttons">按钮</a>
+    <a href="#st-heights">控件高度</a>
+    <a href="#st-fields">输入与标签</a>
+    <a href="#st-data">数据四态</a>
+    <a href="#st-identity">身份识别</a>
+  </nav>
 </header>
 
-<div class="workbench workbench--single">
+<main class="st">
 
-  <article class="detail">
+  <header class="st__intro">
+    <h1 class="st__title">状态与控件</h1>
+    <p class="st__lead">实现时逐格对照这一页。规则写在 DESIGN-SYSTEM.md，这里只放「它长什么样」。每个视图同时可见的实心红按钮最多一个。</p>
+  </header>
 
-    <h1 class="detail__title">状态预览</h1>
-    <p class="detail__path">每个会加载数据的区域，都要有这四种状态。</p>
+  <!-- ============ 1. 按钮：五个层级 × 六种状态 ============ -->
+  <section class="st__section" id="st-buttons" aria-labelledby="st-buttons-title">
+    <div class="st__head">
+      <h2 class="st__h2" id="st-buttons-title">按钮：五个层级 × 六种状态</h2>
+      <p class="st__note">层级决定颜色和框，状态只改深浅；危险按钮永远在一组的最后。</p>
+    </div>
 
-    <div class="block">
-      <h2 class="block__head">树区域的四种状态</h2>
-      <div class="preview">
+    <div class="st-matrix" role="table" aria-label="按钮层级与状态">
+      <div class="st-matrix__row st-matrix__row--head" role="row">
+        <span role="columnheader">层级</span>
+        <span role="columnheader">默认</span>
+        <span role="columnheader">悬停</span>
+        <span role="columnheader">键盘聚焦</span>
+        <span role="columnheader">按下</span>
+        <span role="columnheader">禁用</span>
+        <span role="columnheader">进行中</span>
+      </div>
 
-        <div class="state">
-          <span class="state__label">加载中</span>
-          <div class="skel skel--w70"></div>
-          <div class="skel skel--w40"></div>
-          <div class="skel skel--w70"></div>
-          <div class="skel skel--w40"></div>
+      <div class="st-matrix__row" role="row">
+        <span class="st-matrix__tier" role="rowheader"><b>主按钮</b><small>这一屏唯一的推进动作</small></span>
+        <span role="cell"><button class="btn" type="button">打开原页</button></span>
+        <span role="cell"><button class="btn is-hover" type="button">打开原页</button></span>
+        <span role="cell"><button class="btn is-focus" type="button">打开原页</button></span>
+        <span role="cell"><button class="btn is-active" type="button">打开原页</button></span>
+        <span role="cell"><button class="btn" type="button" disabled title="先选一个方向">打开原页</button></span>
+        <span role="cell"><button class="btn" type="button" aria-busy="true" disabled><span class="spinner" aria-hidden="true"></span>正在收</button></span>
+      </div>
+
+      <div class="st-matrix__row" role="row">
+        <span class="st-matrix__tier" role="rowheader"><b>次按钮</b><small>并列的常规动作</small></span>
+        <span role="cell"><button class="btn btn--quiet" type="button">阅读</button></span>
+        <span role="cell"><button class="btn btn--quiet is-hover" type="button">阅读</button></span>
+        <span role="cell"><button class="btn btn--quiet is-focus" type="button">阅读</button></span>
+        <span role="cell"><button class="btn btn--quiet is-active" type="button">阅读</button></span>
+        <span role="cell"><button class="btn btn--quiet" type="button" disabled>阅读</button></span>
+        <span role="cell"><button class="btn btn--quiet st-busy" type="button" aria-busy="true" disabled><span class="spinner spinner--ink" aria-hidden="true"></span>正在归纳</button></span>
+      </div>
+
+      <div class="st-matrix__row" role="row">
+        <span class="st-matrix__tier" role="rowheader"><b>三级</b><small>导航、低频辅助</small></span>
+        <span role="cell"><button class="btn btn--text" type="button">在管理页打开</button></span>
+        <span role="cell"><button class="btn btn--text is-hover" type="button">在管理页打开</button></span>
+        <span role="cell"><button class="btn btn--text is-focus" type="button">在管理页打开</button></span>
+        <span role="cell"><button class="btn btn--text is-active" type="button">在管理页打开</button></span>
+        <span role="cell"><button class="btn btn--text" type="button" disabled>在管理页打开</button></span>
+        <span role="cell" class="st-matrix__na">不需要</span>
+      </div>
+
+      <div class="st-matrix__row" role="row">
+        <span class="st-matrix__tier" role="rowheader"><b>危险</b><small>确认框里的删除</small></span>
+        <span role="cell"><button class="btn btn--danger" type="button">删除 6 篇</button></span>
+        <span role="cell"><button class="btn btn--danger is-hover" type="button">删除 6 篇</button></span>
+        <span role="cell"><button class="btn btn--danger is-focus" type="button">删除 6 篇</button></span>
+        <span role="cell"><button class="btn btn--danger is-active" type="button">删除 6 篇</button></span>
+        <span role="cell"><button class="btn btn--danger" type="button" disabled title="先输入领域名">删除 6 篇</button></span>
+        <span role="cell"><button class="btn btn--danger st-busy" type="button" aria-busy="true" disabled><span class="spinner spinner--error" aria-hidden="true"></span>正在删</button></span>
+      </div>
+
+      <div class="st-matrix__row" role="row">
+        <span class="st-matrix__tier" role="rowheader"><b>危险·弱</b><small>列表最末的删除</small></span>
+        <span role="cell"><button class="btn btn--danger-text" type="button">删除这条</button></span>
+        <span role="cell"><button class="btn btn--danger-text is-hover" type="button">删除这条</button></span>
+        <span role="cell"><button class="btn btn--danger-text is-focus" type="button">删除这条</button></span>
+        <span role="cell"><button class="btn btn--danger-text is-active" type="button">删除这条</button></span>
+        <span role="cell"><button class="btn btn--danger-text" type="button" disabled>删除这条</button></span>
+        <span role="cell" class="st-matrix__na">不需要</span>
+      </div>
+    </div>
+
+    <div class="st-rules">
+      <div class="st-rule">
+        <p class="st-rule__label">完成后</p>
+        <div class="st-rule__demo"><button class="btn btn--done" type="button">已收进红笺</button></div>
+        <p class="st-rule__text">动作做完，按钮本身改说结果，不再弹第二条提示。</p>
+      </div>
+      <div class="st-rule">
+        <p class="st-rule__label">一组按钮的顺序</p>
+        <div class="st-rule__demo"><button class="btn btn--text" type="button">取消</button><button class="btn btn--quiet" type="button">只收这个号</button><button class="btn" type="button">下一步</button></div>
+        <p class="st-rule__text">次要在左，推进在右；确认框里取消默认获得焦点。</p>
+      </div>
+      <div class="st-rule">
+        <p class="st-rule__label">禁用要说原因</p>
+        <div class="st-rule__demo"><button class="btn" type="button" disabled>收进红笺</button><span class="st-rule__why">还没认出作者，先选一个账号</span></div>
+        <p class="st-rule__text">只灰掉不够，旁边或悬停提示写清楚为什么点不了。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. 控件只有两档高度 ============ -->
+  <section class="st__section" id="st-heights" aria-labelledby="st-heights-title">
+    <div class="st__head">
+      <h2 class="st__h2" id="st-heights-title">控件只有两档高度</h2>
+      <p class="st__note">同一行的控件必须同高。行内、工具条、标签用 32；表单、页脚按钮用 36。</p>
+    </div>
+    <div class="st-heights">
+      <div class="st-heights__row">
+        <span class="st-heights__tag">36</span>
+        <button class="btn" type="button">下一步</button>
+        <button class="btn btn--quiet" type="button">上一步</button>
+        <input class="input input--line st-heights__field" type="text" placeholder="新方向的名字" aria-label="示例：单行输入">
+        <select class="input input--line st-heights__field" aria-label="示例：下拉"><option>串珠领域</option><option>金融投资</option></select>
+      </div>
+      <div class="st-heights__row">
+        <span class="st-heights__tag">32</span>
+        <button class="btn btn--sm" type="button">打开原页</button>
+        <button class="btn btn--quiet btn--sm" type="button">☆ 星标</button>
+        <button class="btn btn--text" type="button">在管理页打开</button>
+        <span class="chip" aria-pressed="true">✓ 配色参考</span>
+        <input class="chip-input" type="text" placeholder="＋ 加标签" aria-label="示例：标签输入">
+        <input class="input input--line input--sm st-heights__small" type="text" placeholder="搜索" aria-label="示例：小号输入">
+        <span class="seg" role="group" aria-label="示例：分段"><button class="seg__btn" type="button" aria-current="page">全部</button><button class="seg__btn" type="button">有批注</button></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. 输入与标签 ============ -->
+  <section class="st__section" id="st-fields" aria-labelledby="st-fields-title">
+    <div class="st__head">
+      <h2 class="st__h2" id="st-fields-title">输入与标签</h2>
+      <p class="st__note">描边一直在，聚焦加一圈红；出错时描边变红，下面一行说清怎么改。</p>
+    </div>
+    <div class="st-grid st-grid--6">
+      <div class="st-cell"><p class="st-cell__name">默认</p><input class="input input--line" type="text" placeholder="写一句备注" aria-label="默认"></div>
+      <div class="st-cell"><p class="st-cell__name">悬停</p><input class="input input--line is-hover" type="text" placeholder="写一句备注" aria-label="悬停"></div>
+      <div class="st-cell"><p class="st-cell__name">聚焦</p><input class="input input--line is-focus" type="text" placeholder="写一句备注" aria-label="聚焦"></div>
+      <div class="st-cell"><p class="st-cell__name">已填写</p><input class="input input--line" type="text" value="配色大胆，值得长期跟" aria-label="已填写"></div>
+      <div class="st-cell"><p class="st-cell__name">禁用</p><input class="input input--line" type="text" value="串珠领域" disabled aria-label="禁用"></div>
+      <div class="st-cell"><p class="st-cell__name">出错</p><input class="input input--line" type="text" value="串珠" aria-invalid="true" aria-describedby="st-err" aria-label="出错"><span class="field__help st-cell__error" id="st-err">和领域名对不上，差了「领域」两个字</span></div>
+    </div>
+    <div class="st-grid st-grid--6 st-grid--chips">
+      <div class="st-cell"><p class="st-cell__name">标签 · 未选</p><button class="chip" type="button" aria-pressed="false">待复刻</button></div>
+      <div class="st-cell"><p class="st-cell__name">标签 · 悬停</p><button class="chip st-chip-hover" type="button" aria-pressed="false">待复刻</button></div>
+      <div class="st-cell"><p class="st-cell__name">标签 · 已选</p><button class="chip" type="button" aria-pressed="true">✓ 配色参考</button></div>
+      <div class="st-cell"><p class="st-cell__name">标签 · 聚焦</p><button class="chip st-chip-focus" type="button" aria-pressed="true">✓ 配色参考</button></div>
+      <div class="st-cell"><p class="st-cell__name">新标签输入</p><input class="chip-input" type="text" placeholder="＋ 加标签" aria-label="新标签"></div>
+      <div class="st-cell"><p class="st-cell__name">自动保存</p><p class="st-save"><span class="st-save__dot" aria-hidden="true"></span>已存 · 只在本机</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 4. 数据四态 × 四个区域 ============ -->
+  <section class="st__section" id="st-data" aria-labelledby="st-data-title">
+    <div class="st__head">
+      <h2 class="st__h2" id="st-data-title">数据四态 × 四个区域</h2>
+      <p class="st__note">每个会读数据的区域都有这四态。空和出错都要给下一步；出错的说明用正文色，只有标题前的标记是红的。</p>
+    </div>
+
+    <div class="st-data" role="table" aria-label="数据四态">
+      <div class="st-data__row st-data__row--head" role="row">
+        <span role="columnheader">区域</span>
+        <span role="columnheader">加载中</span>
+        <span role="columnheader">空</span>
+        <span role="columnheader">出错</span>
+        <span role="columnheader">完整</span>
+      </div>
+
+      <!-- 树（侧边栏 / 管理页左栏） -->
+      <div class="st-data__row" role="row">
+        <span class="st-data__area" role="rowheader"><b>树</b><small>侧边栏、管理页左栏</small></span>
+        <div class="state" role="cell" data-demo-loading>
+          <span class="state__label">读本机数据</span>
+          <div class="skel skel--w70"></div><div class="skel skel--w40"></div><div class="skel skel--w70"></div><div class="skel skel--w40"></div>
         </div>
-
-        <div class="state">
-          <span class="state__label">空</span>
-          <p class="state__empty">还没有账号。打开一个小红书页面，它会自己出现在这里。</p>
-          <div class="chips">
-            <button class="btn" type="button">打开小红书</button>
-          </div>
+        <div class="state" role="cell">
+          <p class="st-state__title">还没收任何东西</p>
+          <p class="st-state__text">开着的 12 个小红书页面可以先放进收纳箱，之后慢慢归类。</p>
+          <button class="btn btn--sm" type="button" data-state-sweep>先放进收纳箱</button>
         </div>
-
-        <div class="state">
-          <span class="state__label">出错</span>
-          <p class="state__error">这个页面没读到内容。小红书可能要求重新登录，或者页面还在加载。</p>
-          <div class="chips">
-            <button class="btn btn--quiet" type="button">重试</button>
-          </div>
+        <div class="state" role="cell">
+          <p class="st-state__title st-state__title--error">数据没读出来</p>
+          <p class="st-state__text">本机存储这次没有应答，你的数据没有丢。</p>
+          <div class="st-state__actions"><button class="btn btn--quiet btn--sm" type="button" data-state-retry>再读一次</button><button class="btn btn--text" type="button" data-state-export>导出备份</button></div>
         </div>
-
-        <div class="state">
-          <span class="state__label">完整</span>
-          <ul class="tree">
-            <li>
-              <div class="node node--domain">
-                <span class="node__name">串珠领域</span>
-                <span class="node__count num">7 篇</span>
-              </div>
-              <ul>
-                <li>
-                  <div class="node node--account">
-                    <span class="node__id"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU</span>
-                    <span class="node__tab node__tab--live">2 个标签页</span>
-                  </div>
-                </li>
-              </ul>
-            </li>
+        <div class="state" role="cell">
+          <ul class="st-tree" aria-label="完整的树">
+            <li class="st-tree__row st-tree__row--domain"><span>串珠领域</span><span class="num">6 篇</span></li>
+            <li class="st-tree__row st-tree__row--dir"><span>做手链的</span><span class="num">3 篇</span></li>
+            <li class="st-tree__row st-tree__row--acct"><span class="st-tree__id"><img src="./assets/img/avatar-huapu.jpg" alt="" width="18" height="18">花扑HUAPU</span><span class="num">2 篇</span></li>
+            <li class="st-tree__row st-tree__row--note"><span class="st-tree__dot st-tree__dot--live" aria-label="原页签开着"></span><span class="st-tree__name">安静的蓝调色 淡淡的天空蓝</span></li>
           </ul>
         </div>
+      </div>
 
+      <!-- 笔记网格（管理页右栏） -->
+      <div class="st-data__row" role="row">
+        <span class="st-data__area" role="rowheader"><b>笔记网格</b><small>管理页右栏</small></span>
+        <div class="state" role="cell">
+          <span class="state__label">读封面</span>
+          <div class="st-cards"><span class="st-cards__sk"></span><span class="st-cards__sk"></span><span class="st-cards__sk"></span></div>
+        </div>
+        <div class="state" role="cell">
+          <p class="st-state__title">这个号下还没有笔记</p>
+          <p class="st-state__text">在小红书上打开它的一条笔记，点作者行旁的「收进红笺」。</p>
+          <button class="btn btn--quiet btn--sm" type="button" data-state-open>打开这个号的主页</button>
+        </div>
+        <div class="state" role="cell">
+          <p class="st-state__title">没找到「蓝晶」</p>
+          <p class="st-state__text">搜的是标题、账号、批注和标签。换个词，或者把筛选清掉。</p>
+          <button class="btn btn--quiet btn--sm" type="button" data-state-clear>清空搜索</button>
+        </div>
+        <div class="state" role="cell">
+          <div class="st-cards"><img src="./assets/img/note-lanjing.jpg" alt="" width="60" height="80"><img src="./assets/img/note-suyin.jpg" alt="" width="60" height="80"><img src="./assets/img/note-baiyu.jpg" alt="" width="60" height="80"></div>
+          <p class="st-state__foot">以上是这里的全部 3 篇</p>
+        </div>
+      </div>
+
+      <!-- 阅读页 -->
+      <div class="st-data__row" role="row">
+        <span class="st-data__area" role="rowheader"><b>阅读页</b><small>插件内读一条</small></span>
+        <div class="state" role="cell">
+          <span class="state__label">读这一条</span>
+          <div class="st-reader"><span class="st-reader__cover"></span><span class="st-reader__lines"><span class="skel skel--w70"></span><span class="skel skel--w40"></span><span class="skel skel--w70"></span></span></div>
+        </div>
+        <div class="state" role="cell">
+          <p class="st-state__title">这里的笔记都整理完了</p>
+          <p class="st-state__text">归档的能在管理页「已归档」里找回。</p>
+          <button class="btn btn--sm" type="button" data-state-back>回到 花扑HUAPU</button>
+        </div>
+        <div class="state" role="cell">
+          <p class="st-state__title st-state__title--error">这条已经不在了</p>
+          <p class="st-state__text">可能刚在别的窗口删掉了。上一篇和下一篇都还在。</p>
+          <button class="btn btn--quiet btn--sm" type="button" data-state-next>看下一篇</button>
+        </div>
+        <div class="state" role="cell">
+          <div class="st-reader"><img class="st-reader__cover" src="./assets/img/note-lanjing.jpg" alt="" width="48" height="64"><span class="st-reader__lines"><b>安静的蓝调色 淡淡的天空蓝</b><span>花扑HUAPU</span><span class="st-reader__status"><span class="st-tree__dot st-tree__dot--live"></span>页签开着，标题已是红笺标题</span></span></div>
+        </div>
+      </div>
+
+      <!-- 收藏弹窗 -->
+      <div class="st-data__row" role="row">
+        <span class="st-data__area" role="rowheader"><b>收藏弹窗</b><small>小红书页面上</small></span>
+        <div class="state" role="cell">
+          <span class="state__label">正在认这条笔记的作者</span>
+          <div class="st-id"><span class="st-id__avatar st-id__avatar--sk"></span><span class="skel skel--w40"></span></div>
+          <button class="btn btn--sm" type="button" disabled title="认出作者之前不能收">下一步</button>
+        </div>
+        <div class="state" role="cell">
+          <p class="st-state__title">还没有方向</p>
+          <p class="st-state__text">第一次收藏，先给它起个方向名，比如「做手链的」。</p>
+          <div class="st-state__actions"><input class="input input--line input--sm" type="text" placeholder="领域 / 方向" aria-label="新方向"><button class="btn btn--sm" type="button" data-state-create>建好并继续</button></div>
+        </div>
+        <div class="state" role="cell">
+          <p class="st-state__title st-state__title--error">没认出作者</p>
+          <p class="st-state__text">页面上有好几个账号链接，红笺不猜。确认之前不收、不改标签页标题。</p>
+          <div class="st-state__actions"><button class="btn btn--quiet btn--sm" type="button" data-state-recheck>再认一次</button><button class="btn btn--text" type="button" data-state-manual>手动选账号</button></div>
+        </div>
+        <div class="state" role="cell">
+          <div class="st-id"><img class="st-id__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="32" height="32"><span class="st-id__name">花扑HUAPU</span><span class="st-id__badge">按当前页面</span></div>
+          <p class="st-state__text">归到 串珠领域 / 做手链的 / 花扑HUAPU</p>
+          <button class="btn btn--sm" type="button" data-state-capture>下一步</button>
+        </div>
       </div>
     </div>
+  </section>
 
-    <div class="block">
-      <h2 class="block__head">按钮的八种状态</h2>
-      <div class="preview">
-
-        <div class="preview__cell">
-          <span class="preview__name">默认</span>
-          <div><button class="btn" type="button">写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">悬停</span>
-          <div><button class="btn is-hover" type="button">写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">聚焦</span>
-          <div><button class="btn is-focus" type="button">写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">按下</span>
-          <div><button class="btn is-active" type="button">写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">禁用</span>
-          <div><button class="btn" type="button" disabled>写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">加载中</span>
-          <div><button class="btn" type="button" aria-busy="true"><span class="spinner" aria-hidden="true"></span>写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">出错</span>
-          <div><button class="btn btn--danger" type="button">写回标签页</button></div>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">成功</span>
-          <div><button class="btn btn--done" type="button">已写回标签页</button></div>
-        </div>
-
+  <!-- ============ 5. 身份识别的三种结果 ============ -->
+  <section class="st__section" id="st-identity" aria-labelledby="st-identity-title">
+    <div class="st__head">
+      <h2 class="st__h2" id="st-identity-title">身份识别的三种结果</h2>
+      <p class="st__note">先看地址，再看当前笔记的容器；对不上就停在待确认，绝不把猜测写进树。</p>
+    </div>
+    <div class="st-grid st-grid--3">
+      <div class="state">
+        <span class="state__label">认出来了，默认采用</span>
+        <div class="st-id"><img class="st-id__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="32" height="32"><span class="st-id__name">花扑HUAPU</span><span class="st-id__badge">按当前页面</span></div>
+        <p class="st-state__text">不改就是它，旁边始终留着「不是这个号？」。</p>
+        <div class="st-state__actions"><button class="btn btn--text" type="button" data-state-manual>不是这个号？</button></div>
+      </div>
+      <div class="state">
+        <span class="state__label">没对上，等你确认</span>
+        <p class="st-state__text">读到了几个账号，但没法确定哪个是这条笔记的作者。确认之前不写库、不改标题。</p>
+        <div class="st-state__actions"><button class="btn btn--quiet btn--sm" type="button" data-state-recheck>再认一次</button><button class="btn btn--text" type="button" data-state-manual>手动选账号</button></div>
+      </div>
+      <div class="state">
+        <span class="state__label">你改过，以你为准</span>
+        <div class="st-id"><img class="st-id__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="32" height="32"><span class="st-id__name">白玉小铺</span><span class="st-id__badge st-id__badge--you">你改过</span></div>
+        <p class="st-state__text">树里的归属和标签页标题都跟着改；这次的选择只存在本机。</p>
       </div>
     </div>
+  </section>
 
-    <div class="block">
-      <h2 class="block__head">输入框的状态</h2>
-      <div class="preview">
-
-        <div class="preview__cell">
-          <span class="preview__name">默认</span>
-          <input class="input input--line" type="text" value="" aria-label="示例输入框">
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">悬停</span>
-          <input class="input input--line is-hover" type="text" value="" aria-label="示例输入框">
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">聚焦</span>
-          <input class="input input--line is-focus" type="text" value="" aria-label="示例输入框">
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">已填写</span>
-          <input class="input input--line" type="text" value="蓝水晶串珠搭配" aria-label="示例输入框">
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">禁用</span>
-          <input class="input input--line" type="text" value="蓝水晶串珠搭配" aria-label="示例输入框" disabled>
-        </div>
-
-        <div class="preview__cell">
-          <span class="preview__name">出错</span>
-          <input class="input input--line" type="text" value="蓝水晶串珠搭配" aria-label="示例输入框" aria-invalid="true" aria-describedby="err-sample">
-          <span class="field__help field__help--error" id="err-sample">这条批注太长了，删掉一部分再保存。</span>
-        </div>
-
-      </div>
-    </div>
-
-  </article>
-
-</div>
+</main>
 </body>
 </html>

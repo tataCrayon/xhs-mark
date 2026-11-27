@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fixture · 模拟小红书笔记页（仅为检验探测脚本）</title>
+<!--
+  这不是小红书页面，也不要拿它当小红书 DOM 的证据。
+  它只做一件事：按公开可见的结构摆一个"像的"页面（作者名在 a[href*="/user/profile/"] 里、
+  右侧有竖排互动栏、页面里内联一份 __INITIAL_STATE__），用来验证 probe-xhs.js 的判据方向对不对。
+  真实结论必须在真实页面上跑出来。
+-->
+<style>
+  body { margin: 0; font: 14px/1.6 system-ui, "PingFang SC", sans-serif; background: #fff; color: #333; }
+  .note { display: flex; gap: 24px; padding: 24px; }
+  .note__media { width: 480px; height: 640px; background: #e8eef2; border-radius: 8px; }
+  .note__body { flex: 1; max-width: 640px; }
+  .author { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; text-decoration: none; color: #333; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: #cfd8dc; }
+  .username { font-weight: 600; }
+  .note__title { font-size: 20px; margin: 0 0 12px; }
+  .note__desc { white-space: pre-line; margin-bottom: 12px; }
+  .topics a { color: #13386c; margin-right: 8px; text-decoration: none; }
+  .rail { position: fixed; right: 24px; bottom: 96px; display: flex; flex-direction: column; gap: 18px; }
+  .rail__item { text-align: center; font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+
+<main class="note">
+  <img class="note__media" src="./mock-cover.jpg" alt="笔记封面">
+
+  <div class="note__body">
+    <a class="author" href="/user/profile/5f8a1c2d0000000001020304?xsec_token=ABC123">
+      <img class="avatar" src="./mock-avatar.jpg" alt="">
+      <span class="username">花扑HUAPU</span>
+    </a>
+
+    <h1 class="note__title">安静的蓝调色 淡淡的天空蓝</h1>
+
+    <p class="note__desc">这串是今年最想复刻的一条。蓝晶是雾蓝色的，配 0.3mm 的银线刚好。</p>
+
+    <div class="topics">
+      <a href="/search_result?keyword=%E4%B8%B2%E7%8F%A0">#串珠</a>
+      <a href="/search_result?keyword=%E8%93%9D%E6%B0%B4%E6%99%B6">#蓝水晶</a>
+      <a href="/search_result?keyword=%E6%89%8B%E9%93%BE%E6%90%AD%E9%85%8D">#手链搭配</a>
+    </div>
+  </div>
+</main>
+
+<div class="rail">
+  <div class="rail__item interact-item">♡<br>2418</div>
+  <div class="rail__item interact-item">☆<br>863</div>
+  <div class="rail__item interact-item">◇<br>57</div>
+</div>
+
+<script>
+  window.__INITIAL_STATE__ = {
+    note: {
+      noteDetailMap: {
+        '66e1a2b3000000001d02f3c4': {
+          note: {
+            noteId: '66e1a2b3000000001d02f3c4',
+            title: '安静的蓝调色 淡淡的天空蓝',
+            desc: '这串是今年最想复刻的一条。',
+            type: 'normal',
+            user: {
+              userId: '5f8a1c2d0000000001020304',
+              nickname: '花扑HUAPU',
+              avatar: 'https://sns-avatar-qc.xhscdn.com/avatar/mock.jpg'
+            },
+            interactInfo: { likedCount: '2418', collectedCount: '863', commentCount: '57' },
+            tagList: [{ name: '串珠' }, { name: '蓝水晶' }]
+          }
+        }
+      }
+    }
+  };
+</script>
+
+</body>
+</html>

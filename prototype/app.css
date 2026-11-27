@@ -1,57 +1,73 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: custom
- * paper: oklch(99% 0.006 285) · accent: oklch(64.2% 0.244 22) · display: PingFang SC · body: PingFang SC
- * nav: a tinted top well, wordmark on a red edge bar, one search, one action · footer: the panel status rail, a hairline count and one quiet button
+ * paper: oklch(99.2% 0.004 285) · accent: oklch(52% 0.19 21) · display: PingFang SC · body: PingFang SC
+ * nav: a paper bar, the wordmark on a red seal edge, one field, one action · footer: the panel status rail, a hairline count and one quiet button
  * signature: the tree row that shows the title it writes into the browser tab · states: loading, empty, error, full
- * brand: 小红书 Xiaohongshu (spec 2026-10-31) · axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4 · weakest: P, a tree tool could read as any bookmark manager; answered by putting the tab-title row inside the tree, which no bookmark manager shows */
+ * brand: 小红书 Xiaohongshu (spec 2026-10-31) · axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.1.0 */
+/* Hallmark · pre-emit critique: P5 H4 E5 S5 R5 V4 · weakest: H, an organising tool can be read as a generic admin panel; answered by letting the sheet, the seal edge and the tab-title row carry the identity instead of chrome */
 
 @import url("./tokens.css");
 @import url("./base.css");
 
-/* ---------- shell ---------- */
+/* ==========================================================================
+   1. The desk and the sheet
+   Every screen is a sheet of paper on a warmer desk. The desk is canvas, the
+   sheet is paper, and a recessed block inside a sheet is a well (paper-2/3).
+   Shadows are only ever cast by things that float above the sheet.
+   ========================================================================== */
 
 .page {
   min-height: 100vh;
-  background: var(--color-paper);
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 .topbar {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  min-height: 56px;
-  padding: var(--space-xs) var(--space-lg);
-  background: var(--color-paper-3);
+  min-height: 60px;
+  padding: var(--space-sm) var(--gutter);
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-paper);
 }
 
 .brand {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
   margin: 0;
+  padding-left: var(--space-sm);
   font: 600 var(--text-lg)/1 var(--font-display);
   color: var(--color-ink);
   letter-spacing: var(--tracking-display);
   white-space: nowrap;
 }
 
+/* The seal: a red ribbon of ink on the sheet's edge, the one mark the product owns. */
 .brand::before {
   content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
   width: 3px;
-  height: 18px;
+  height: 20px;
   border-radius: 2px;
   background: var(--color-brand);
+  transform: translateY(-50%);
 }
 
 .topbar__spacer { flex: 1 1 auto; min-width: var(--space-xs); }
 
-/* ---------- search ---------- */
+/* ==========================================================================
+   2. Search — a field, not a bar
+   ========================================================================== */
 
 .search {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 1 420px;
+  flex: 0 1 400px;
   min-width: 0;
 }
 
@@ -67,10 +83,10 @@
 .search__input {
   width: 100%;
   min-height: 36px;
-  padding: 0 var(--space-sm) 0 36px;
-  border: 1px solid var(--color-muted);
-  border-radius: var(--radius-input);
-  background: var(--color-paper);
+  padding: 0 var(--space-sm) 0 calc(var(--space-sm) + var(--space-lg));
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
   color: var(--color-ink);
   font: 400 var(--text-md)/1.4 var(--font-body);
   outline: 2px solid transparent;
@@ -79,10 +95,12 @@
 }
 
 .search__input::placeholder { color: var(--color-muted); }
-.search__input:hover { background: var(--color-paper-2); }
-.search__input:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-3); }
+.search__input:hover { background: var(--color-paper); border-color: var(--color-ink-3); }
+.search__input:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-3); background: var(--color-paper); }
 
-/* ---------- buttons ---------- */
+/* ==========================================================================
+   3. Buttons — quiet by default, one solid action per view
+   ========================================================================== */
 
 .btn {
   display: inline-flex;
@@ -99,17 +117,18 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 
 .btn:hover { background: var(--color-ink); border-color: var(--color-ink); }
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn:disabled, .btn[disabled] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn:disabled, .btn[disabled] { opacity: 0.5; cursor: not-allowed; transform: none; }
 
 .btn--quiet {
   border-color: var(--color-rule-strong);
-  background: transparent;
+  background: var(--color-paper);
   color: var(--color-ink-2);
 }
 
@@ -117,6 +136,29 @@
 
 .btn--danger { border-color: var(--color-error); background: transparent; color: var(--color-error); }
 .btn--danger:hover { background: var(--color-error-soft); border-color: var(--color-error); color: var(--color-error); }
+
+/* DESIGN-SYSTEM §2–3: two control heights only — 36 (md, default) and 32 (sm). */
+.btn--sm, .btn--tiny, .btn--inline { min-height: 32px; padding: 0 var(--space-sm); font: 500 var(--text-sm)/1 var(--font-body); }
+
+/* tertiary: navigation and low-frequency helpers, no box */
+.btn--text {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-2);
+}
+.btn--text:hover { background: var(--color-paper-3); border-color: transparent; color: var(--color-ink); }
+
+/* weak destructive: the last item of a list, text only, red on hover */
+.btn--danger-text {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-error);
+}
+.btn--danger-text:hover { background: var(--color-error-soft); border-color: transparent; color: var(--color-error); }
 
 .icon-btn {
   position: relative;
@@ -134,19 +176,21 @@
   transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 
-.icon-btn:hover { background: var(--color-paper-2); color: var(--color-ink); }
+.icon-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .icon-btn:active { transform: translateY(1px); }
 .icon-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .icon-btn svg { width: 18px; height: 18px; }
 
-/* ---------- segmented filter ---------- */
+/* ==========================================================================
+   4. Segmented filter — a tray, not three buttons
+   ========================================================================== */
 
 .seg {
   display: inline-flex;
-  gap: var(--space-2xs);
+  gap: var(--space-3xs);
   padding: var(--space-2xs);
   border-radius: var(--radius-input);
-  background: var(--color-paper-4);
+  background: var(--color-paper-3);
 }
 
 .seg__btn {
@@ -154,9 +198,9 @@
   white-space: nowrap;
   padding: 0 var(--space-sm);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: calc(var(--radius-input) - 4px);
   background: transparent;
-  color: var(--color-ink-2);
+  color: var(--color-ink-3);
   font: 500 var(--text-sm)/1 var(--font-body);
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
@@ -166,7 +210,9 @@
 .seg__btn[aria-current="page"] { background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-raised); }
 .seg__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-/* ---------- the tree ---------- */
+/* ==========================================================================
+   5. The tree — a spine with branches
+   ========================================================================== */
 
 .tree, .tree ul {
   margin: 0;
@@ -174,32 +220,33 @@
   list-style: none;
 }
 
-.tree ul { margin-left: var(--space-sm); }
+.tree ul { margin-left: var(--space-md); }
 
 .node {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  min-height: 32px;
+  min-height: 34px;
   padding: 0 var(--space-xs);
   border-radius: var(--radius-row);
-  border-left: 2px solid transparent;
   color: var(--color-ink-2);
   transition: background-color var(--dur-short) var(--ease-out);
 }
 
-.node:hover { background: var(--color-paper-3); }
+.node:hover { background: var(--color-paper-2); }
 
 .node__twisty {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  /* 24px is the smallest honest tap target; the chevron inside stays 12px, so the
+     row still reads as a line of text with a small caret. */
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
@@ -217,7 +264,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 400 var(--text-md)/1.4 var(--font-body);
+  font: 400 var(--text-md)/1.45 var(--font-body);
 }
 
 .node__count {
@@ -227,16 +274,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-.node--domain .node__name { font-weight: 600; color: var(--color-ink); font-size: var(--text-md); }
+.node--domain .node__name { font-weight: 600; color: var(--color-ink); font-size: var(--text-md); letter-spacing: -0.01em; }
 .node--direction .node__name { font-weight: 500; color: var(--color-ink-2); }
 .node--account .node__id { font-weight: 500; color: var(--color-ink); }
 .node--note .node__name { font-size: var(--text-sm); color: var(--color-ink-3); }
-.node--note .node__name::before { content: ""; display: inline-block; width: 4px; height: 4px; margin-right: var(--space-xs); border-radius: 50%; background: var(--color-rule-strong); vertical-align: middle; }
-.node--note:hover .node__name::before { background: var(--color-muted); }
+.node--note .node__name::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: var(--space-xs);
+  border-radius: 50%;
+  background: var(--color-rule-strong);
+  vertical-align: middle;
+}
+.node--note:hover .node__name::before { background: var(--color-brand); }
 
 .node.is-selected {
   background: var(--color-accent-soft);
-  border-left-color: var(--color-brand);
+  box-shadow: inset 2px 0 0 var(--color-brand);
 }
 
 .node.is-selected .node__name { color: var(--color-ink); font-weight: 600; }
@@ -245,11 +301,11 @@
 .node__tab {
   flex-shrink: 0;
   max-width: 42%;
-  padding: 1px var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--radius-pill);
-  background: var(--color-paper-4);
+  background: var(--color-paper-3);
   color: var(--color-ink-3);
-  font: 400 var(--text-xs)/1.6 var(--font-body);
+  font: 400 var(--text-xs)/1.5 var(--font-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -259,17 +315,19 @@
 
 .tag {
   flex-shrink: 0;
-  padding: 1px var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--radius-pill);
-  background: var(--color-paper-4);
+  background: var(--color-paper-3);
   color: var(--color-ink-3);
-  font: 400 var(--text-xs)/1.6 var(--font-body);
+  font: 400 var(--text-xs)/1.5 var(--font-body);
   white-space: nowrap;
 }
 
 .tag--live { background: var(--color-accent-soft); color: var(--color-accent); }
 
-/* ---------- tree toolbar ---------- */
+/* ==========================================================================
+   6. Tree toolbar
+   ========================================================================== */
 
 .toolbar {
   display: flex;
@@ -281,8 +339,9 @@
 
 .toolbar__label { font: 400 var(--text-sm)/1 var(--font-body); color: var(--color-muted); }
 
-
-/* ---------- detail column ---------- */
+/* ==========================================================================
+   7. Detail column and blocks
+   ========================================================================== */
 
 .detail {
   min-width: 0;
@@ -292,12 +351,12 @@
 .detail__path {
   margin: 0 0 var(--space-xs);
   color: var(--color-muted);
-  font: 400 var(--text-sm)/1.4 var(--font-body);
+  font: 400 var(--text-sm)/1.5 var(--font-body);
 }
 
 .detail__title {
   margin: 0;
-  font: 600 var(--text-2xl)/1.25 var(--font-display);
+  font: 600 var(--text-3xl)/1.2 var(--font-display);
   color: var(--color-ink);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
@@ -306,14 +365,19 @@
 .detail__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-lg);
+  gap: var(--space-lg) var(--space-xl);
   margin: var(--space-md) 0 0;
   max-width: var(--measure);
 }
 
 .detail__facts > div { min-width: 0; }
 .detail__facts dt { color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
-.detail__facts dd { margin: var(--space-2xs) 0 0; color: var(--color-ink); font: 500 var(--text-md)/1.4 var(--font-body); font-variant-numeric: tabular-nums; }
+.detail__facts dd {
+  margin: var(--space-2xs) 0 0;
+  color: var(--color-ink);
+  font: 500 var(--text-md)/1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
 
 .block {
   margin-top: var(--space-xl);
@@ -326,9 +390,12 @@
   margin: 0 0 var(--space-md);
   font: 600 var(--text-lg)/1.4 var(--font-display);
   color: var(--color-ink);
+  letter-spacing: -0.012em;
 }
 
-/* ---------- fields ---------- */
+/* ==========================================================================
+   8. Fields — a constant 1px edge, a ring on focus
+   ========================================================================== */
 
 .field { display: block; }
 
@@ -344,7 +411,7 @@
   min-height: 1lh;
   margin-top: var(--space-2xs);
   color: var(--color-muted);
-  font: 400 var(--text-xs)/1.5 var(--font-body);
+  font: 400 var(--text-xs)/1.55 var(--font-body);
 }
 
 .input {
@@ -352,11 +419,11 @@
   width: 100%;
   min-height: 88px;
   padding: var(--space-sm);
-  border: 1px solid var(--color-muted);
-  border-radius: var(--radius-card);
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-input);
   background: var(--color-paper);
   color: var(--color-ink);
-  font: 400 var(--text-md)/1.6 var(--font-body);
+  font: 400 var(--text-md)/1.65 var(--font-body);
   resize: vertical;
   outline: 2px solid transparent;
   outline-offset: -3px;
@@ -364,7 +431,7 @@
 }
 
 .input::placeholder { color: var(--color-muted); }
-.input:hover { background: var(--color-paper-2); }
+.input:hover { border-color: var(--color-ink-3); }
 .input:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-3); }
 .input[aria-invalid="true"] { border-color: var(--color-error); }
 .input:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -383,17 +450,20 @@
   font: 400 var(--text-sm)/1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
 }
 
-.chip:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.chip:hover { background: var(--color-paper-2); border-color: var(--color-ink-3); color: var(--color-ink); }
 .chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .chip[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
 
 .chip--ghost { border-style: dashed; border-color: var(--color-rule-strong); background: transparent; color: var(--color-muted); }
-.chip--ghost:hover { background: var(--color-paper-3); color: var(--color-ink-2); }
+.chip--ghost:hover { background: var(--color-paper-2); color: var(--color-ink-2); }
 
-/* ---------- tab title, the signature ---------- */
+/* ==========================================================================
+   9. Tab title, the signature
+   ========================================================================== */
 
 .titleswap { display: grid; gap: var(--space-sm); margin: 0; }
 
@@ -412,20 +482,22 @@
 .titleswap dd {
   margin: 0;
   padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-input);
-  background: var(--color-paper-3);
-  color: var(--color-ink-2);
-  font: 400 var(--text-md)/1.5 var(--font-body);
+  border-radius: var(--radius-row);
+  background: var(--color-paper-2);
+  color: var(--color-ink-3);
+  font: 400 var(--text-md)/1.55 var(--font-body);
   overflow-wrap: break-word;
 }
 
 .titleswap dd.is-write {
   background: var(--color-accent-soft);
-  color: var(--color-ink);
+  color: var(--color-accent);
   font-weight: 500;
 }
 
-/* ---------- open tabs list ---------- */
+/* ==========================================================================
+   10. Open tabs list
+   ========================================================================== */
 
 .tabs { margin: 0; padding: 0; list-style: none; }
 
@@ -453,20 +525,22 @@
   font: 400 var(--text-xs)/1.5 var(--font-body);
 }
 
-/* ---------- status rail ---------- */
+/* ==========================================================================
+   11. Status rail — a hairline meter at the foot of a sheet
+   ========================================================================== */
 
 .rail {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-xs) var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
   border-top: 1px solid var(--color-rule);
   background: var(--color-paper-2);
 }
 
 .rail__meter {
   flex: 1 1 auto;
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
   background: var(--color-paper-4);
   overflow: hidden;
@@ -486,32 +560,89 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- side panel shell ---------- */
+/* ==========================================================================
+   12. Side panel — one sheet, four bands
+   ========================================================================== */
 
 .stage {
   display: flex;
   justify-content: center;
   min-height: 100vh;
-  padding: var(--space-md);
-  background: var(--color-paper-3);
+  padding: var(--space-lg);
+  background: var(--color-canvas);
 }
 
 .panel {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   width: 400px;
   max-width: 100%;
-  height: min(920px, calc(100vh - var(--space-md) * 2));
+  height: min(920px, calc(100vh - var(--space-lg) * 2));
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-panel);
   background: var(--color-paper);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
+.panel .topbar {
+  min-height: 0;
+  padding: var(--space-sm) var(--space-md);
+  gap: var(--space-xs);
+  border-bottom: 0;
+}
+
+/* The tree is the one band that scrolls; everything below it is chrome that stays put. */
 .panel__tree {
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-xs) var(--space-sm) var(--space-md);
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+/* Recent captures sit in their own band: they are what arrived while you were away,
+   so they must not scroll out of sight behind a long tree. */
+.panel__recent {
+  padding: var(--space-sm) var(--space-sm) var(--space-xs);
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper-2);
+}
+.panel__recent-head {
+  margin: 0 0 var(--space-2xs);
+  color: var(--color-muted);
+  font: 500 var(--text-2xs)/1.4 var(--font-body);
+}
+.panel__recent-list { display: grid; gap: var(--space-3xs); margin: 0; padding: 0; list-style: none; }
+.panel__recent-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-3xs) var(--space-2xs);
+  border-radius: 6px;
+  color: var(--color-ink-2);
+  font: 400 var(--text-xs)/1.5 var(--font-body);
+}
+.panel__recent-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel__recent-item em { flex-shrink: 0; color: var(--color-muted); font-style: normal; }
+
+.panel__hint {
+  margin: var(--space-2xs) 0 0;
+  padding-top: var(--space-2xs);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-muted);
+  font: 400 var(--text-2xs)/1.5 var(--font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A narrow panel needs the height for the tree; the shortcut hint is the part worth keeping. */
+@media (max-width: 40rem) {
+  .panel__recent { padding-block: var(--space-xs); }
+  .panel__recent-head, .panel__recent-list { display: none; }
+  .panel__hint { margin: 0; padding-top: 0; border-top: 0; }
 }
 
 .panel__editor {
@@ -537,17 +668,34 @@
 
 .panel__cover { width: 48px; height: 64px; object-fit: cover; border-radius: var(--radius-input); background: var(--color-paper-3); }
 .panel__src {
-  margin-bottom: var(--space-2xs);
+  margin-bottom: var(--space-3xs);
   color: var(--color-muted);
   font: 400 var(--text-xs)/1.4 var(--font-body);
 }
 
 .panel__note {
-  color: var(--color-ink-3);
-  font: 400 var(--text-sm)/1.6 var(--font-body);
+  color: var(--color-ink-2);
+  font: 400 var(--text-sm)/1.65 var(--font-body);
 }
 
-/* ---------- manager layout ---------- */
+/* The rewritten tab title is the product's signature; make it visible next to the note. */
+.panel__editor .panel__tabtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2xs);
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-row);
+  background: var(--color-accent-soft);
+  font: 400 var(--text-xs)/1.55 var(--font-body);
+}
+.panel__tabtitle-label { color: var(--color-accent); white-space: nowrap; }
+.panel__tabtitle b { color: var(--color-ink); font-weight: 600; overflow-wrap: break-word; }
+
+/* ==========================================================================
+   13. Workbench — the manager's desk
+   ========================================================================== */
 
 .workbench {
   display: grid;
@@ -565,13 +713,17 @@
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-panel);
   background: var(--color-paper);
+  box-shadow: var(--shadow-card);
 }
 
-/* ---------- four data states ---------- */
+/* ==========================================================================
+   14. Four data states
+   ========================================================================== */
 
 .state {
   display: grid;
   gap: var(--space-sm);
+  align-content: start;
   padding: var(--space-md);
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-card);
@@ -580,23 +732,23 @@
 
 .state__label {
   color: var(--color-muted);
-  font: 400 var(--text-xs)/1.4 var(--font-body);
+  font: 500 var(--text-xs)/1.4 var(--font-body);
 }
 
 .state__empty {
   margin: 0;
   color: var(--color-ink-2);
-  font: 400 var(--text-md)/1.6 var(--font-body);
+  font: 400 var(--text-md)/1.65 var(--font-body);
 }
 
 .state__error {
   margin: 0;
   color: var(--color-error);
-  font: 400 var(--text-md)/1.6 var(--font-body);
+  font: 400 var(--text-md)/1.65 var(--font-body);
 }
 
 .skel {
-  height: 12px;
+  height: 10px;
   border-radius: 4px;
   background: var(--color-paper-4);
 }
@@ -604,7 +756,9 @@
 .skel--w40 { width: 40%; }
 .skel--w70 { width: 70%; }
 
-/* ---------- preview grid for the states sheet ---------- */
+/* ==========================================================================
+   15. Preview grid for the states sheet
+   ========================================================================== */
 
 .preview {
   display: grid;
@@ -620,6 +774,7 @@
   padding: var(--space-md);
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-card);
+  background: var(--color-paper);
 }
 
 .preview__name {
@@ -633,13 +788,13 @@
   }
 }
 
-/* ---------- utilities ---------- */
+/* ==========================================================================
+   16. Utilities and state helpers (states sheet)
+   ========================================================================== */
 
 .mt-sm { margin-top: var(--space-sm); }
 .mt-md { margin-top: var(--space-md); }
 .mt-lg { margin-top: var(--space-lg); }
-
-/* ---------- state helpers, for the states sheet ---------- */
 
 .btn.is-hover { background: var(--color-ink); border-color: var(--color-ink); }
 .btn--quiet.is-hover { background: var(--color-paper-2); border-color: var(--color-ink-3); color: var(--color-ink); }
@@ -666,23 +821,48 @@
   .spinner { animation: none; }
 }
 
-
-/* ---------- overrides that must win, kept last ---------- */
+/* ==========================================================================
+   17. Overrides that must win
+   ========================================================================== */
 
 .toolbar--plain { border-bottom: 0; padding: 0 0 var(--space-sm); }
 
-.workbench--single { grid-template-columns: minmax(0, 1fr); }
+/* Explicit specificity (0,2,0): the three-column .workbench rule further down would otherwise
+ * win on source order and squeeze the states sheet into its 360px first column. */
+.workbench.workbench--single { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+
+/* The states sheet is a comparison grid, not prose. Let its blocks use the full width instead
+ * of the reading measure, which used to leave most of the page empty. */
+.page--states .block { max-width: none; }
+.preview--spread { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 
 .field__help--error { color: var(--color-error); }
 
 .rail__fill--12 { width: 80%; }
 
-.input--line { min-height: 36px; }
+.input--line { min-height: 36px; padding: 0 var(--space-sm); }
+.input--sm { min-height: 32px; font-size: var(--text-sm); }
+/* a tag field that sits in a row of chips and is the same height as them */
+.chip-input {
+  width: 9em;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border: 1px dashed var(--color-field);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: 400 var(--text-sm)/1 var(--font-body);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+}
+.chip-input::placeholder { color: var(--color-muted); }
+.chip-input:hover { border-color: var(--color-ink-3); }
+.chip-input:focus-visible { border-style: solid; border-color: var(--color-ink-3); outline-color: var(--color-focus); }
 
 select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(--radius-input); }
 
 @media (max-width: 60rem) {
-  .detail { padding: var(--space-lg) 0 var(--space-2xl); }
+  .noteview { padding: var(--space-lg) 0 var(--space-2xl); }
   .workbench { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -694,7 +874,10 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   .rail { flex-wrap: wrap; }
   .rail__meter { flex-basis: 100%; order: 3; }
 }
-/* ---------- avatars ---------- */
+
+/* ==========================================================================
+   18. Avatars
+   ========================================================================== */
 
 .avatar {
   display: block;
@@ -721,7 +904,9 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .node__avatar { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; object-fit: cover; background: var(--color-paper-3); }
 
-/* ---------- account profile card ---------- */
+/* ==========================================================================
+   19. Account profile card
+   ========================================================================== */
 
 .profile {
   display: grid;
@@ -744,7 +929,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 .profile__meta {
   margin: var(--space-xs) 0 0;
   color: var(--color-muted);
-  font: 400 var(--text-sm)/1.5 var(--font-body);
+  font: 400 var(--text-sm)/1.55 var(--font-body);
 }
 
 .profile__bio {
@@ -756,7 +941,14 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .tagrow { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-sm); }
 
-.statrow { display: flex; flex-wrap: wrap; gap: var(--space-xl); margin-top: var(--space-md); }
+.statrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg) var(--space-xl);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
 
 .statrow b {
   display: block;
@@ -772,9 +964,18 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   font: 400 var(--text-xs)/1.4 var(--font-body);
 }
 
+.statrow__note {
+  grid-column: 1 / -1;
+  margin: var(--space-2xs) 0 0;
+  color: var(--color-muted);
+  font: 400 var(--text-xs)/1.6 var(--font-body);
+}
+
 .profile__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-md); }
 
-/* ---------- quick add ---------- */
+/* ==========================================================================
+   20. Quick add
+   ========================================================================== */
 
 .block--wide { max-width: none; }
 
@@ -800,12 +1001,25 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 .quickadd__row .input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(--radius-input); }
 .quickadd__row .btn { flex-shrink: 0; }
 
-/* ---------- note cards ---------- */
+/* ==========================================================================
+   21. Note cards — covers first, words under them
+   ========================================================================== */
 
 .notecards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: var(--space-lg) var(--space-md);
+}
+
+/* A short line under the grid closes the last row visually. We do not pad the grid with a fake
+ * card: the note count is derived from real cards by the management gates, so an empty filler
+ * would make the tree and the summary lie. */
+.notes__foot {
+  margin: var(--space-lg) 0 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-muted);
+  font: 400 var(--text-xs)/1.6 var(--font-body);
 }
 
 .notecard {
@@ -822,8 +1036,9 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   object-fit: cover;
   border-radius: var(--radius-card);
   background: var(--color-paper-3);
-  outline: 1px solid color-mix(in oklab, var(--color-ink) 8%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--color-ink) 7%, transparent);
   outline-offset: -1px;
+  transition: box-shadow var(--dur-short) var(--ease-out);
 }
 
 .notecard__title {
@@ -833,7 +1048,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   overflow: hidden;
   margin: var(--space-xs) 0 0;
   color: var(--color-ink);
-  font: 500 var(--text-md)/1.45 var(--font-body);
+  font: 500 var(--text-md)/1.5 var(--font-body);
 }
 
 .notecard__meta {
@@ -847,11 +1062,20 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .notecard__tags { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-xs); }
 
-.notecard:hover .notecard__cover { outline-color: var(--color-ink-3); }
+.notecard:hover .notecard__cover { box-shadow: inset 0 0 0 1px var(--color-ink-3); }
 
-/* ---------- reader, the in-plugin page ---------- */
+/* ==========================================================================
+   22. Reader, the in-plugin page
+   ========================================================================== */
 
-.crumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); color: var(--color-muted); font: 400 var(--text-sm)/1.5 var(--font-body); }
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+  color: var(--color-muted);
+  font: 400 var(--text-sm)/1.5 var(--font-body);
+}
 .crumb a { color: var(--color-muted); text-decoration: none; }
 .crumb a:hover { color: var(--color-ink); text-decoration: underline; }
 .crumb__sep { color: var(--color-rule-strong); }
@@ -866,19 +1090,65 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   padding: var(--space-lg) var(--gutter) var(--space-2xl);
 }
 
-.reader__note { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: var(--gap-columns); align-items: start; min-width: 0; }
-.reader__cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-panel); background: var(--color-paper-3); }
+.reader__note {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: var(--gap-columns);
+  align-items: start;
+  min-width: 0;
+  padding: var(--space-lg);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+.reader__cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-card); background: var(--color-paper-3); }
 .reader__text { min-width: 0; }
-.reader__title { margin: var(--space-md) 0 0; font: 600 var(--text-2xl)/1.3 var(--font-display); color: var(--color-ink); letter-spacing: var(--tracking-display); }
+.reader__title {
+  margin: 0;
+  font: 600 var(--text-3xl)/1.25 var(--font-display);
+  color: var(--color-ink);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
 .reader__byline { display: flex; align-items: center; gap: var(--space-xs); margin-top: var(--space-md); }
 .reader__byline b { font: 500 var(--text-md)/1 var(--font-body); color: var(--color-ink); }
-.reader__body { margin-top: var(--space-md); color: var(--color-ink-2); font: 400 var(--text-md)/1.75 var(--font-body); white-space: pre-line; }
-.reader__actions { display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
-.reader__action { color: var(--color-ink-2); font: 500 var(--text-md)/1 var(--font-body); }
-.reader__pager { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-xl); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.reader__body {
+  margin-top: var(--space-md);
+  max-width: 45ch;
+  color: var(--color-ink-2);
+  font: 400 var(--text-lg)/1.85 var(--font-body);
+  white-space: pre-line;
+}
+.reader__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
+.reader__action { color: var(--color-ink-2); font: 500 var(--text-md)/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.reader__pager {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
 .reader__side h2 + * { margin-top: 0; }
 .reader__side .block__head { margin-top: var(--space-lg); }
-.reader__side { position: sticky; top: var(--space-lg); min-width: 0; padding: var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-panel); background: var(--color-paper); }
+.reader__side {
+  position: sticky;
+  top: var(--space-lg);
+  min-width: 0;
+  padding: var(--space-lg);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper-2);
+}
 
 @media (max-width: 60rem) {
   .reader { grid-template-columns: minmax(0, 1fr); }
@@ -890,7 +1160,9 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   .reader__cover { max-width: 420px; }
 }
 
-/* ---------- three column workbench ---------- */
+/* ==========================================================================
+   23. Three-column workbench
+   ========================================================================== */
 
 .workbench {
   grid-template-columns: 360px 380px minmax(0, 1fr);
@@ -907,7 +1179,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   padding: var(--space-lg);
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-panel);
-  background: var(--color-paper);
+  background: var(--color-paper-2);
 }
 
 .workbench__account .profile__name { font-size: var(--text-xl); }
@@ -916,7 +1188,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .notes__title {
   margin: 0;
-  font: 600 var(--text-2xl)/1.25 var(--font-display);
+  font: 600 var(--text-3xl)/1.2 var(--font-display);
   color: var(--color-ink);
   letter-spacing: var(--tracking-display);
 }
@@ -924,7 +1196,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 .notes__hint {
   margin: var(--space-xs) 0 var(--space-md);
   color: var(--color-muted);
-  font: 400 var(--text-sm)/1.5 var(--font-body);
+  font: 400 var(--text-sm)/1.55 var(--font-body);
 }
 
 @media (max-width: 75rem) {
@@ -942,27 +1214,41 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   }
 }
 
-/* ---------- left column as separate cards ---------- */
+/* ==========================================================================
+   24. Left column as separate cards
+   ========================================================================== */
 
 .workbench__tree { display: grid; gap: var(--space-md); align-content: start; }
 
-.tree-card { padding: var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.tree-card {
+  padding: var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+}
 .workbench__tree .quickadd { margin-bottom: 0; }
 
-/* ---------- recent captures ---------- */
+/* ==========================================================================
+   25. Recent captures
+   ========================================================================== */
 
-.recents { padding: var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.recents {
+  padding: var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+}
 
 .recents__head { margin: 0 0 var(--space-sm); color: var(--color-ink); font: 600 var(--text-md)/1.4 var(--font-display); }
 
-.recents__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2xs); }
+.recents__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3xs); }
 
 .recents__item {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
   gap: var(--space-xs);
-  padding: var(--space-2xs);
+  padding: var(--space-2xs) var(--space-xs);
   border-radius: var(--radius-row);
   text-decoration: none;
   color: inherit;
@@ -974,7 +1260,9 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 .recents__title { font: 400 var(--text-sm)/1.4 var(--font-body); color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recents__meta { margin-top: var(--space-3xs); font: 400 var(--text-xs)/1.4 var(--font-body); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- injection overlay, the capture layer on a Xiaohongshu page ---------- */
+/* ==========================================================================
+   26. Injection layer — the capture panel on a Xiaohongshu page
+   ========================================================================== */
 
 .host {
   position: relative;
@@ -993,22 +1281,57 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   font: 400 var(--text-sm)/1 var(--font-body);
 }
 
-.host__body { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: var(--gap-columns); padding-top: var(--space-lg); }
+.host__body {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: var(--gap-columns);
+  padding-top: var(--space-lg);
+}
 .host__cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-panel); background: var(--color-paper-3); }
-.host__title { margin: 0 0 var(--space-sm); font: 600 var(--text-2xl)/1.3 var(--font-display); color: var(--color-ink); letter-spacing: var(--tracking-display); }
-.host__byline { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-md); }
+.host__title {
+  margin: 0 0 var(--space-sm);
+  font: 600 var(--text-2xl)/1.3 var(--font-display);
+  color: var(--color-ink);
+  letter-spacing: var(--tracking-display);
+}
+.host__byline { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-md); }
 .host__byline b { font: 500 var(--text-md)/1 var(--font-body); color: var(--color-ink); }
-.host__text { color: var(--color-ink-2); font: 400 var(--text-md)/1.8 var(--font-body); white-space: pre-line; }
+.host__byline-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-left: auto; }
+.host__text { color: var(--color-ink-2); font: 400 var(--text-md)/1.85 var(--font-body); white-space: pre-line; }
 
+/* Measured 2026-11-14 on both real pages: the host's collect/share controls form a horizontal
+ * row near the bottom of the detail column (y≈1183 in a 1263px viewport), and `rail` is empty.
+ * There is no right-hand vertical rail to offset from, so our floating button is lifted above
+ * this row instead. The byline button remains the primary entry point and cannot collide. */
+.host__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-muted);
+  font: 400 var(--text-sm)/1.4 var(--font-body);
+}
+.host__action { white-space: nowrap; }
+.host__actionnote {
+  margin: var(--space-2xs) 0 0;
+  color: var(--color-muted);
+  font: 400 var(--text-xs)/1.6 var(--font-body);
+}
+
+/* The fallback entry: a labelled bookmark pill. The label is real text in the button,
+   so the control never depends on a hover state to say what it is. */
 .fab {
   position: fixed;
   right: var(--space-lg);
-  bottom: var(--space-lg);
+  /* Lifted clear of the host's horizontal interaction bar (see .host__actions above). */
+  bottom: calc(var(--space-lg) + 56px);
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
   min-height: 40px;
-  padding: 0 var(--space-md);
+  padding: 0 var(--space-md) 0 var(--space-sm);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-pill);
   background: var(--color-accent);
@@ -1016,46 +1339,403 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   font: 500 var(--text-md)/1 var(--font-body);
   box-shadow: var(--shadow-fab);
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
+
+.fab__icon { display: grid; place-items: center; }
+.fab__icon svg { width: 16px; height: 16px; }
+.fab__label { white-space: nowrap; }
 
 .fab:hover { background: var(--color-ink); border-color: var(--color-ink); }
 .fab:active { transform: translateY(1px); }
 .fab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.fab svg { width: 16px; height: 16px; }
 
-.fab--done { background: var(--color-paper); border-color: var(--color-rule-strong); color: var(--color-ink-2); }
+.fab--done { background: var(--color-paper); border-color: var(--color-rule-strong); color: var(--color-ink); }
+.fab--done .fab__icon { color: var(--color-accent); }
 
-.capture {
+/* ---------- the capture dialog, in two stages ----------
+ * 用户的两句话本来就是两段：先「确认账号 → 收藏账号进领域」，再「笔记详情 → 归纳收藏」。
+ * 面板因此从上往下排，而不是左右并排：并排时两组「位置 + 备注」看起来平级，
+ * 谁管谁读不出来。每段有自己的一句小标题和一个确认键，段与段之间是一道粗缝。 */
+.capture-layer {
   position: fixed;
-  right: var(--space-lg);
-  bottom: calc(var(--space-lg) + 52px);
-  width: 360px;
-  padding: var(--space-md);
-  border: 0;
-  border-radius: var(--radius-panel);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-float);
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
 }
 
-.capture__head { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-sm); align-items: center; margin-bottom: var(--space-md); }
-.capture__thumb { width: 44px; height: 58px; object-fit: cover; border-radius: 8px; background: var(--color-paper-3); }
-.capture__title { font: 500 var(--text-md)/1.35 var(--font-body); color: var(--color-ink); }
-.capture__meta { margin-top: var(--space-3xs); font: 400 var(--text-xs)/1.4 var(--font-body); color: var(--color-muted); }
+.capture__scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--color-scrim);
+  cursor: default;
+}
 
-.pick { margin-bottom: var(--space-md); }
-.pick__label { display: block; margin-bottom: var(--space-xs); color: var(--color-ink-2); font: 500 var(--text-sm)/1.4 var(--font-body); }
-.pick__tree { max-height: 168px; overflow-y: auto; padding: var(--space-2xs); border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-paper-2); }
+.capture {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* 两步共用同一只盒子：高度写死，不随哪一步内容多少伸缩（用户：两个步骤的框应该一样大）。
+     装不下的那一步在右侧窗格里自己滚，头、目录、底栏都不动。 */
+  width: min(960px, 100%);
+  height: min(800px, calc(100vh - var(--space-lg) * 2));
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-dialog);
+}
+.capture:focus { outline: none; }
 
-.pick__row { display: flex; align-items: center; gap: var(--space-xs); min-height: 28px; padding: 0 var(--space-xs); border-radius: 6px; color: var(--color-ink-2); font: 400 var(--text-sm)/1.4 var(--font-body); }
-.pick__row:hover { background: var(--color-paper); }
-.pick__row input { accent-color: var(--color-accent); width: 14px; height: 14px; margin: 0; flex-shrink: 0; }
-.pick__row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pick__row--on { color: var(--color-ink); font-weight: 500; }
+/* head: what is being saved, then the two-step rail */
+.capture__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  gap: var(--space-2xs) var(--space-md);
+  padding: var(--space-md) var(--space-lg) 0;
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-paper);
+}
+.capture__kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+  font: 500 var(--text-xs)/1.4 var(--font-body);
+}
+/* one seal per screen: a plain red block, no lettering inside it */
+.capture__mark { width: 3px; height: 12px; border-radius: 2px; background: var(--color-brand); }
+.capture__close {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-rule);
+  border-radius: 50%;
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font: 500 var(--text-md)/1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+.capture__close:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.capture__lead { min-width: 0; }
+.capture__title {
+  margin: 0;
+  color: var(--color-ink);
+  font: 600 var(--text-xl)/1.35 var(--font-display);
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+.capture__meta { margin: var(--space-3xs) 0 0; color: var(--color-muted); font: 400 var(--text-xs)/1.5 var(--font-body); }
 
-.capture__foot { display: flex; gap: var(--space-xs); justify-content: flex-end; }
+/* ---------- capture split: a step list on the left, one step's pane on the right ----------
+ * 用户拍板的布局：左边可以点 1、2 切换，右边一次只显示那一步，底部「上一步 / 下一步 / 确认」。
+ * 不用并排 tab，因为两段是先后关系；左边这一列同时是目录和进度，点一下就能回去改第一步。 */
+.capture__split {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
 
-/* ---------- dialogs, menus, bulk bar ---------- */
+.capture-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-height: 0;
+  padding: var(--space-md) var(--space-sm);
+  border-right: 1px solid var(--color-rule);
+  background: var(--color-paper-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-strong) transparent;
+}
+.capture-nav__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--color-ink-3);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
+}
+.capture-nav__item:hover { background: var(--color-paper); color: var(--color-ink); }
+.capture-nav__item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.capture-nav__item.is-current { border-color: var(--color-rule-strong); background: var(--color-paper); color: var(--color-ink); }
+.capture-nav__num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: 50%;
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font: 600 var(--text-2xs)/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.capture-nav__item.is-current .capture-nav__num { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.capture-nav__item.is-done .capture-nav__num { border-color: transparent; background: var(--color-accent-soft); color: var(--color-accent); }
+.capture-nav__body { min-width: 0; display: grid; gap: 1px; }
+.capture-nav__name { font: 600 var(--text-sm)/1.35 var(--font-body); overflow-wrap: anywhere; }
+.capture-nav__state { color: var(--color-muted); font: 400 var(--text-2xs)/1.35 var(--font-body); }
+.capture-nav__item.is-done .capture-nav__state { color: var(--color-accent); }
+.capture-nav__summary {
+  margin: auto 0 0;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-ink-3);
+  font: 400 var(--text-2xs)/1.6 var(--font-body);
+}
+
+/* the pane: one step at a time, its own scroll, its own foot */
+.capture__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.capture__steps {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-strong) transparent;
+}
+
+/* ---------- one step ---------- */
+.capture-step { padding: var(--space-lg); }
+.capture-step__head { display: flex; flex-direction: column; gap: var(--space-3xs); }
+.capture-step__title { margin: 0; color: var(--color-ink); font: 600 var(--text-lg)/1.35 var(--font-display); }
+.capture-step__hint { margin: 0; color: var(--color-muted); font: 400 var(--text-xs)/1.55 var(--font-body); }
+.capture-step__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: var(--space-lg);
+  align-items: start;
+  margin-top: var(--space-md);
+}
+/* 第 2 步：左边整条笔记原文（够读、够想起来当时为什么收），右边是要填的几样 */
+.capture-step__body--note { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); }
+.capture-step__main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-md); }
+.capture-step__side { min-width: 0; display: flex; flex-direction: column; }
+.capture-step__side .pick:not(:last-child) { margin-bottom: var(--space-md); }
+
+/* step 1's own closing action sits under the remark, not in the shared footer */
+.capture-step__done { margin-top: auto; padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.capture-step__done .btn { width: 100%; }
+.capture-step__done-note { margin: var(--space-xs) 0 0; color: var(--color-muted); font: 400 var(--text-2xs)/1.5 var(--font-body); }
+
+.capture-step__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper);
+}
+/* 三个按钮靠右：上一步、下一步同一家族，确认单独一档重色 */
+.capture-step__foot .btn:first-child { margin-left: auto; }
+
+/* ---------- identity: a visible default guess, correctable in one step ---------- */
+.identity {
+  padding: var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+}
+.identity__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-xs); }
+.identity__label { margin: 0; color: var(--color-ink-2); font: 600 var(--text-xs)/1.4 var(--font-body); }
+.identity__source { color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
+.identity__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-row);
+  background: var(--color-paper);
+}
+.identity__avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--color-paper-4); }
+.identity__stack { display: grid; gap: 1px; min-width: 0; }
+.identity__name { color: var(--color-ink); font: 600 var(--text-lg)/1.3 var(--font-body); overflow-wrap: break-word; }
+.identity__sub { color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
+.identity__badge {
+  margin-left: auto;
+  flex: none;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font: 500 var(--text-2xs)/1.4 var(--font-body);
+}
+.identity__actions { display: flex; align-items: center; gap: var(--space-xs); margin-top: var(--space-sm); }
+.identity__actions .btn { flex: none; }
+.identity__hint { flex: 1; min-width: 0; margin: 0; color: var(--color-ink-3); font: 400 var(--text-xs)/1.55 var(--font-body); }
+.identity__form { margin-top: var(--space-sm); padding-top: var(--space-sm); border-top: 1px solid var(--color-rule); }
+.identity__fields { display: flex; align-items: center; gap: var(--space-2xs); margin-top: var(--space-2xs); }
+.identity__fields .input { flex: 1; min-width: 0; }
+.identity__form .field__help { display: block; margin-top: var(--space-2xs); }
+
+/* ---------- pick: one complete path, chosen once ---------- */
+.pick__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-xs); }
+.pick__label { display: block; margin-bottom: var(--space-2xs); color: var(--color-ink-2); font: 600 var(--text-xs)/1.4 var(--font-body); }
+.pick__head .pick__label { margin-bottom: 0; }
+.pick__optional { color: var(--color-muted); font-weight: 400; }
+.pick__chosen {
+  margin: 0;
+  color: var(--color-ink);
+  font: 600 var(--text-sm)/1.5 var(--font-body);
+  overflow-wrap: break-word;
+}
+.pick__chosen::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: var(--space-xs);
+  border-radius: 2px;
+  background: var(--color-brand);
+  vertical-align: -1px;
+}
+.pick__head .pick__chosen { text-align: right; }
+.pick__tree {
+  max-height: 208px;
+  overflow-y: auto;
+  margin-top: var(--space-xs);
+  padding: var(--space-3xs);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-paper-2);
+  /* Make the scroll boundary visible instead of letting the last row look cut off. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-strong) transparent;
+  overscroll-behavior: contain;
+}
+.pick__scrollnote { margin: 0 0 var(--space-2xs); color: var(--color-muted); font: 400 var(--text-2xs)/1.5 var(--font-body); }
+.pick__head + .pick__scrollnote { margin-top: var(--space-2xs); }
+
+.pick__hint { color: var(--color-accent); font-weight: 600; }
+.pick__hint { margin-left: auto; color: var(--color-muted); font: 400 var(--text-2xs)/1 var(--font-body); font-style: normal; white-space: nowrap; }
+
+/* ---------- the note step's read-only detail: the whole note, not an excerpt ----------
+ * 用户原话「笔记详情页做大一点，内容全一点，不然会忘记做了什么了」：封面放大到能认出图，
+ * 正文整段照排（不截断、保留分段），话题和发布时间都在；全部只读，红笺不改写页面上的任何字段。 */
+.note-detail {
+  min-width: 0;
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+}
+.note-detail__top { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--space-md); align-items: start; }
+.note-detail__cover {
+  width: 168px;
+  height: 224px;
+  object-fit: cover;
+  border-radius: var(--radius-input);
+  background: var(--color-paper-3);
+  box-shadow: var(--shadow-raised);
+}
+.note-detail__lead { min-width: 0; display: grid; align-content: start; gap: var(--space-xs); }
+.note-detail__title { color: var(--color-ink); font: 600 var(--text-lg)/1.4 var(--font-display); overflow-wrap: anywhere; }
+.note-detail__byline { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-ink-2); font: 600 var(--text-sm)/1.4 var(--font-body); }
+.note-detail__avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.note-detail__author { min-width: 0; overflow-wrap: anywhere; }
+.note-detail__date { color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
+.note-detail__tags { margin-top: var(--space-2xs); }
+.note-detail__label {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-muted);
+  font: 500 var(--text-2xs)/1.4 var(--font-body);
+}
+.note-detail__text {
+  margin-top: var(--space-2xs);
+  color: var(--color-ink);
+  font: 400 var(--text-sm)/1.8 var(--font-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.note-detail__source { margin-top: var(--space-sm); color: var(--color-muted); font: 400 var(--text-2xs)/1.5 var(--font-body); }
+
+/* 第 2 步右栏：几样字段一样东西一段 */
+.capture-step__body--note .capture-step__side { gap: var(--space-md); }
+.capture-step__body--note .capture-step__side .pick { margin-bottom: 0; }
+
+/* the locked home: a note lives under its author, so this is a statement, not a picker */
+.lockpath {
+  padding: var(--space-sm);
+  border-radius: var(--radius-input);
+  background: var(--color-paper-2);
+}
+.lockpath__label { color: var(--color-muted); font: 500 var(--text-2xs)/1.4 var(--font-body); }
+.lockpath__path {
+  margin-top: var(--space-3xs);
+  color: var(--color-ink);
+  font: 600 var(--text-sm)/1.45 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.lockpath__help { margin-top: var(--space-3xs); color: var(--color-muted); font: 400 var(--text-2xs)/1.55 var(--font-body); }
+.lockpath__back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lockpath__back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+.lockpath--compact { margin-bottom: var(--space-sm); }
+
+/* the signature: the tab title this capture writes */
+.signature {
+  padding: var(--space-sm);
+  border: 1px dashed var(--color-rule-strong);
+  border-radius: var(--radius-input);
+  background: var(--color-paper-2);
+}
+.signature__label { color: var(--color-muted); font: 500 var(--text-2xs)/1.4 var(--font-body); }
+.signature__title { margin-top: var(--space-3xs); color: var(--color-ink); font: 500 var(--text-sm)/1.45 var(--font-body); overflow-wrap: anywhere; }
+
+/* ---------- foot: one line of what will happen, then the two buttons ---------- */
+.capture__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper);
+}
+
+/* ==========================================================================
+   27. Dialogs, menus, bulk bar, toasts
+   ========================================================================== */
 
 .dlg {
   width: 100%;
@@ -1078,7 +1758,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 .menu {
   min-width: 200px;
   padding: var(--space-2xs);
-  border: 0;
+  border: 1px solid var(--color-rule);
   border-radius: var(--radius-card);
   background: var(--color-paper);
   box-shadow: var(--shadow-menu);
@@ -1101,7 +1781,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 
-.menu__item:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.menu__item:hover { background: var(--color-paper-2); color: var(--color-ink); }
 .menu__item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .menu__item--danger { color: var(--color-error); }
 .menu__item--danger:hover { background: var(--color-error-soft); color: var(--color-error); }
@@ -1114,15 +1794,15 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   flex-wrap: wrap;
   gap: var(--space-sm);
   padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-input);
+  border: 1px solid var(--color-ink-2);
+  border-radius: var(--radius-card);
   background: var(--color-ink);
   color: var(--color-paper);
   box-shadow: var(--shadow-bulk);
 }
 
 .bulkbar__count { font: 500 var(--text-sm)/1 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bulkbar .btn--quiet { border-color: var(--color-on-ink); color: var(--color-paper); }
+.bulkbar .btn--quiet { border-color: var(--color-on-ink); background: transparent; color: var(--color-paper); }
 .bulkbar .btn--quiet:hover { background: var(--color-on-ink-soft); border-color: var(--color-paper); color: var(--color-paper); }
 
 .toast {
@@ -1133,12 +1813,15 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   border-radius: var(--radius-input);
   background: var(--color-ink);
   color: var(--color-paper);
-  font: 400 var(--text-sm)/1.4 var(--font-body);
+  font: 400 var(--text-sm)/1.45 var(--font-body);
+  box-shadow: var(--shadow-menu);
 }
 
 .toast--done { background: var(--color-success); color: var(--color-on-success); }
 
-/* ---------- sheet layout for the component pages ---------- */
+/* ==========================================================================
+   28. Sheet layout for the component pages
+   ========================================================================== */
 
 .sheet {
   display: grid;
@@ -1156,20 +1839,24 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   margin: 0 0 var(--space-2xs);
   font: 600 var(--text-lg)/1.4 var(--font-display);
   color: var(--color-ink);
+  letter-spacing: -0.012em;
 }
 
-.sheet__note { margin: 0 0 var(--space-md); color: var(--color-muted); font: 400 var(--text-sm)/1.6 var(--font-body); }
+.sheet__note { margin: 0 0 var(--space-md); color: var(--color-muted); font: 400 var(--text-sm)/1.65 var(--font-body); }
 
 .sheet__stage {
   padding: var(--space-lg);
   border: 1px solid var(--color-rule);
-  border-radius: var(--radius-panel);
-  background: var(--color-paper-2);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-raised);
 }
 
-.sheet__stage--dark { background: var(--color-paper-3); }
+.sheet__stage--dark { background: var(--color-paper-2); }
 
-/* ---------- switch, and the host page inside the injection sheet ---------- */
+/* ==========================================================================
+   29. Switch, and the host page inside the injection sheet
+   ========================================================================== */
 
 .switch { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-ink-2); font: 400 var(--text-sm)/1.4 var(--font-body); cursor: pointer; }
 .switch input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-accent); flex-shrink: 0; }
@@ -1182,14 +1869,252 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   .sheet { grid-template-columns: minmax(min(360px, 100%), 1fr); }
 }
 
-.hostpage { padding-right: 420px; }
+.hostpage { padding-right: 0; }
 
 @media (max-width: 60rem) {
   .hostpage { padding-right: var(--space-lg); }
-  .capture { position: static; width: 100%; margin-top: var(--space-lg); box-shadow: var(--shadow-raised); }
+  /* 窄屏：面板占满视口，两段的左右分栏叠成一列 */
+  .capture-layer { padding: 0; }
+  .capture { width: 100%; max-height: 100vh; height: 100vh; border: 0; border-radius: 0; }
   .fab { position: static; margin: var(--space-md) 0 var(--space-xl) auto; }
+}
+
+@media (max-width: 56rem) {
+  .capture__split { grid-template-columns: minmax(0, 1fr); }
+  .capture-nav {
+    flex-direction: row;
+    align-items: stretch;
+    gap: var(--space-2xs);
+    padding: var(--space-2xs) var(--space-md);
+    border-right: 0;
+    border-bottom: 1px solid var(--color-rule);
+    overflow: visible;
+  }
+  .capture-nav__item { width: auto; flex: 1; }
+  .capture-nav__summary { display: none; }
+  .capture-step__body, .capture-step__body--note { grid-template-columns: minmax(0, 1fr); }
+  .note-detail__top { grid-template-columns: 120px minmax(0, 1fr); }
+  .note-detail__cover { width: 120px; height: 160px; }
+  .capture-step { padding: var(--space-md); }
 }
 
 @media (max-width: 60rem) {
   .host__body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ==========================================================================
+   30. Account page — the platform's own controls stay platform-shaped
+   ========================================================================== */
+
+/* 红笺描边药丸：和平台「关注」同一家族——白底、品牌红描边、红字（文字用压深一档的
+ * accent，白底上才过 4.5:1；brand 只上边框，不上文字）。排在平台按钮的左边。 */
+.btn--brand {
+  min-height: 36px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  color: var(--color-accent);
+  font: 500 var(--text-md)/1 var(--font-body);
+}
+.btn--brand:hover { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); }
+.btn--brand:active { transform: translateY(1px); }
+.btn--brand:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+.host--profile { margin-top: var(--space-lg); }
+.host__bar-note { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
+
+.profilepage { padding: var(--space-lg); }
+.profilepage__id { display: flex; align-items: flex-start; gap: var(--space-lg); }
+.profilepage__info { flex: 1; min-width: 0; }
+.profilepage__name { margin: 0 0 var(--space-2xs); font: 600 var(--text-xl)/1.3 var(--font-display); letter-spacing: -0.012em; }
+.profilepage__meta { margin: 0 0 var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); }
+.profilepage__bio { margin: 0 0 var(--space-xs); color: var(--color-ink-2); font: 400 var(--text-sm)/1.7 var(--font-body); white-space: pre-line; }
+.profilepage__stats { margin: var(--space-xs) 0 0; color: var(--color-ink-2); font-size: var(--text-xs); display: flex; align-items: center; }
+.profilepage__stats span + span { border-left: 1px solid var(--color-rule); margin-left: var(--space-xs); padding-left: var(--space-xs); }
+.profilepage__actions { display: flex; align-items: center; gap: var(--space-xs); flex: none; padding-top: var(--space-xs); }
+
+.avatar--xl { width: 96px; height: 96px; }
+
+/* 笔记网格卡片 + 书签角标：角标挂在你圈的那颗心旁边，32px 可点下限 */
+.cardgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-lg) var(--space-md);
+  margin-top: var(--space-lg);
+}
+.gcard { min-width: 0; }
+.gcard__cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-card); background: var(--color-paper-3); display: block; }
+.gcard__title { margin: var(--space-2xs) 0 0; font: 500 var(--text-sm)/1.45 var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcard__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); margin-top: var(--space-2xs); }
+.gcard__author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
+.gcard__tools { display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; }
+.gcard__like { color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.gcard__save {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: 50%;
+  background: var(--color-paper);
+  color: var(--color-ink-3);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+.gcard__save svg { width: 16px; height: 16px; }
+.gcard__save:hover { border-color: var(--color-accent); color: var(--color-accent); background: var(--color-accent-soft); }
+.gcard__save:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.gcard__save.is-on { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* 快捷收藏气泡：挂在角标旁边的小一号收藏面板，段落复用 .pick */
+.quickpop {
+  position: fixed;
+  width: 320px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  z-index: 40;
+  padding: var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+}
+.quickpop:focus { outline: none; }
+.quickpop:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.quickpop__title { margin: 0; font: 600 var(--text-md)/1.45 var(--font-body); }
+.quickpop__meta { margin: 0 0 var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); }
+.quickpop .pick__chosen { margin-bottom: var(--space-2xs); }
+
+/* 账号/卡片面板里的路径行：与 .pick__row 同一套视觉，但不共享 name="pick"，
+ * 让「归类树只选中一条完整路径」的门禁继续只数笔记主面板 */
+.spick__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 30px;
+  padding: 0 var(--space-xs);
+  border-radius: 6px;
+  color: var(--color-ink-2);
+  font: 400 var(--text-sm)/1.45 var(--font-body);
+  cursor: pointer;
+}
+.spick__row:hover { background: var(--color-paper-2); }
+.spick__row input { accent-color: var(--color-accent); width: 14px; height: 14px; margin: 0; flex-shrink: 0; }
+.spick__row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spick__row:has(input:checked) { color: var(--color-ink); font-weight: 500; background: var(--color-accent-soft); }
+.spick__row--on { color: var(--color-ink); font-weight: 500; }
+
+.capture__thumb--round { border-radius: 50%; }
+
+@media (max-width: 60rem) {
+  .profilepage__id { flex-direction: column; }
+  .profilepage__actions { flex-wrap: wrap; padding-top: 0; }
+}
+
+/* ==========================================================================
+   31. Scene three · the context-menu notebook
+   ========================================================================== */
+
+.notebook { padding: var(--space-lg); }
+.notebook__lead { margin: 0 0 var(--space-md); color: var(--color-ink-2); font: 400 var(--text-sm)/1.75 var(--font-body); }
+.notebook__page {
+  padding: var(--space-md) var(--space-lg);
+  border: 1px dashed var(--color-rule-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+}
+.notebook__doctitle { margin: 0 0 var(--space-xs); font: 600 var(--text-md)/1.4 var(--font-display); }
+.notebook__page p { margin: 0 0 var(--space-xs); color: var(--color-ink-2); font: 400 var(--text-sm)/1.75 var(--font-body); }
+.notebook__receipt { margin: var(--space-xs) 0 0; color: var(--color-accent); font-weight: 500; }
+.notebook__hint { color: var(--color-muted); font-size: var(--text-xs); }
+
+/* 模拟 Chrome 右键菜单：真实扩展由 contextMenus API 注入 */
+.ctxmenu {
+  position: fixed;
+  z-index: 60;
+  min-width: 220px;
+  padding: var(--space-2xs);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+}
+.ctxmenu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink);
+  font: 400 var(--text-sm)/1.45 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.ctxmenu__item:hover { background: var(--color-paper-2); }
+.ctxmenu__item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.ctxmenu__hint { margin: var(--space-2xs) 0 0; padding: 0 var(--space-sm); color: var(--color-muted); font-size: var(--text-xs); }
+
+.quickpop--notebook .quickpop__doc { margin-left: var(--space-2xs); color: var(--color-muted); font-weight: 400; font-size: var(--text-xs); }
+.input--quote { background: var(--color-paper-2); }
+
+/* ==========================================================================
+   32. Scene two · the note detail layer opened from a card
+   ========================================================================== */
+
+.noteview { position: fixed; inset: 0; z-index: 50; }
+.noteview__backdrop { position: absolute; inset: 0; background: var(--color-scrim); border: 0; padding: 0; cursor: default; }
+.noteview__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(280px, 380px);
+  gap: var(--space-lg);
+  max-width: min(760px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  padding: var(--space-lg);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-dialog);
+}
+.noteview__cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-card); background: var(--color-paper-3); }
+.noteview__col { min-width: 0; display: flex; flex-direction: column; }
+.noteview__close {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-rule);
+  border-radius: 50%;
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font: 500 var(--text-md)/1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+.noteview__close:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.noteview__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.noteview__byline { display: flex; align-items: center; gap: var(--space-xs); }
+.noteview__byline b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noteview__actions { display: inline-flex; align-items: center; gap: var(--space-2xs); margin-left: auto; flex: none; }
+.noteview__title { margin: var(--space-md) 0 0; font: 600 var(--text-lg)/1.45 var(--font-display); overflow-wrap: break-word; }
+.noteview__text { margin: var(--space-xs) 0 0; color: var(--color-ink-2); font: 400 var(--text-sm)/1.75 var(--font-body); white-space: pre-line; }
+.noteview__bar { display: flex; gap: var(--space-lg); margin-top: auto; padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.noteview__bar-item { color: var(--color-ink-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 60rem) {
+  .noteview__card { grid-template-columns: minmax(0, 1fr); }
+  .noteview__cover { max-width: 260px; }
 }

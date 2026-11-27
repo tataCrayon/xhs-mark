@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>红笺 · 管理页</title>
+  <style>
+    html, body { margin: 0; padding: 0; }
+    .fallback { max-width: 46ch; margin: 20vh auto 0; padding: 0 20px; text-align: center;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      color: oklch(50% .010 285); font-size: .875rem; line-height: 1.6; }
+    .fallback strong { color: oklch(21.6% .010 285); display: block; margin-bottom: 6px; font-size: 1rem; }
+  </style>
+</head>
+<body>
+  <!-- 真实扩展上下文里由 React 挂载三栏管理页；这段文案保留给无扩展 API 的降级路径 -->
+  <div class="fallback">
+    <strong>红笺 · 管理页需要从扩展里打开</strong>
+    在小红书笔记页点「收藏到红笺」后，Toast 里的「去整理」或侧边栏的「管理页」按钮都可以直达。
+  </div>
+  <div id="root" hidden></div>
+  <script src="manager.js"></script>
+</body>
+</html>

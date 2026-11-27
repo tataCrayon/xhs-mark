@@ -12,3 +12,7 @@ prototype/.hallmark/before/
 prototype/.hallmark/before.json
 prototype/.hallmark/before.txt
 prototype/.hallmark/compare.html
+
+# 本机临时产物（截图、Chrome 测试档案、工具草稿）
+.shots/
+.workbuddy/

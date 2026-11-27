@@ -1,0 +1,43 @@
+{
+  "_about": "2026-11-14 22:17 用户在已登录的真实笔记详情页 Console 运行只读表达式后回传的第三份样本。用途：验证 T2 分层锚点 L2（__INITIAL_STATE__.note.noteDetailMap）的容器可达性与作者字段位置。",
+  "_redaction": "表达式只回传字段名、字段数量与类型，不回传任何昵称 / 小红书号 / 头像 / 正文 / 登录用户身份。id 是公开 URL 路径段（笔记 ID），不是登录用户 PII，按前两份样本惯例保留原文。全程零请求、零 DOM 变更、零存储写入，未主动访问平台页面。",
+  "_status": "L2 容器已验证可达（用 URL 中的 noteId 能精确命中当前笔记）；L2 作者字段位置仍未定位，需再下探一层 n.note。未定位前不得写进 extract.ts 判据，也不得作为身份证据。",
+  "kind": "noteDetailMap",
+  "url": "https://www.xiaohongshu.com/explore/69d378d0000000001a02abf1",
+  "probe": "只读表达式原文见存档 TASK.md §12.9 第 2 条 / §14.2",
+  "resultAsReported": {
+    "id": "69d378d0000000001a02abf1",
+    "hasMap": true,
+    "mapKeys": 4,
+    "hasNote": true,
+    "noteKeys": [
+      "note",
+      "comments",
+      "currentTime",
+      "widgets",
+      "seoRobots"
+    ],
+    "authorKeys": null
+  },
+  "verdict": {
+    "l2ContainerReachable": true,
+    "currentIdIndexedByUrl": true,
+    "authorFieldLocated": false,
+    "authorFieldReason": "n.user 不存在（authorKeys: null）；noteKeys 里出现 note 子对象，作者字段疑似在 n.note.user / n.note.author，需要再下探一层并只读字段名与类型。",
+    "mustNotUseMapFirstEntry": true,
+    "mustNotUseMapFirstEntryReason": "mapKeys=4 说明 state 里同时缓存了多条笔记（预取 / 浏览历史），取第一条会串到别的笔记的作者。只有 URL 里的 noteId 精确索引才代表当前笔记。",
+    "confirmed": false
+  },
+  "compliance": {
+    "networkRequests": 0,
+    "domMutations": 0,
+    "storageWrites": 0,
+    "loginUserPiiInOutput": false,
+    "skippedBranches": [
+      "user.userInfo",
+      "global.appSettings"
+    ]
+  },
+  "nextProbe": "见存档 TASK.md §14.5：下探 n.note 的字段名与类型，定位 user / author 子对象，仍只回传字段名与类型。",
+  "d5Decision": "B（2026-11-14 22:17 用户拍板）：账号主页允许单独走 __INITIAL_STATE__ 优先（DOM 做交叉校验）；笔记页仍维持 D5 原样「DOM 为主、state 兜底」。D5 主体不推翻，只新增按页面类型分流的例外。"
+}

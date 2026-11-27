@@ -1,0 +1,57 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom
+ * paper: oklch(99.2% 0.004 285) · accent: oklch(52% 0.19 21) · display: PingFang SC · body: PingFang SC
+ * nav: a paper bar, the wordmark on a red seal edge, one field, one action · signature: the tree row that shows the title it writes into the browser tab · states: loading, empty, error, full
+ * brand: 小红书 Xiaohongshu (spec 2026-10-31) · axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.1.0 */
+/* manager 屏专属样式（v0.7 重做）。在 app.css 之后加载；规范见 ../DESIGN-SYSTEM.md */
+
+/* ==========================================================================
+   共享件候选（管理页先用，总负责人合并进 app.css 时整段搬走即可）
+   ========================================================================== */
+
+/* 分段按钮里的计数：同一行、更浅、等宽数字 */
+.seg__count {
+  margin-left: var(--space-2xs);
+  color: var(--color-muted);
+  font: 400 var(--text-xs)/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.seg__btn[aria-current="page"] .seg__count { color: var(--color-ink-3); }
+
+/* 按钮里的小图标（14px），和文字共用 gap */
+.btn__icon { width: 14px; height: 14px; flex-shrink: 0; }
+.btn--sm { gap: var(--space-2xs); }
+
+/* 深色批量条：常规一组、危险一组，组间一条竖线；危险用浅红文字，不用实心 */
+.bulkbar__group { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.bulkbar__group--end { padding-left: var(--space-md); border-left: 1px solid var(--color-on-ink); }
+.bulkbar .btn--text { color: var(--color-paper); }
+.bulkbar .btn--text:hover { background: var(--color-on-ink-soft); color: var(--color-paper); }
+.bulkbar .btn--danger-text { color: color-mix(in oklab, var(--color-brand) 55%, var(--color-paper)); }
+.bulkbar .btn--danger-text:hover { background: color-mix(in oklab, var(--color-brand) 18%, transparent); color: var(--color-paper); }
+.bulkbar .btn:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; }
+.bulkbar .btn:active { transform: translateY(1px); }
+.bulkbar .btn:disabled { border-color: transparent; background: transparent; color: var(--color-on-ink); cursor: not-allowed; opacity: 1; }
+.bulkbar--hint .bulkbar__count { color: var(--color-on-ink); }
+
+/* 危险确认框：要删的东西列成清单（数字先读到），页脚左边是「改成归档」这条退路 */
+.dlg__lead { margin: 0 0 var(--space-sm); color: var(--color-ink-3); font: 400 var(--text-sm)/1.65 var(--font-body); }
+.dlg__facts {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: var(--space-sm) 0 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-input);
+  background: var(--color-error-soft);
+  color: var(--color-ink);
+  font: 500 var(--text-sm)/1.5 var(--font-body);
+  list-style: none;
+}
+.dlg__facts:empty { display: none; }
+.dlg__foot--split { align-items: center; }
+.dlg__foot-gap { flex: 1 1 auto; }
+.dlg__foot--split .btn--text { margin-left: calc(var(--space-xs) * -1); }
+
+/* 加载骨架：树用几条横线，网格用几张卡 */
+.skel-list { display: grid; gap: var(--space-md); padding: var(--space-md) var(--space-sm); }
+.skel-list .skel { height: 12px; }
+.skel-card { aspect-ratio: 3 / 4; border-radius: var(--radius-card); background: var(--color-paper-3); }

@@ -1,0 +1,90 @@
+{
+  "_about": "T1 真实笔记页样本（2026-11-14 09:57，用户在 Console 粘 probe-xhs.js v2 的输出）。这是可复核的结构化摘录，不是全量原始输出；全量输出留在会话记录中。",
+  "_redaction": "已移除登录用户的 PII（redId / nickname / desc / userId）；其余取值与坐标原样保留，供 T2 判据回归使用。",
+  "_status": "T1 已完成：账号主页样本已于 2026-11-14 10:15 补齐，见 xhs-profile-real-20261114.json。T2 判定以 profile fixture 的 t2Verdict 与存档 TASK.md §11 为准。",
+  "kind": "note",
+  "url": "https://www.xiaohongshu.com/explore/6af34af6000000002a028b9d",
+  "viewport": [1619, 1263],
+
+  "actuallyOpenNote": {
+    "title": "雷军说，他陷入了严重的内耗",
+    "author": "听Ta说",
+    "authorId": "5d3494ac000000001102c40e",
+    "topics": ["#雷军", "#小米", "#复盘", "#芯片", "#创业", "#商业", "#听Ta说"],
+    "evidence": "census.interact[0].text / census.desc / links.topics"
+  },
+
+  "layout": {
+    "shape": "左侧推荐瀑布流 + 右侧笔记详情栏 + 详情栏底部横排互动条",
+    "feedCards": "census.note 的 section.note-item 位于 x=196..1587, y=277..",
+    "detailColumn": "census.interact[0] interaction-container at [1039,32], box [440,1199]",
+    "bottomActionBar": "collect-wrapper '66' at [1294,1183] box [60,24]; share-wrapper at [1423,1183] box [40,24]",
+    "verticalRail": "不存在 —— rail: []。需求文档 §5.9 ③ 假设的『右侧竖排互动栏』在这一版页面上不成立"
+  },
+
+  "profileLinks": [
+    { "i": 0, "userId": "614363ea000000000201bdfc", "text": "我", "cls": "link-wrapper", "role": "登录用户自己（左侧边栏）", "hasImage": true, "box": [24, 24] },
+    { "i": 1, "userId": "614363ea000000000201bdfc", "text": "我", "cls": "bottom-channel", "role": "登录用户自己（底部频道）", "hasImage": false },
+    { "i": 2, "userId": "687eee82000000000d02fb73", "text": "番茄酱酱", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 3, "userId": "663b4eb2000000000700542f", "text": "万一没有me", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 4, "userId": "67f0941e000000000e013d97", "text": "快乐柯总", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 5, "userId": "6ab744c50000000013003801", "text": "5A 风景区", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 6, "userId": "5d3494ac000000001102c40e", "text": "听Ta说", "cls": "author", "role": "推荐卡片作者，同时也是当前笔记作者", "hasImage": true },
+    { "i": 7, "userId": "5c9364b80000000010017147", "text": "卷爸AI笔记", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 8, "userId": "6867ec41000000001e038f9d", "text": "颠勺的阿比", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 9, "userId": "64de2b2e0000000001007248", "text": "房东の猫", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 10, "userId": "5f416a21000000000100a920", "text": "Zmd", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 11, "userId": "5b1a905ee8ac2b705ec9dea3", "text": "芝士就是力量🧀", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 12, "userId": "5ce328390000000012023f4c", "text": "青蒂莓", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 13, "userId": "5f94c48d000000000101d16d", "text": "寰烨", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 14, "userId": "638efcf8000000002302a886", "text": "小咪聊数码", "cls": "author", "role": "推荐卡片作者", "hasImage": true },
+    { "i": 15, "userId": "68ba6539000000001901712b", "text": "一吱294", "cls": "author", "role": "推荐卡片作者", "hasImage": true }
+  ],
+
+  "fieldsAsReported": {
+    "userId": { "value": "614363ea000000000201bdfc", "confidence": "high", "actually": "登录用户自己，不是笔记作者" },
+    "nickname": { "value": "我", "confidence": "high", "actually": "侧边栏的『我』，不是笔记作者" },
+    "avatar": { "confidence": "high", "box": [24, 24], "actually": "登录用户头像" },
+    "title": { "value": "留子笑死！外国人吐槽中国人全世界的随机出现！", "cls": "title", "confidence": "medium", "actually": "左侧推荐瀑布流第一张卡片的标题（a.title at [208,626]）" },
+    "topics": { "confidence": "high", "actually": "当前笔记的话题，这一项正确" },
+    "counts": { "confidence": "medium", "actually": "6 个 like-wrapper（867/513/69/60/206/207）全是推荐卡片的点赞数，不是当前笔记的互动数" },
+    "cover": { "confidence": "medium", "box": [899, 1199], "actually": "面积最大的 img，未证明属于当前笔记" },
+    "xhsId": { "confidence": "none" },
+    "ipLocation": { "confidence": "none" },
+    "bio": { "confidence": "none" }
+  },
+
+  "state": {
+    "present": true,
+    "hitCount": 1073,
+    "topKeysSample": ["global", "user", "board", "login", "feed", "note", "search", "redBadge"],
+    "privacyFinding": "WANT 里的 redId / nickname / desc / userId 在 user.userInfo._rawValue 与 ._value 下命中，把登录用户自己的小红书号、昵称、简介打进了输出。这些字段既不是笔记作者的，也不该被回传。",
+    "noiseFinding": "hits 前 24 条全是 global.appSettings.ICPInfoList 的备案信息，与字段提取无关；1073 条命中里绝大多数是噪声。"
+  },
+
+  "rail": [],
+
+  "verdictAsReported": "DOM-first 可用于身份三件套（userId/nickname/avatar，全 high）；其余字段 3 个 medium，建议 DOM 取、state 兜底。",
+
+  "diagnosis": {
+    "severity": "P0 —— 结论是假阳性：置信度 high 但值全错",
+    "rootCause": "a[href*=\"/user/profile/\"] 这个语义锚点稳定，但有角色歧义：同一 href 模式同时用于『登录用户自己』『底部频道』『推荐卡片作者』，脚本取第一个有文本的链接，于是取到侧边栏的『我』。CONTEXT.md §3.1 的教训（判据不能靠 class）这次以镜像形式重演：判据稳定但语义不唯一。",
+    "consequence": "若照当前 verdict 直接进 T2/M2，标签页标题会被写成『我 · 留子笑死！外国人吐槽…』，且节点挂到登录用户自己名下。",
+    "otherWrongFields": "title 取推荐卡片、counts 取推荐卡片点赞数 —— 说明『当前笔记』与『推荐流』的 DOM 边界尚未定义。",
+    "layoutConsequence": "rail 为空，§5.9 ③ 的 rail.rightInset 避让方案没有输入；实际要避让的是详情栏底部横排互动条（collect/share 在 y≈1183）。",
+    "whatT2MustDo": [
+      "把作者判据限定在『当前笔记详情栏』这个容器内，而不是全页第一个 profile 链接",
+      "给身份结果加『让用户确认/更正』的一步，不把 high 当成可直接落库",
+      "title/counts 同样先限定容器，再谈置信度",
+      "收敛 state 扫描：跳过 user.userInfo 与 global.appSettings，绝不回传登录用户身份字段",
+      "FAB 避让改为检测底部横排互动条，或退到作者行内按钮作主入口"
+    ]
+  },
+
+  "designImpact": [
+    "注入层面板必须显式展示『识别到的账号』（头像+昵称）并允许更正 —— 现有 inject.html 只有笔记标题与一行小字，没有身份确认位",
+    "新增『身份不确定 / 字段读不到』状态，这正是 CONTEXT.md §6.1 缺的 5 态之一，现在从可选变成必需",
+    "管理页账号卡里的关注/粉丝/点赞数（306 / 2万 / 9.6万）与笔记卡上的收藏数，在笔记页根本没有可靠来源，属于 Hallmark 46a 的编造指标，应换成本地真实数据（如收藏篇数、上次整理时间）",
+    "出错态文案要具体：不是『页面没读到内容』，而是『没认出这条笔记的作者』并给出可操作下一步"
+  ]
+}

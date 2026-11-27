@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-06",
+  "round": "prototype tree reconciliation",
+  "scope": "prototype/ (six screens), docs, gates",
+  "symptoms": [
+    "花扑Huapu 行写 5 篇，笔记网格只有 4 篇",
+    "白玉小铺 / 晶石记事 / 青瓷杂货 / 科技观察 / 消费笔记 有子笔记却没有折叠按钮（用了 node__twisty--leaf 占位）",
+    "部分方向把笔记直接挂在方向行下，跳过账号层，四层信息架构被压成三层",
+    "选中「做手链的」时标题拼成「做手链的的笔记」",
+    "侧边栏「串珠领域 7 篇」与下面 6 篇不一致；仍留着已废弃的方向「水晶运营」",
+    "侧边栏的折叠按钮点击无反应（side-panel.html 从未引入脚本）",
+    ".navigator__heading 无样式；折叠按钮 20×20/22×22 低于 24px 下限"
+  ],
+  "root_causes": [
+    "原型里的计数、aria 状态、层级都是手写的，改一处忘另一处",
+    "侧边栏与管页各自演化，方向 taxonomy 分叉（水晶运营 vs 金融投资）",
+    "行既是可选中项又是可折叠项，早期用 span 占位糊过去了"
+  ],
+  "fixes": [
+    "manager.html：账号行改为真折叠按钮；为 ins 风 / 中国风 / 科技领域 / 传统消费 下的账号补出账号行，恢复 领域→方向→账号→笔记 四层",
+    "manager.html：行级 data-count 改为该方向下的篇数（花扑Huapu 做手链的 4 + ins 风 1），并修正对应 aria-label 与预览文案",
+    "manager.js：notesTitle() 不再给以「的」结尾的名字补「的」；matches() 按 方向+账号 过滤",
+    "side-panel.html：整棵树重建为与管页同构的四层，补 金融投资 分支，删除 水晶运营，计数改为 6 篇",
+    "prototype/tree.js：抽出共用折叠逻辑，两屏共用；note 行改成 button 以便键盘可达",
+    "manager.css：补 .navigator__heading；twisty 统一 24×24（箭头仍 12px）",
+    "prototype/.hallmark/audit.cjs：9 项结构审计一键跑，直读渲染后的 DOM"
+  ],
+  "verification": [
+    "sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 10 file(s)",
+    "audit.cjs: 9/9 audits passed",
+    "test-manager.cjs: 初始 5 / 做手链的 6 / 串珠领域 9 / 标注 5 / 全部 12，errors: []",
+    "5 个宽度（1920/1440/1280/960/375）无横向溢出、无越界元素"
+  ],
+  "remaining": [
+    "扩展代码 M0–M9 全部未开始",
+    "M1 前提未验证：小红书 DOM 能否稳定取到头像/昵称/小红书号/封面 URL"
+  ]
+}

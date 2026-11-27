@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- 红笺 · 扩展图标 · 范式 A（品牌红底 + 白色笺条 glyph）
+       寓意：把一张张正在看的页面收进红笺（后笺 = 已收进的历史页）
+       色板 ≤3：#FF2442 底 / #FFFFFF 前笺 / 白 55% 后笺 -->
+  <rect width="512" height="512" fill="#FF2442"/>
+
+  <!-- 后笺：错位半透明，表示「已经收进来的一叠」 -->
+  <g transform="rotate(-8 256 256)" opacity="0.55">
+    <path d="M148 118 h176 a14 14 0 0 1 14 14 v236 l-102 -58 -102 58 v-236 a14 14 0 0 1 14 -14 z" fill="#FFFFFF"/>
+  </g>
+
+  <!-- 前笺：当前正在收的这张 -->
+  <g transform="rotate(3 256 256)">
+    <path d="M186 128 h172 a16 16 0 0 1 16 16 v248 l-102 -62 -102 62 v-248 a16 16 0 0 1 16 -16 z" fill="#FFFFFF"/>
+    <!-- 系绳孔：笺 identity 的小细节 -->
+    <circle cx="272" cy="176" r="12" fill="#FF2442"/>
+  </g>
+</svg>

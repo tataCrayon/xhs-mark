@@ -3,219 +3,562 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>红笺 · 弹窗与菜单原型</title>
-<meta name="description" content="红笺的管理操作界面原型：新建分类、删除确认、标签选择、批量操作、右键菜单、导入、设置与反馈提示。">
+<title>红笺 · 弹窗、菜单与反馈</title>
+<meta name="description" content="红笺的弹窗、菜单、批量条与提示条参考：按钮顺序、删除阶梯、右键菜单、重命名、移动账号、导入导出与设置。">
 <link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./screens/dialogs.css">
+<script src="./ui.js" defer></script>
+<script src="./dialogs.js" defer></script>
 </head>
 <body class="page">
 
 <header class="topbar">
   <p class="brand">红笺</p>
   <span class="topbar__spacer"></span>
-  <span class="toolbar__label">弹窗与菜单原型</span>
+  <span class="toolbar__label">组件参考 · 弹窗与菜单</span>
+  <a class="btn btn--text" href="./states.html">状态预览</a>
 </header>
 
-<div class="sheet">
+<main class="spec">
 
-  <section class="sheet__group">
-    <h2 class="sheet__title">新建分类</h2>
-    <p class="sheet__note">领域和方向用同一个对话框，层级靠「放在哪个下面」决定。</p>
-    <div class="sheet__stage">
-      <dialog class="dlg dlg--inline" open>
-        <div class="dlg__head">
-          <h3 class="dlg__title">新建一个方向</h3>
+  <header class="spec__intro">
+    <h1 class="spec__title">弹窗、菜单与反馈</h1>
+    <p class="spec__lead">整个扩展的弹窗、菜单和提示条都照这一页做。每个控件都能按；带「以弹窗打开」的，会按真实的焦点和 Esc 行为弹出来。</p>
+
+    <div class="rules">
+      <section class="rule" aria-labelledby="rule-order">
+        <h2 class="rule__title" id="rule-order">按钮顺序</h2>
+        <ol class="rule__list">
+          <li>弹窗页脚靠右：<b>取消在左，推进动作在最右</b>。辅助动作（「先导出备份」）单独靠左。</li>
+          <li>按钮文字写结果：「删除账号和 4 篇笔记」，不写「确定」「是」。</li>
+          <li>一个视图里实心红按钮最多一个。危险按钮<b>永远是红色描边</b>，不做实心。实心红在红笺里只代表「推进」。</li>
+          <li>工具条和批量条从左往右按常用程度排，删除放最后，并且和前面隔开一个组距。</li>
+          <li>文字以「…」结尾，表示点了还会弹出一步；没有「…」就是立即生效。</li>
+        </ol>
+        <div class="rule__demo" aria-hidden="true">
+          <span class="rule__slot">辅助</span>
+          <span class="rule__push"></span>
+          <span class="rule__slot">取消</span>
+          <span class="rule__slot rule__slot--main">推进 / 危险</span>
         </div>
-        <div class="dlg__body">
-          <div class="field">
-            <label class="field__label" for="dlg-parent">放在哪个领域下面</label>
-            <select class="input" id="dlg-parent">
-              <option>串珠领域</option>
-              <option>金融投资</option>
-            </select>
+      </section>
+
+      <section class="rule" aria-labelledby="rule-delete">
+        <h2 class="rule__title" id="rule-delete">删除规则</h2>
+        <ol class="rule__list">
+          <li>能归档就别删除。归档不确认，提示条带「撤销」。</li>
+          <li>删一篇笔记、删一批笔记：<b>不确认</b>，立即消失，提示条 5 秒内可撤销。</li>
+          <li>删账号、删方向（下面还有笔记）：弹确认框，写明会一起删掉几篇笔记、几条批注；默认焦点在「取消」，Esc 关闭。</li>
+          <li>删领域、清空全部：确认框里再要求把名字打出来。</li>
+          <li>确认过的删除，提示条照样给「撤销」。</li>
+        </ol>
+        <div class="rule__demo" aria-hidden="true">
+          <span class="rule__step">归档</span>
+          <span class="rule__step">删笔记</span>
+          <span class="rule__step">删账号 / 方向</span>
+          <span class="rule__step rule__step--max">删领域</span>
+        </div>
+      </section>
+    </div>
+  </header>
+
+  <!-- 1 删除阶梯 -->
+  <section class="spec__sec" aria-labelledby="sec-ladder">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-ladder">删除阶梯</h2>
+      <p class="spec__p">越难恢复，拦得越重。条形是拦截强度：一格是只给撤销，四格是确认框加打名字。</p>
+      <p class="spec__p">点下面的按钮，行会真的消失；提示条里点「撤销」放回来。</p>
+    </div>
+    <div class="spec__body">
+      <ol class="ladder">
+        <li class="step" data-step="archive">
+          <div class="step__head">
+            <span class="step__meter" aria-label="拦截强度 1/4"><i class="is-on"></i><i></i><i></i><i></i></span>
+            <h3 class="step__title">归档一篇</h3>
           </div>
-          <div class="field mt-md">
-            <label class="field__label" for="dlg-name">名字</label>
-            <input class="input input--line" id="dlg-name" type="text" placeholder="比如：银饰叠戴" autocomplete="off">
-            <span class="field__help">同名会提示合并，不会重复建。</span>
+          <p class="step__rule">不确认，立即生效，可撤销</p>
+          <div class="step__obj" data-ladder-row="archive">
+            <img class="step__thumb" src="./assets/img/note-lanjing.jpg" alt="" width="30" height="40">
+            <span class="step__name">安静的蓝调色 淡淡的天空蓝</span>
           </div>
-        </div>
-        <div class="dlg__foot">
-          <button class="btn btn--quiet" type="button">取消</button>
-          <button class="btn" type="button">创建</button>
-        </div>
-      </dialog>
+          <div class="step__act"><button class="btn btn--quiet btn--sm" type="button" data-ladder="archive">归档</button></div>
+        </li>
+        <li class="step" data-step="delete-note">
+          <div class="step__head">
+            <span class="step__meter" aria-label="拦截强度 2/4"><i class="is-on"></i><i class="is-on"></i><i></i><i></i></span>
+            <h3 class="step__title">删除一篇笔记</h3>
+          </div>
+          <p class="step__rule">不确认，立即生效，5 秒内可撤销</p>
+          <div class="step__obj" data-ladder-row="delete-note">
+            <img class="step__thumb" src="./assets/img/note-suyin.jpg" alt="" width="30" height="40">
+            <span class="step__name">素银叠戴的三个小心机</span>
+          </div>
+          <div class="step__act"><button class="btn btn--danger-text btn--sm" type="button" data-ladder="delete-note">删除</button></div>
+        </li>
+        <li class="step" data-step="delete-account">
+          <div class="step__head">
+            <span class="step__meter" aria-label="拦截强度 3/4"><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i></i></span>
+            <h3 class="step__title">删除账号 / 方向</h3>
+          </div>
+          <p class="step__rule">确认框写明数量 · 焦点在取消</p>
+          <div class="step__obj" data-ladder-row="delete-account">
+            <img class="step__thumb step__thumb--round" src="./assets/img/avatar-huapu.jpg" alt="" width="30" height="30">
+            <span class="step__name">花扑HUAPU</span>
+            <span class="step__meta num">4 篇</span>
+          </div>
+          <div class="step__act"><button class="btn btn--danger btn--sm" type="button" data-ladder="delete-account" data-open-dlg="delete-account">删除账号…</button></div>
+        </li>
+        <li class="step" data-step="delete-domain">
+          <div class="step__head">
+            <span class="step__meter" aria-label="拦截强度 4/4"><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i></span>
+            <h3 class="step__title">删除领域</h3>
+          </div>
+          <p class="step__rule">确认框 + 打出领域名</p>
+          <div class="step__obj" data-ladder-row="delete-domain">
+            <span class="step__glyph" aria-hidden="true">领</span>
+            <span class="step__name">串珠领域</span>
+            <span class="step__meta num">23 篇</span>
+          </div>
+          <div class="step__act"><button class="btn btn--danger btn--sm" type="button" data-ladder="delete-domain" data-open-dlg="delete-domain">删除领域…</button></div>
+        </li>
+      </ol>
     </div>
   </section>
 
-  <section class="sheet__group">
-    <h2 class="sheet__title">删除确认</h2>
-    <p class="sheet__note">不可逆的动作要用户把名字打出来，其余都太容易点错。</p>
-    <div class="sheet__stage">
-      <dialog class="dlg dlg--inline" open>
-        <div class="dlg__head">
-          <h3 class="dlg__title">删除「花扑HUAPU」？</h3>
-        </div>
-        <div class="dlg__body">
-          <p>它下面的 4 篇笔记、批注和标签会一起删掉，这台浏览器里找不回来了。</p>
-          <div class="field mt-md">
-            <label class="field__label" for="dlg-confirm">输入 花扑HUAPU 以确认</label>
-            <input class="input input--line" id="dlg-confirm" type="text" placeholder="花扑HUAPU" autocomplete="off">
+  <!-- 2 确认删除 -->
+  <section class="spec__sec" aria-labelledby="sec-confirm">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-confirm">删除确认框</h2>
+      <p class="spec__p">标题问「删除什么」，正文只回答两件事：会一起没掉什么、还能不能找回。</p>
+      <ul class="spec__checks">
+        <li>危险按钮在最右，红色描边，文字带数量</li>
+        <li>打开时焦点在「取消」，Esc 和点遮罩都等于取消</li>
+        <li>「先导出备份」靠左，是唯一的后悔药入口</li>
+      </ul>
+    </div>
+    <div class="spec__body grid2">
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">删账号 / 方向 · 下面有笔记</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="delete-account">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="delete-account" data-destructive aria-labelledby="dlg-del-acc-title">
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-del-acc-title" data-slot="title">删除账号「花扑HUAPU」？</h3>
           </div>
-        </div>
-        <div class="dlg__foot">
-          <button class="btn btn--quiet" type="button">取消</button>
-          <button class="btn btn--danger" type="button" disabled>删除</button>
-        </div>
-      </dialog>
+          <div class="dlg__body">
+            <dl class="impact">
+              <div class="impact__row"><dt>会一起删除</dt><dd data-slot="lose">4 篇笔记、3 条批注</dd></div>
+              <div class="impact__row"><dt>不受影响</dt><dd>标签本身、其他账号、小红书上的原帖</dd></div>
+            </dl>
+            <p class="dlg__note">数据只存在这台浏览器里。删除后 5 秒内可以撤销，之后找不回来。</p>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--text" type="button" data-backup>先导出备份</button>
+            <span class="dlg__push"></span>
+            <button class="btn btn--quiet" type="button" data-close data-autofocus>取消</button>
+            <button class="btn btn--danger" type="button" data-confirm data-slot="confirm">删除账号和 4 篇笔记</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">删领域 · 打出名字才解锁</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="delete-domain">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="delete-domain" data-destructive aria-labelledby="dlg-del-dom-title">
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-del-dom-title">删除领域「串珠领域」？</h3>
+          </div>
+          <div class="dlg__body">
+            <dl class="impact">
+              <div class="impact__row"><dt>会一起删除</dt><dd>2 个方向、5 个账号、23 篇笔记、9 条批注</dd></div>
+            </dl>
+            <div class="field mt-md">
+              <label class="field__label" for="dlg-confirm">输入领域名「串珠领域」确认</label>
+              <input class="input input--line" id="dlg-confirm" type="text" placeholder="串珠领域" autocomplete="off" spellcheck="false" data-expect="串珠领域" aria-describedby="dlg-confirm-help">
+              <span class="field__help" id="dlg-confirm-help" data-confirm-help>名字一字不差，删除按钮才会亮。</span>
+            </div>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--text" type="button" data-backup>先导出备份</button>
+            <span class="dlg__push"></span>
+            <button class="btn btn--quiet" type="button" data-close data-autofocus data-demo-delete-cancel>取消</button>
+            <button class="btn btn--danger" type="button" disabled title="先在上面输入领域名" data-confirm data-demo-delete>删除领域和 23 篇笔记</button>
+          </div>
+        </section>
+      </div>
+
     </div>
   </section>
 
-  <section class="sheet__group">
-    <h2 class="sheet__title">标签选择</h2>
-    <p class="sheet__note">常用标签点一下就选中，新标签直接改名字。</p>
-    <div class="sheet__stage">
-      <div class="pick">
-        <span class="pick__label">标签</span>
-        <div class="chips">
-          <button class="chip" type="button" aria-pressed="true">配色参考</button>
-          <button class="chip" type="button" aria-pressed="true">待复刻</button>
-          <button class="chip" type="button">灵感</button>
-          <button class="chip" type="button">配绳</button>
-          <button class="chip chip--ghost" type="button">新标签</button>
+  <!-- 3 右键菜单 -->
+  <section class="spec__sec" aria-labelledby="sec-menu">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-menu">右键菜单</h2>
+      <p class="spec__p">从上到下：打开 → 整理 → 复制 → 归档 → 删除。删除永远最后一项、单独一组、红字。</p>
+      <ul class="spec__checks">
+        <li>笔记没有「移动」：方向跟着账号走，只能整个账号换方向</li>
+        <li>↑↓ 移动，Enter 执行，Home / End 跳到头尾</li>
+        <li>快捷键右对齐，用灰字</li>
+      </ul>
+    </div>
+    <div class="spec__body menus">
+
+      <figure class="menuspec">
+        <figcaption class="menuspec__cap">笔记</figcaption>
+        <div class="menu" role="menu" aria-label="笔记菜单" data-demo-menu="note">
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="open">打开原页</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="tag">加标签…</button>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="annotate">写批注</button>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="copy">复制链接</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="archive">归档</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item menu__item--danger" type="button" role="menuitem" data-demo-action="delete">删除笔记<span class="menu__key">Del</span></button>
         </div>
-        <span class="field__help">新标签会存下来，下次直接出现在这里。</span>
+      </figure>
+
+      <figure class="menuspec">
+        <figcaption class="menuspec__cap">账号</figcaption>
+        <div class="menu" role="menu" aria-label="账号菜单" data-demo-menu="account">
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="open-profile">打开账号主页</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="move">移到其他方向…</button>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="tag">加标签…</button>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="copy">复制主页链接</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="archive-all">归档全部 4 篇</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item menu__item--danger" type="button" role="menuitem" data-demo-action="delete-account">删除账号…</button>
+        </div>
+      </figure>
+
+      <figure class="menuspec">
+        <figcaption class="menuspec__cap">领域 / 方向</figcaption>
+        <div class="menu" role="menu" aria-label="领域菜单" data-demo-menu="domain">
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="rename">重命名…<span class="menu__key">F2</span></button>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="new">新建方向…</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item" type="button" role="menuitem" data-demo-action="export">导出这个领域…</button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu__item menu__item--danger" type="button" role="menuitem" data-demo-action="delete-domain">删除领域…</button>
+        </div>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- 4 批量条 -->
+  <section class="spec__sec" aria-labelledby="sec-bulk">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-bulk">批量条</h2>
+      <p class="spec__p">选中两项以上浮在底部。左边说选了什么，主按钮是「归档」，删除隔开放在最后，× 和 Esc 取消选择。</p>
+      <p class="spec__p">选笔记时删除直接生效（可撤销）；选账号时删除要确认，所以带「…」。</p>
+    </div>
+    <div class="spec__body">
+      <div class="dstage dstage--stack">
+        <div class="bulkbar" role="toolbar" aria-label="已选笔记的批量操作" data-demo-bulkbar>
+          <span class="bulkbar__count" data-demo-bulk-count>已选 3 篇笔记</span>
+          <span class="bulkbar__sep" aria-hidden="true"></span>
+          <button class="btn btn--sm" type="button" data-demo-bulk="archive">归档</button>
+          <button class="btn btn--quiet btn--sm" type="button" data-demo-bulk="tag">加标签…</button>
+          <button class="btn btn--danger-text btn--sm bulkbar__danger" type="button" data-demo-bulk="delete">删除</button>
+          <button class="icon-btn" type="button" aria-label="取消选择（Esc）" title="取消选择（Esc）" data-demo-bulk-clear>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+          </button>
+        </div>
+        <p class="dstage__status" data-demo-bulk-status hidden>选择已取消。<button class="btn btn--text btn--sm" type="button" data-demo-bulk-restore>重新选中 3 篇</button></p>
+
+        <div class="bulkbar" role="toolbar" aria-label="已选账号的批量操作" data-demo-bulkbar-accounts>
+          <span class="bulkbar__count">已选 2 个账号 · 11 篇</span>
+          <span class="bulkbar__sep" aria-hidden="true"></span>
+          <button class="btn btn--sm" type="button" data-demo-bulk-acc="archive">归档</button>
+          <button class="btn btn--quiet btn--sm" type="button" data-demo-bulk-acc="move">移到其他方向…</button>
+          <button class="btn btn--quiet btn--sm" type="button" data-demo-bulk-acc="tag">加标签…</button>
+          <button class="btn btn--danger-text btn--sm bulkbar__danger" type="button" data-demo-bulk-acc="delete">删除…</button>
+          <button class="icon-btn" type="button" aria-label="取消选择（Esc）" title="取消选择（Esc）" data-demo-bulk-acc="clear">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+          </button>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="sheet__group">
-    <h2 class="sheet__title">批量操作</h2>
-    <p class="sheet__note">按住 ⌘ 多选树里的节点，选中后浮出这一条。</p>
-    <div class="sheet__stage sheet__stage--dark">
-      <div class="bulkbar">
-        <span class="bulkbar__count">已选 3 项</span>
-        <button class="btn btn--quiet" type="button">移动到…</button>
-        <button class="btn btn--quiet" type="button">加标签</button>
-        <button class="btn btn--quiet" type="button">归档</button>
-        <button class="btn btn--quiet" type="button">删除</button>
+  <!-- 5 编辑类对话框 -->
+  <section class="spec__sec" aria-labelledby="sec-edit">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-edit">编辑对话框</h2>
+      <p class="spec__p">一个弹窗只做一件事。打开时焦点在第一个输入框，Enter 提交，Esc 取消。</p>
+      <ul class="spec__checks">
+        <li>主按钮文字跟着输入变：「移到「银饰叠戴」」「加 2 个标签」</li>
+        <li>按不了的时候，下面那行说为什么</li>
+        <li>做完给一条带「撤销」的提示条</li>
+      </ul>
+    </div>
+    <div class="spec__body grid2">
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">新建领域 / 方向</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="new-category">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="new-category" aria-labelledby="dlg-new-title" data-dlg-new-demo>
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-new-title" data-new-title>新建方向</h3>
+          </div>
+          <div class="dlg__body">
+            <div class="seg" role="group" aria-label="新建哪一级">
+              <button class="seg__btn" type="button" aria-pressed="false" data-level="domain">领域</button>
+              <button class="seg__btn" type="button" aria-pressed="true" data-level="direction">方向</button>
+            </div>
+            <div class="field mt-md" data-parent-field>
+              <label class="field__label" for="dlg-parent">放在哪个领域下</label>
+              <select class="input input--line" id="dlg-parent">
+                <option>串珠领域</option>
+                <option>金融投资</option>
+              </select>
+            </div>
+            <div class="field mt-md">
+              <label class="field__label" for="dlg-name">名字</label>
+              <input class="input input--line" id="dlg-name" type="text" placeholder="比如：银饰叠戴" autocomplete="off" data-autofocus aria-describedby="dlg-name-help">
+              <span class="field__help" id="dlg-name-help" data-new-help>同一个领域下不能重名。</span>
+            </div>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--quiet" type="button" data-close>取消</button>
+            <button class="btn" type="button" data-confirm data-demo-create>新建方向</button>
+          </div>
+        </section>
+        <p class="dstage__status">刚建的：<span data-new-result>（还没有新建）</span></p>
+      </div>
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">重命名</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="rename">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="rename" aria-labelledby="dlg-rename-title">
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-rename-title">重命名方向</h3>
+          </div>
+          <div class="dlg__body">
+            <div class="field">
+              <label class="field__label" for="dlg-rename">方向名</label>
+              <input class="input input--line" id="dlg-rename" type="text" value="做手链的" autocomplete="off" data-autofocus data-rename-input data-original="做手链的" aria-describedby="dlg-rename-help">
+              <span class="field__help" id="dlg-rename-help" data-rename-help>只改名字，里面的 2 个账号和 7 篇笔记不动。</span>
+            </div>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--quiet" type="button" data-close>取消</button>
+            <button class="btn" type="button" data-confirm data-rename-confirm disabled title="名字还没改">改名</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">账号换方向（唯一的移动入口）</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="move">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="move" aria-labelledby="dlg-move-title">
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-move-title">把「花扑HUAPU」移到…</h3>
+          </div>
+          <div class="dlg__body">
+            <fieldset class="dest">
+              <legend class="dest__group">串珠领域</legend>
+              <label class="dest__row"><input type="radio" name="move-dest" value="串珠领域 / 做手链的" checked data-current><span>做手链的</span><span class="dest__tag">当前</span></label>
+              <label class="dest__row"><input type="radio" name="move-dest" value="串珠领域 / 银饰叠戴" data-autofocus><span>银饰叠戴</span></label>
+            </fieldset>
+            <fieldset class="dest">
+              <legend class="dest__group">金融投资</legend>
+              <label class="dest__row"><input type="radio" name="move-dest" value="金融投资 / 基金定投"><span>基金定投</span></label>
+            </fieldset>
+            <p class="dlg__note" data-move-help>她的 4 篇笔记会一起过去。笔记不能单独换方向。</p>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--quiet" type="button" data-close>取消</button>
+            <button class="btn" type="button" data-confirm data-move-confirm disabled title="先选一个新方向">移到这里</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">加标签</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="tags">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="tags" aria-labelledby="dlg-tags-title">
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-tags-title">给 3 篇笔记加标签</h3>
+          </div>
+          <div class="dlg__body">
+            <div class="chips chips--flush" data-demo-chips>
+              <button class="chip" type="button" aria-pressed="true">配色参考</button>
+              <button class="chip" type="button" aria-pressed="true">待复刻</button>
+              <button class="chip" type="button" aria-pressed="false">灵感</button>
+              <button class="chip" type="button" aria-pressed="false">配绳</button>
+              <input class="chip-input" type="text" placeholder="+ 新标签" aria-label="新标签，回车添加" data-new-tag data-autofocus>
+            </div>
+            <span class="field__help" data-tag-summary>已选 2 个：配色参考、待复刻</span>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--quiet" type="button" data-close>取消</button>
+            <button class="btn" type="button" data-confirm data-tags-confirm>加 2 个标签</button>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 6 导入导出 -->
+  <section class="spec__sec" aria-labelledby="sec-io">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-io">导入与导出</h2>
+      <p class="spec__p">导入只做合并，不覆盖：先校验，再把「会加进来多少」写在按钮上。导出说清楚导出了什么、存在哪。</p>
+    </div>
+    <div class="spec__body grid2">
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">导入</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="import">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="import" aria-labelledby="dlg-import-title" data-dlg-import-demo>
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-import-title">导入备份</h3>
+          </div>
+          <div class="dlg__body">
+            <div class="filepick">
+              <button class="btn btn--quiet btn--sm" type="button" data-demo-pick data-autofocus>选择文件…</button>
+              <span class="filepick__name" data-demo-file>还没选文件</span>
+            </div>
+            <div class="field mt-md">
+              <label class="field__label" for="dlg-paste">或者粘贴备份内容</label>
+              <textarea class="input" id="dlg-paste" rows="3" placeholder="{ &quot;app&quot;: &quot;红笺&quot;, … }" aria-describedby="dlg-paste-help"></textarea>
+              <span class="field__help" id="dlg-paste-help" data-demo-import-help>只认红笺导出的备份。导入是合并，原有数据不会被删。</span>
+            </div>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--text" type="button" data-demo-sample>填一份示例</button>
+            <span class="dlg__push"></span>
+            <button class="btn btn--quiet" type="button" data-close>取消</button>
+            <button class="btn" type="button" data-confirm data-demo-import>校验并导入</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">导出</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="export">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="export" aria-labelledby="dlg-export-title">
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-export-title">导出备份</h3>
+          </div>
+          <div class="dlg__body">
+            <dl class="impact">
+              <div class="impact__row"><dt>包含</dt><dd class="num">5 个领域、12 个账号、48 篇笔记、31 条批注</dd></div>
+              <div class="impact__row"><dt>存到</dt><dd>下载文件夹 · hongjian-2026-11-26.json</dd></div>
+            </dl>
+            <label class="switch mt-md">
+              <input type="checkbox" data-export-covers>
+              <span>连封面图一起导出（文件约 18 MB）</span>
+            </label>
+            <p class="dlg__note">文件只存在你的电脑上，红笺不上传任何东西。</p>
+          </div>
+          <div class="dlg__foot">
+            <button class="btn btn--quiet" type="button" data-close>取消</button>
+            <button class="btn" type="button" data-confirm data-export-confirm data-autofocus>导出 48 篇笔记</button>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 7 设置 -->
+  <section class="spec__sec" aria-labelledby="sec-settings">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-settings">设置</h2>
+      <p class="spec__p">改了就生效，自动保存，页脚左边一行状态。默认值都是安全的那一档。</p>
+    </div>
+    <div class="spec__body grid2">
+      <div class="dstage">
+        <div class="dstage__bar"><span class="dstage__label">设置</span><button class="btn btn--text btn--sm" type="button" data-open-dlg="settings">以弹窗打开</button></div>
+        <section class="dlg dlg--inline" data-dlg-kind="settings" aria-labelledby="dlg-settings-title" data-dlg-settings-demo>
+          <div class="dlg__head">
+            <h3 class="dlg__title" id="dlg-settings-title">设置</h3>
+          </div>
+          <div class="dlg__body">
+            <div class="field">
+              <label class="field__label" for="dlg-limit">同时开着的标签页最多</label>
+              <input class="input input--line input--num" id="dlg-limit" type="number" value="15" min="5" max="40" step="1" data-autofocus aria-describedby="dlg-limit-help">
+              <span class="field__help" id="dlg-limit-help">超过就把最久没看的那页休眠，回来点一下就醒。</span>
+            </div>
+            <div class="field mt-md">
+              <label class="field__label" for="dlg-archive">休眠方式</label>
+              <select class="input input--line" id="dlg-archive">
+                <option>休眠（保留页面状态，随时唤醒）</option>
+                <option>关闭标签页（省内存，状态不保留）</option>
+              </select>
+            </div>
+            <div class="switches mt-md">
+              <label class="switch"><input type="checkbox" checked data-setting="rewrite"><span>把标签页标题改成「账号 · 笔记标题」</span></label>
+              <label class="switch"><input type="checkbox" checked data-setting="identify"><span>打开小红书页面时自动认出账号</span></label>
+            </div>
+          </div>
+          <div class="dlg__foot">
+            <span class="dlg__status" data-settings-status>改了就生效 · 只存在本机</span>
+            <span class="dlg__push"></span>
+            <button class="btn" type="button" data-confirm data-close data-demo-settings-done>完成</button>
+          </div>
+        </section>
       </div>
     </div>
   </section>
 
-  <section class="sheet__group">
-    <h2 class="sheet__title">树的右键菜单</h2>
-    <p class="sheet__note">所有管理动作都在这里，键盘能走同样的一套。</p>
-    <div class="sheet__stage sheet__stage--dark">
-      <div class="menu" role="menu">
-        <button class="menu__item" type="button">重命名</button>
-        <button class="menu__item" type="button">移动到…</button>
-        <button class="menu__item" type="button">加标签</button>
-        <button class="menu__item" type="button">复制链接</button>
-        <div class="menu__sep"></div>
-        <button class="menu__item" type="button">写批注</button>
-        <button class="menu__item" type="button">在浏览器中打开</button>
-        <div class="menu__sep"></div>
-        <button class="menu__item menu__item--danger" type="button">删除</button>
-        <button class="menu__item menu__item--danger" type="button">归档</button>
+  <!-- 8 提示条 -->
+  <section class="spec__sec" aria-labelledby="sec-toast">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-toast">提示条</h2>
+      <p class="spec__p">一句话说结果，最多一个动作，右下角，5 秒消失。界面上已经看得见的结果，不再弹提示条。</p>
+      <p class="spec__p">删除和归档的提示条必带「撤销」。</p>
+    </div>
+    <div class="spec__body">
+      <ul class="toastspec">
+        <li class="toastspec__row">
+          <span class="toastspec__kind">结果 · 看不见的地方</span>
+          <span class="toast"><span>已收进 串珠领域 / 做手链的</span><span class="toast__action">去看看</span></span>
+          <button class="btn btn--text btn--sm" type="button" data-demo-toast="saved">试一下</button>
+        </li>
+        <li class="toastspec__row">
+          <span class="toastspec__kind">可撤销 · 删除 / 归档</span>
+          <span class="toast"><span>已删除 3 篇笔记</span><span class="toast__action">撤销</span></span>
+          <button class="btn btn--text btn--sm" type="button" data-demo-toast="undo">试一下</button>
+        </li>
+        <li class="toastspec__row">
+          <span class="toastspec__kind">出错 · 带恢复</span>
+          <span class="toast"><span>没读到内容，可能要重新登录小红书</span><span class="toast__action">重试</span></span>
+          <button class="btn btn--text btn--sm" type="button" data-demo-toast="error">试一下</button>
+        </li>
+        <li class="toastspec__row">
+          <span class="toastspec__kind">纯回执</span>
+          <span class="toast"><span>已复制链接</span></span>
+          <button class="btn btn--text btn--sm" type="button" data-demo-toast="copied">试一下</button>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 9 键盘 -->
+  <section class="spec__sec" aria-labelledby="sec-keys">
+    <div class="spec__side">
+      <h2 class="spec__h" id="sec-keys">键盘</h2>
+      <p class="spec__p">菜单里能做的，键盘都能做。Windows 上 ⌘ 换成 Ctrl。点一行看它做什么。</p>
+    </div>
+    <div class="spec__body">
+      <div class="keys" data-demo-keys>
+        <div class="keys__col">
+          <button class="menu__item" type="button" data-demo-key="search">搜索全部<span class="menu__key"><kbd>⌘</kbd><kbd>K</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="new">新建方向<span class="menu__key"><kbd>⌘</kbd><kbd>N</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="capture">收进红笺<span class="menu__key"><kbd>⌥</kbd><kbd>S</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="panel">收起侧边栏<span class="menu__key"><kbd>⌘</kbd><kbd>\</kbd></span></button>
+        </div>
+        <div class="keys__col">
+          <button class="menu__item" type="button" data-demo-key="rename">重命名<span class="menu__key"><kbd>F2</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="delete">删除选中<span class="menu__key"><kbd>Del</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="undo">撤销上一步<span class="menu__key"><kbd>⌘</kbd><kbd>Z</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="prev">翻到上一篇或下一篇<span class="menu__key"><kbd>方向键</kbd></span></button>
+          <button class="menu__item" type="button" data-demo-key="esc">关掉弹窗、菜单、选择<span class="menu__key"><kbd>Esc</kbd></span></button>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="sheet__group">
-    <h2 class="sheet__title">导入</h2>
-    <p class="sheet__note">换机器的时候，把 JSON 拖进来就行。</p>
-    <div class="sheet__stage">
-      <dialog class="dlg dlg--inline" open>
-        <div class="dlg__head">
-          <h3 class="dlg__title">导入红笺数据</h3>
-        </div>
-        <div class="dlg__body">
-          <p>选一个之前导出的 JSON 文件，或者直接把内容粘进来。</p>
-          <div class="quickadd__row mt-md">
-            <button class="btn btn--quiet" type="button">选择文件</button>
-            <span class="toolbar__label">rednote-2026-10-31.json</span>
-          </div>
-          <div class="field mt-md">
-            <label class="field__label" for="dlg-paste">或者粘贴内容</label>
-            <textarea class="input" id="dlg-paste" rows="3" placeholder="{ … }"></textarea>
-          </div>
-          <span class="field__help">导入会合并到现有的树上，同名节点会问你保留哪一个。</span>
-        </div>
-        <div class="dlg__foot">
-          <button class="btn btn--quiet" type="button">取消</button>
-          <button class="btn" type="button">导入</button>
-        </div>
-      </dialog>
-    </div>
-  </section>
-
-  <section class="sheet__group">
-    <h2 class="sheet__title">设置</h2>
-    <p class="sheet__note">能调的都在这，默认值都是安全的那一档。</p>
-    <div class="sheet__stage">
-      <dialog class="dlg dlg--inline" open>
-        <div class="dlg__head">
-          <h3 class="dlg__title">设置</h3>
-        </div>
-        <div class="dlg__body">
-          <div class="field">
-            <label class="field__label" for="dlg-limit">活跃标签页上限</label>
-            <input class="input input--line" id="dlg-limit" type="number" value="15" min="5" max="40" step="1">
-            <span class="field__help">超过这个数就自动把最久没用的标签页休眠，页面状态还在。</span>
-          </div>
-          <label class="switch mt-md">
-            <input type="checkbox" checked>
-            <span>自动改写标签页标题</span>
-          </label>
-          <label class="switch mt-sm">
-            <input type="checkbox" checked>
-            <span>打开小红书页面时自动识别账号</span>
-          </label>
-          <div class="field mt-md">
-            <label class="field__label" for="dlg-archive">归档方式</label>
-            <select class="input" id="dlg-archive">
-              <option>休眠（保留页面状态，随时唤醒）</option>
-              <option>关闭标签页（省内存，状态不保留）</option>
-            </select>
-          </div>
-        </div>
-        <div class="dlg__foot">
-          <button class="btn" type="button">完成</button>
-        </div>
-      </dialog>
-    </div>
-  </section>
-
-  <section class="sheet__group">
-    <h2 class="sheet__title">反馈</h2>
-    <p class="sheet__note">看得见的结果就不再弹提示条，只在看不见的地方才提示。</p>
-    <div class="sheet__stage sheet__stage--dark">
-      <div style="display: grid; gap: var(--space-sm); justify-items: start;">
-        <div class="toast toast--done">已收藏到 串珠领域 / 做手链的</div>
-        <div class="toast">已改写 2 个标签页标题</div>
-        <div class="toast">没读到内容，小红书可能要重新登录</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sheet__group">
-    <h2 class="sheet__title">键盘</h2>
-    <p class="sheet__note">整套管理动作都有快捷键，熟了就完全不用鼠标。</p>
-    <div class="sheet__stage">
-      <div class="menu" role="menu">
-        <button class="menu__item" type="button">搜索所有<span class="menu__key">⌘K</span></button>
-        <button class="menu__item" type="button">新建分类<span class="menu__key">⌘N</span></button>
-        <button class="menu__item" type="button">收藏当前页面<span class="menu__key">⌘D</span></button>
-        <button class="menu__item" type="button">收起侧边栏<span class="menu__key">⌘\</span></button>
-        <div class="menu__sep"></div>
-        <button class="menu__item" type="button">上一个笔记<span class="menu__key">左方向键</span></button>
-        <button class="menu__item" type="button">下一个笔记<span class="menu__key">右方向键</span></button>
-        <button class="menu__item" type="button">保存批注<span class="menu__key">⌘↵</span></button>
-      </div>
-    </div>
-  </section>
-
-</div>
+</main>
 
 </body>
 </html>

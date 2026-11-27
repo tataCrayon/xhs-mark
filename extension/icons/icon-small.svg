@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- 红笺 · 小尺寸变体（16/32）：去掉后笺与系绳孔，保住 16px 可读性 -->
+  <rect width="512" height="512" fill="#FF2442"/>
+  <g transform="rotate(3 256 256)">
+    <path d="M186 128 h172 a16 16 0 0 1 16 16 v248 l-102 -62 -102 62 v-248 a16 16 0 0 1 16 -16 z" fill="#FFFFFF"/>
+  </g>
+</svg>

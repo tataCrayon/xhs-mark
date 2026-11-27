@@ -1,0 +1,24 @@
+{
+  "name": "rednote-board",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "红笺 · 本地标签页树状管理器（Chrome MV3 扩展）",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/run-all.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/react": "^18.3.24",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.6"
+  }
+}

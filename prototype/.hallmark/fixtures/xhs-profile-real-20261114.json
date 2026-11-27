@@ -1,0 +1,114 @@
+{
+  "_about": "T1 真实账号主页样本（2026-11-14 10:15，用户在 /user/profile/<id> 的 Console 粘 probe-xhs.js v2 的输出）。这是可复核的结构化摘录，不是全量原始输出；全量输出留在会话记录中。与 xhs-note-real-20261114.json 配对，两份合起来 T1 才算完成。",
+  "_redaction": "已移除登录用户 PII（user.userInfo 下的 redId / nickname / desc）；headerHtml 字段含整段 header HTML 与 base64 logo，纯噪声，未落盘；其余取值与坐标原样保留，供 T2 判据回归使用。主页作者（听Ta说 / Oonlikeo / 马来西亚）属公开主页信息，不是登录用户身份，予以保留。",
+  "_status": "T1 已完成：笔记页 + 账号主页两份样本齐。T2 判定见本文件 t2Verdict 与存档 TASK.md §11；实现（src/content/extract.ts）仍待做。",
+  "kind": "profile",
+  "url": "https://www.xiaohongshu.com/user/profile/5d3494ac000000001102c40e",
+  "viewport": [1619, 1263],
+
+  "urlIdentityAnchor": {
+    "value": "5d3494ac000000001102c40e",
+    "evidence": "URL 路径 /user/profile/<id> 直接给出主页作者 userId；不依赖任何 DOM 结构，改版不动",
+    "confidence": "high",
+    "note": "笔记页对应的是 /explore/<noteId>，URL 给笔记 ID 而非作者 ID。两类页面的 L0 锚点不同。"
+  },
+
+  "actuallyShownProfile": {
+    "nickname": "听Ta说",
+    "redId": "Oonlikeo",
+    "ipLocation": "马来西亚",
+    "desc": "听聪明的人把话说完 AI｜科技｜商业｜电影｜书籍",
+    "avatarBox": [163, 163],
+    "counts": "15关注 / 251粉丝 / 1万获赞与收藏",
+    "evidence": "census.user 的 div.user-nickname / img.user-image / div.user-content / div.user-desc / div.user-interactions；state.user.userPageData.basicInfo 与之逐项吻合"
+  },
+
+  "profileLinks": [
+    { "i": 0, "userId": "614363ea000000000201bdfc", "text": "我", "cls": "link-wrapper", "role": "登录用户自己（全局侧边栏）", "box": [24, 24] },
+    { "i": 1, "userId": "614363ea000000000201bdfc", "text": "我", "cls": "bottom-channel", "role": "登录用户自己（底部频道）" },
+    { "range": [2, 15], "count": 14, "userId": "5d3494ac000000001102c40e", "text": "置顶 / 笔记标题 / 听Ta说", "cls": "cover mask ld | title | active router-link-exact-active author", "role": "主页笔记卡片，全部属于主页作者本人" }
+  ],
+
+  "fieldsAsReported": {
+    "userId": { "value": "614363ea000000000201bdfc", "confidence": "high", "actually": "登录用户自己，不是主页作者；与笔记页样本报出的值完全相同" },
+    "nickname": { "value": "我", "confidence": "high", "actually": "全局侧边栏的『我』" },
+    "avatar": { "confidence": "high", "box": [24, 24], "actually": "登录用户头像；src 与笔记页样本完全一致 → 证明命中的是与页面内容无关的全局元素" },
+    "xhsId": { "value": "小红书号：Oonlikeo IP属地：马来西亚", "confidence": "medium", "actually": "文本匹配没定边界，把 IP 属地一起吞进来了；state 里 basicInfo.redId 是干净值 Oonlikeo" },
+    "ipLocation": { "value": "IP属地：马来西亚", "confidence": "medium", "actually": "带标签前缀；state 里 basicInfo.ipLocation 是干净值" },
+    "bio": { "value": "听聪明的人把话说完 AI｜科技｜商业｜电影｜书籍", "confidence": "low", "actually": "这一项正确，state.userPageData.basicInfo.desc 可交叉验证" },
+    "title": { "value": "于东来问：5个亿花得完吗？", "confidence": "medium", "actually": "主页第一张置顶笔记的标题；主页没有『当前笔记』这个概念" },
+    "cover": { "confidence": "medium", "box": [253, 337], "actually": "面积最大的 img 是笔记卡封面，不是账号头像（头像 163×163 在 census.user 里）" },
+    "topics": { "confidence": "none", "actually": "账号主页没有话题集合" },
+    "counts": { "confidence": "medium", "actually": "user-interactions『15关注251粉丝1万获赞与收藏』与 5 个笔记卡点赞数（1434/1520/226/14/4）混在一组，语义不同却共用一个字段" }
+  },
+
+  "state": {
+    "present": true,
+    "hitCount": 277,
+    "authorBranch": {
+      "path": "__INITIAL_STATE__.user.userPageData._rawValue.basicInfo",
+      "also": "_value.basicInfo",
+      "fields": { "nickname": "听Ta说", "redId": "Oonlikeo", "ipLocation": "马来西亚", "desc": "听聪明的人把话说完 AI｜科技｜商业｜电影｜书籍" },
+      "quality": "结构化、无标签前缀、不含登录态身份字段；与 DOM 的 div.user-* 身份区逐项吻合",
+      "note": "笔记页样本里没有这个分支；它是账号主页专属"
+    },
+    "loginUserBranch": "__INITIAL_STATE__.user.userInfo（redId / nickname / desc）仍是登录用户自己，第二次被 WANT 打进输出 → PII 泄漏从『发现』升级为『确认的系统性缺陷』",
+    "noiseFinding": "hits 前 24 条仍是 global.appSettings.ICPInfoList 备案信息",
+    "noteBranchUntested": "topKeys 含 note，但 WANT 没覆盖 note.noteDetailMap；笔记页真正的作者信息可能在那里，需下一轮定向探测，当前只标 [推断]"
+  },
+
+  "domIdentityRegion": {
+    "classes": ["div.user-info", "div.user-basic", "div.user-nickname", "div.user-name", "img.user-image", "div.user-content", "div.user-desc", "div.user-interactions", "div.user-tags"],
+    "avatar": "img.user-image box [163,163] —— 与全局侧边栏 24×24 的登录用户头像尺寸差距明显，可直接区分",
+    "scrollState": "身份区坐标 y 为负（at [775,-522]），说明页面被滚动过、身份区在视口上方，但 DOM 仍在 → 不能靠『是否在视口内』当判据",
+    "keyInsight": "census 里 probe 脚本已经找到了这一整套元素（甚至单独列了 nickname 类目），只是 fields 的提取逻辑没用它们。数据都在，是判据选错了 —— 修复不需要重写采集层"
+  },
+
+  "rail": [],
+
+  "verdictAsReported": "DOM-first 可用于身份三件套（userId/nickname/avatar，全 high）；其余字段 5 个 medium，建议 DOM 取、state 兜底。",
+
+  "crossPageEvidence": {
+    "claim": "两份独立页面（kind=note / kind=profile）报出的身份三件套完全相同",
+    "userId": "614363ea000000000201bdfc（两页一致）",
+    "nickname": "我（两页一致）",
+    "avatarSrc": "1040g2jo31v957sgmiq6g5oa3cfl0jffs9va64to（两页一致，24×24）",
+    "inference": "命中的是与页面内容无关的全局侧边栏元素，不是『偶发取错』而是系统性选错锚点。这是对 CONTEXT.md §6.3 M1 blocker 最强的反证形式。",
+    "majorityVoteTrap": "账号主页上 a[href*=/user/profile/] 后 14 条 userId 恰好都等于主页作者，笔记页里登录用户『我』占 2 票为最高频。若用『出现次数最多的 userId』这种启发式，主页会碰巧对、笔记页会错 —— 跨页面不稳定的假绿，不能用来掩盖角色歧义。",
+    "railBothEmpty": "两页 rail 均为 []，需求文档 §5.9 ③ 的『右侧竖排互动栏』在两类页面上都不成立"
+  },
+
+  "t2Verdict": {
+    "question": "CONTEXT.md §6.3：身份三件套能否稳定从 a[href*=/user/profile/] 拿到？",
+    "answer": "不能",
+    "branch": "走『不能』分支 → 必须做骨架态 FAB + 重试/确认；CONTEXT §6.1 与需求文档 §5.9 ④ 的『字段还没渲染完（300–800ms）』态从可选变必需",
+    "butNotWholeState": "不需要整体转 __INITIAL_STATE__：真实数据给出第三条更优路径 —— 按页面类型分流 + 分层锚点",
+    "layers": [
+      { "L0": "URL 路径：/user/profile/<id> 给作者 userId；/explore/<id> 给笔记 ID。不依赖 DOM，改版不动，零歧义" },
+      { "L1": "页面专属容器：主页用 div.user-* 身份区；笔记页用详情栏容器（interaction-container 内的作者行），绝不取全页第一个 profile 链接" },
+      { "L2": "结构化兜底：主页用 user.userPageData.basicInfo；笔记页 note.noteDetailMap 待测，未验证前不得写进判据" },
+      { "L3": "用户确认：面板显式展示识别到的账号（头像+昵称）并允许更正；任何 high 都不得直接落库" }
+    ],
+    "skeletonSemantics": "骨架态语义要扩写：不只覆盖『字段还没渲染完』，还要覆盖『字段渲染完了但身份不确定 / 与 URL 不一致 / 用户否认识别结果』—— 即降级待确认态",
+    "d5Exception": "主页的 basicInfo 比 DOM 干净（DOM 把小红书号与 IP 属地黏成一个串）。D5『DOM 为主、state 兜底』是存档 §3 标为不可推翻的已拍板决策，此处只记录实测例外，等用户确认是否允许主页单独走 state 优先，不擅自改",
+    "implementationStatus": "策略已定；src/content/extract.ts 未写，T2 实现仍待做"
+  },
+
+  "complianceFindings": [
+    "state 扫描第二次回传登录用户 PII（user.userInfo），跳过该分支与 global.appSettings 的规则必须落到 probe 脚本本身，不能只写在文档里",
+    "headerHtml 字段含整段 header HTML 与 base64 logo，纯噪声且体积大，probe 输出应移除该字段",
+    "xhsId / ipLocation 的文本匹配没定边界，把两个字段黏成一个串；改用 state 的结构化值或加精确边界",
+    "两份样本都证明：全程零请求、零 DOM 变更，probe 的被动读取定位成立"
+  ],
+
+  "designImpactCorrection": {
+    "previousClaim": "存档 §10.3 P1 说管理页账号卡的 306 / 2万 / 9.6万『真实笔记页根本没有来源』",
+    "correction": "账号主页的 div.user-interactions『15关注251粉丝1万获赞与收藏』是真实存在的数据，所以不能说『没有来源』。但结论不变，理由要修正为：① 只有用户恰好打开账号主页才读得到，笔记页没有；② 这是平台侧统计而非本地事实，插件定位是被动只读当前页，不该为填数字引导用户跳主页；③ 实测值 15/251/1万 与原型编的 306/2万/9.6万 也对不上。仍应换成本地真实数据（收藏篇数、上次整理时间）。"
+  },
+
+  "nextProbe": [
+    "在笔记详情页定向打印 __INITIAL_STATE__.note.noteDetailMap[<noteId>] 的作者字段，验证 L2 是否成立（当前仅 [推断]）",
+    "确认详情栏容器的稳定边界（interaction-container / 作者行），而不是靠 class 名",
+    "确认视频笔记 / 图集 / 纯文字版式下作者行锚点是否一致（需求文档 §5.9 ④ 最后一行）"
+  ]
+}

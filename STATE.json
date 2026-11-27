@@ -3,8 +3,9 @@
     "name": "红笺 / RedNote Board",
     "summary": "Chrome 扩展，把开着的小红书页面按「领域→方向→账号→笔记」收进可编辑的树，收藏时即改写标签页标题，数据只存本地",
     "started": "2026-10-31",
-    "updated": "2026-10-31",
-    "stage": "research+requirements+prototype done, implementation not started"
+    "updated": "2026-11-25",
+    "stage": "V0.6.3 SHIPPED 2026-11-25: 收藏弹窗三处修正 + 实现同步（HANDOFF §7.49）。① 两步同一只盒子：宽 min(960px,100%)、高写死 min(800px, 视口-48)，原型与真机都实测 960×800；② 笔记只能归到第 1 步认的号下面：第 2 步删掉位置单选，只显示「归到 方向 / 这个号」+「回第 1 步改」，主页网格角标气泡同理锁在主页主人下；③ 第 2 步笔记详情放大：168×224 封面 + 整段正文（pre-line 不截断）+ 作者/发布时间/话题。实现：src/content/App.tsx 收笔记改两步式（账号备注/标签在第 1 步，已收过的号预填并默认其现有方向；有改动才先发 kind:account 的 CAPTURE），只收账号面板不变；sheet.ts 新增 rn-steps/rn-step/rn-notedetail/rn-lockpath。门禁 npm test 21/21（多屏 64/64、身份 22/22、真机闭环 42/42）。\n\nV0.6.2 SHIPPED 2026-11-25: 原型六屏全深度重做 + 实现同步（用户：原来的原型太丑了）。设计从「卡片叠白底」换成「案与纸」：页面底 --color-canvas oklch(95.2% .006 285)，内容坐 --color-paper oklch(99.2% .004 285)，靠带接触影的 --shadow-card 分开。令牌重写：canvas/canvas-2、--color-field（60%，纸面 3.88:1 / 案面 3.46:1，过 sloplint gate 40）、--text-2xs 与 --text-4xl、圆角 14/18/10/10/999、七档阴影（contact+spread）、--color-scrim。侧边栏改四条带：顶栏 / 唯一可滚的树 / 「最近收进来的」固定带（长树不再把它挤出视野，gate 73 遮挡的根因）/ 选中笔记；<=40rem 只留快捷键。页内 fab 从 44px 隐藏标签的圆球改成 124×40 实心药丸「收藏到红笺」，标签是真文本（gate 62）；实测 124×40 @ (1292,780)，面板 372×740 @ y=28，底边 768 < 浮标顶 780 < 视口 900。管理页三栏＝两张纸＋一口井（树与笔记栏 --shadow-card，中栏账号卡 paper-2 无影），解掉 F7 七只同款盒子配方；缩略图叠放改负 margin 走 space 令牌。阅读器正文 max-width 45ch、右栏退成井。实现同步 src/styles/sheet.ts：同一套 rn- 令牌（canvas/paper/field/ink 四档/accent 52%/七档影/圆角 14·18·10·10·999）、.rn-fab 同款实心药丸（DOM 契约未变，门禁只读 textContent）、输入描边 --rn-field、.rn-seg 改灰井+纸片、mgr 底色 canvas、快速添加「＋」改字形旋转。门禁：sloplint --render 10 文件 clean（0 FAIL / 0 REFLEX / 0 WARN，30 张截图），全量 npm test 21/21（原型 9/9、管理页交互 38/38、多屏 59/59、身份 21/21、管理页行为 57/57、阅读器 25/25、注入层 14/14、源码红线 47/47、真机装载 19/19、真机闭环 38/38）。\n\nV0.6.1 SHIPPED 2026-11-24: 收藏面板从右下浮层改成居中弹窗+遮罩（用户：重新设计 UI 位置，做成弹窗放到中间来吧，做大些）。新增 .rn-capture-layer 全屏 grid 居中 + .rn-capture__scrim 遮罩；对话框 min(880px,100%)、正文两栏（左：识别到的账号 / 标签页标题 / 我的批注，右：归到哪里 / 标识），<=760px 回落单列；归类列表 clamp(260px,46vh,480px)；关闭三条路：右上角 × / 点遮罩 / Esc。对话框 tabIndex=-1 + 打开时自动聚焦，否则 Esc 的 keydown 落不到 Shadow 树里。记个笔记弹窗复用同一套壳，单独收窄到 560px 且强制单栏。实测 1280x900 → 876x494 居中（偏差≤2px），1280x720 → 880x662 不溢出。门禁 test-content-anchors 13→14（居中弹窗 + 点遮罩关闭），runtime 130→131。全量 npm test 21/21。\n\nV0.6.0 SHIPPED 2026-11-24: 页内收藏面板放大（用户：这个操作页面太小了，可以做大一点么）。把固定尺寸改成按视口自适应：宽 clamp(360px,32vw,520px) + max-width calc(100vw-40px)，高 min(920px, calc(100vh-168px))；头图 48×62、标题 --rn-text-xl、内边距 18px；路径列表 max-height clamp(168px,30vh,300px)、路径行 34px/--rn-text-md；批注框 72px 可竖向拉；滚动容器统一 scrollbar-gutter:stable。实测 1280×900 → 410×732（6 条路径一屏全露）、1920×1080 → 520×912。门禁 test-content-anchors 12→13（新增「宽屏不小于 400px 且不溢出视口」），全量 npm test 21/21。\n\nV0.5.9 SHIPPED 2026-11-24: 页内入口从「悬浮」改成「真嵌进作者行」（用户：只能悬浮吗？不能嵌入页面吗）。(1) 新增 dom.ts inlineRowCandidates(anchor)：从平台「关注」往上 4 层找 display:flex 的行（只认 flex，插进 grid/block 会多一格或撑高行），由内到外排序；inlineFits 判断那一排还有 200px 余量（预算取行盒子与外层容器的大者 —— 平台那排常是 width:auto，只量自己永远判成放不下）；rowChildOf 找「关注」在那一行的直接子节点。(2) index.tsx 新增 attachInline/detachInline：在「关注」前一个兄弟位置 insertBefore 一个 <span id=rednote-inline-root>（all:initial / inline-flex / flex:none / pointer-events:auto），内部 Shadow 注入同一份 SHEET，React createPortal 把两颗药丸渲染进槽位；量一次平台按钮高度写进 --rn-inline-h 做到同高（32/36px 都跟得上）。(3) App.tsx 新增 inlineFlow / inlineTarget 两个 props，嵌入与浮层共用同一份按钮 JSX，顺序固定「收藏这个账号 · 收进红笺 · 关注」。(4) 兜底：没有 flex 行 / 放不下 / 量完发现被挤换行（checkInlineFit）就 removeChild 退回 placeBeside 浮层，并把该行记进 floatOnly(WeakSet) 不再来回抖。(5) 修一个真 bug：measureAnchor 原来只在坐标变化时重渲染，骨架态→识别完成那次 rememberView 被挡掉导致按钮不出现；新增 viewDirty 标记保证换过视图参数必渲染一次。(6) sheet.ts 新增 .rn-inline-slot / .rn-inline--flow（嵌入态去掉 fixed，高度吃 --rn-inline-h）。(7) 门禁 test-content-anchors 12/12 改成嵌入语义：position:static、宿主父节点 .byline、紧邻「关注」之前、间距 4–24px、不压昵称、行高不被撑高、正文下移 120px 后跟着走、主页滚到 900px 后跟着页头滚出视口、与平台同高 36px 全圆角同描边、无平台按钮时退回 fixed 且页面上没有宿主；test-runtime 129→130 新增静态断言（inlineRowCandidates + insertBefore + createPortal + 只认 flex）。(8) COMPLIANCE 新增 §2.5：把「不往宿主页插任何节点 / DOM 变更数=0」改写为「平台节点零变更，红笺只插入/移除自己的一个宿主」，并说明只对页内注入层成立、字段探测脚本仍零 DOM 变更。全量 npm test 21/21（anchor 12/12、runtime 130/130、live-flow 38/38、live 19/19、manager 57/57、sidepanel 17/17、reader 25/25、红线 47/47、设计体检 clean）。\n\nV0.5.8 SHIPPED 2026-11-24: 设计与实现逐屏再对账（用户：重新检查设计与实现，然后自己操作浏览器验收）+ 浏览器截图验收。这一轮拿 prototype/*.html 当规格逐屏比 src/**，把差异分成「现在补」与「留下一轮」，前一堆全部先写红断言再修绿。(1) 注入层笔记页作者行补齐原型第三个入口「收藏这个账号」（data-inline-anchor=account，offset+112，与主入口同款）：App 新增 mode='note'|'account'，账号模式只收作者 —— 不写这条笔记、不改标签页标题、不带封面正文星标，面板 meta 写「只收这个账号本身」，提交后按钮变「已收藏账号」。(2) 管理页：收起/展开按钮按 anyOpen 往返；最近收藏「查看全部」真成入口（切全部收藏段 + 清筛选清搜索 + rednote:show-all-notes 滚到笔记区）；右键「在右侧打开」改成原地定位（设上下文筛选 + rednote:reveal-note 切段 + is-revealed 闪一下，不换 URL）；多选条带 batch 目标 —— 移动按节点类型分别搬（账号换方向时笔记跟着走）、加标签打全部笔记、删除走打字确认（N 项，标题「删除这 N 项？」）；整理模式 0 选中时多选条常驻「整理模式 · 点节点开始选择」；树行 Delete/Backspace 开删除对话框、Shift+点击按可见行区间多选、普通点击清多选。(3) 侧边栏：删掉越界的批注编辑（改只读摘要 + 在管理页打开，需求 §5.4 侧边栏只「看和归位」）；账号行补头像（无头像首字兜底）、方向行补 N 篇、笔记行补有批注标记 + ★；三段筛选从「换掉整棵树」改成 is-dimmed 变灰（层级/计数/展开都保留）+ data-panel-filter-count；⌘K/Ctrl+K 聚焦搜索、Esc 清空失焦。(4) 样式：sheet.ts 补 --rn-paper-4 / --rn-ink-3 / --rn-hue，新增 .rn-node__avatar(--empty)、.rn-node__tag--live、.rn-node.is-dimmed、.rn-tree__foot、.rn-detail__note、.rn-bulkbar--hint、.rn-notecard.is-revealed、.rn-inline--account。(5) 门禁：manager 38→57（折叠文案往返、查看全部真切段、在右侧打开不换 URL 且有 is-revealed、Delete 开对话框、整理提示、批量删除打字解锁后真删两条）、sidepanel 15→17（侧边栏 0 个可编辑输入、头像/方向计数/有批注标记、归档后变灰仍在树里、⌘K/Esc）、content-anchors 10→12（第三入口几何 + 账号模式面板不出现标签页标题与标识）、verify-live-flow 计数改 main===1 + account 分列。浏览器验收：清旧截图后跑 .agent/visual-audit.cjs，11 张（管理页空态/有数据/折叠/整理/多选/对话框、阅读器、侧边栏）渲染正常、ERRORS none、NODES {account:4, card:2}。全量 npm test 21/21（manager 57/57、screens 59/59、sidepanel 17/17、annot 12/12、live 19/19、live-flow 38/38、runtime 129/129、红线 47/47、设计体检 clean）。仍未做（已核非回归）：撤销栈/⌘Z、管理页左栏搜索结果列表三件套、导入对话框、树 roving tabindex 与 Shift+F10、侧边栏右键菜单/多选/撤销、阅读器互动数一行与翻页循环语义、侧边栏与阅读器骨架屏错误态、设置里归档方式与两个开关、管理页账号卡「收藏这个账号」（按 §5.4 收账号属页内动作）、缩略图叠放与树行实时页签角标。\n\nV0.5.7 SHIPPED 2026-11-24: 入口不再漂浮、样式与平台同款、详情页一定有按钮（用户三张截图三条要求）。(1) placeBeside 改成「贴最近那条边」：返回 {top, side, offset}，渲染写 right/left:12px，不再猜按钮宽度（收进红笺→已收进红笺 不会压到关注）。(2) 锚点滚出视口时 visible=false → 收起入口，不再把 top 夹到 8px 浮在页面顶上（第一张图那个「漂浮」）。(3) profileAnchor 先按 basicInfo.nickname 定位昵称那一行再找关注，避开导航里的「关注」页签；找不到才退回最靠上的关注按钮。(4) 详情页：没有关注就贴作者行，连作者链接都没有退到标题那一行；身份未识别也照样挂（noteAnchorFor('', title)），不再等 identity。(5) 样式对齐平台「关注」：36px 高 / 999px 圆角 / #FF2442 描边与文字 / 白底 / 14px / 无阴影，门禁直接比对平台按钮计算样式。(6) test-content-anchors 6 → 10/10（导航诱饵、滚出视口收起、样式逐项比对、无平台按钮时挂标题行）；verify-live-flow 高度上限 32→36；test-runtime 静态断言改钉 profileAnchor + data-inline-anchor。全量 npm test 21/21 全绿（anchor 10/10、live-flow 38/38、runtime 129/129、manager 52/52、sidepanel 15/15、reader 25/25、invariants 47/47、live 19/19、设计体检 clean）。\n\nV0.5.6 SHIPPED 2026-11-24: 找回主页 / 详情页的「收进红笺」入口（用户截图框了两处说「怎么没了」）。(1) 详情页锚点改成平台「关注」按钮优先：作者行关注 → 正文区离标题最近的关注 → 才退回作者链接；没 h1 时用 findTitleElement 按标题文本找那一块（只用于定位）。(2) 位置不再只在打开时算一次：scroll(capture)/resize/MutationObserver 重算 + 微任务合并，无定时器无 rAF；位置没变不重渲染。(3) 账号主页补上页头入口（profileAnchor 取最靠上的关注按钮），inlineRect 在主页也生效，不再是「只剩右下角 FAB」。(4) 主页头像 DOM 取不到时用内联数据头像兜底，识别不再掉到「待确认」。(5) 收藏后入口留在原位变「已收进红笺」（灰态、点了只给回执），CSS 宽度写死 96px 两种文案都不压「关注」；网格角标坐标现算，已收进的变实色对勾，收藏后 onCaptured 立刻重读树。(6) 新增 tests/test-content-anchors.cjs 6/6 并接进 npm test：详情页贴「关注」左边（间距 4–24px）、插 120px 广告后入口跟随、主页页头入口、网格角标 is-on、两页零请求零错误；反向验证：noteAnchorFor 退回旧行为后第 1 条立即 FAIL。全量 npm test 20 → 21 步全绿（注入层入口位置 6/6、manager 52/52、sidepanel 15/15、reader 25/25、runtime 129/129、invariants 47/47、live 19/19、live-flow 38/38、设计体检 clean）。\n\nV0.5.5 SHIPPED 2026-11-24: 把 prototype/manager.html 与 side-panel.html 里还是死的动作接成真的。(1) 归档语义落地：SavedNote.archived/archivedAt，默认视图不列、「全部收藏」列且带「已归档」角标、卡片可「未归档」恢复；归档不关页签不搬数据；search 不再命中已归档。(2) board.ts 新增纯函数 setArchived/archiveNotes/unarchiveNotes/archivedNotes/addTagsToNotes/removeBranch（领域·方向·账号连带笔记）/moveAccount（账号换方向笔记跟着走）/addAccount（快速添加，同名同 id 不重复）。(3) 新增 src/manager/shell.tsx（555 行）：右键七项菜单（重命名 F2 / 移动到… / 加标签 / 复制链接 / 在右侧打开 / 归档 / 删除；领域行禁移动·加标签·复制、笔记行禁重命名、F2 直接开重命名）、多选条（已选 N 个节点 · M 篇笔记）、五个对话框（重命名 / 移动（默认停在原地所在方向）/ 加标签 / 删除必须打名字才解锁 / 新建方向同名直接选中）、快速添加账号（只解析 user/profile/<id> 或派生 id，绝不请求主页）、设置（只放真的能生效的活跃标签页上限 + 自动休眠，改写标题与识别页面写明一直开着没有开关）。(4) 侧边栏三段视图改成 全部 / 有批注 / 未归档 与原型一字不差，选中卡新增归档 / 未归档（?view=unarchived 深链）。(5) 门禁：test-manager.cjs 43 → 52/52（新建方向、菜单七项同序与禁项、F2、右键改名顺笔记、移动默认值+真换方向、加标签落盘、删除先锁后解锁、归档进全部收藏带角标、快速添加、整理模式多选+多选条计数+多选归档），test-sidepanel.cjs 13 → 15/15（三段同序、归档落盘且按钮翻转、未归档视图不再列），反向验证：删掉 renameNode 里 accountName 传播后该条立即 FAIL（50/51），还原 52/52。(6) 顺手修 R6 文案：aria-label「批量操作」与注释里的「批量」全部改成「多选」，src/content/dom.ts 的「DOM 采集」改成「DOM 读取」。全量 npm test 20/20（manager 52/52、sidepanel 15/15、reader 25/25、invariants 47/47、screens 59/59、runtime 129/129、live 19/19、live-flow 38/38、设计体检 clean）。\n\nV0.5.4 SHIPPED 2026-11-24: 管理页点笔记按 prototype/manager.html 直接进阅读器，不再在中栏换出「笔记详情」。(1) 树的笔记行、右栏封面卡、最近收藏、账号卡「收进来的 N 篇」四处统一 openReader(noteId)，全部带 data-open-note；封面卡保持「阅读」「原页」两个小按钮，Enter/空格也进阅读器。(2) NotePanel 整块删除（批注/标签/星标/换位置/移除都在阅读器右栏与侧边栏，两处并存只会让数据看着不一致）；manager/store.ts 的 Selection 收窄成 domain | direction | account，kind: note 从类型层面清掉。(3) 阅读器顶栏按原型补「← 返回」：新增 shared/download.ts backToManager()，有 tabs.getCurrent/remove 就关掉自己回到管理页那一页，没有扩展通道就退回打开管理页，不装作关过；顶栏顺序改为 返回 / 红笺·阅读 / 面包屑 / 篇数 / 管理页。(4) 门禁 test-manager.cjs 41 → 43/43（点卡片/树行/最近收藏都开 reader.html?note=，中栏 [data-note-panel] 为 0，点笔记不挤掉账号卡，「笔记详情整块交给阅读器」；原「点笔记卡出详情面板」断言随面板删除，阅读/原页与账号卡标签页动作保留），test-reader.cjs 23 → 25/25（顶栏最左是「← 返回」、点它真的 tabs.remove 当前页且不额外开页）。全量 npm test 20/20（manager 43/43、reader 25/25、sidepanel 13/13、invariants 46/46、screens 59/59、runtime 129/129、live 19/19、live-flow 38/38、设计体检 clean）。\\n\\nV0.5.3 SHIPPED 2026-11-24: 管理页右栏与侧边栏接上「浏览器标签页 / 这条笔记所在的标签页」，与阅读器共用同一块组件。(1) 新增 src/shared/TabSwap.tsx：useLiveTab(href, matchId, nonce) 只在内容切换时跑一次 chrome.tabs.query（不轮询，卸载后不写状态），<TabSwap> 渲染 rn-titleswap 两行（data-tab-now 现在显示 / data-tab-title 写入之后）+ data-focus-tab / data-write-title 两个按钮 + data-tab-flash 状态行；after / closedHint / idleHint / writeTitle 由调用方给，四处说的都是各自上下文的话。(2) 管理页 AccountCard 新增 rn-block「浏览器标签页」，写入之后 = makeAccountTabTitle(name)（账号名 · 红笺）；NotePanel 把原来那条 .rn-signature 换成「这条笔记所在的标签页」+ TabSwap；侧边栏 Selected 换成 rn-tabswap 包一层 + TabSwap。(3) 修 hooks 顺序：useLiveTab 必须写在 if (!head) return null 之前，参数用 head?.account.profile?.href || '' / note?.href || ''。(4) 兼容：写入之后那行 dd 同时带 data-title-signature 与 data-tab-title，老断言不用改写。(5) 门禁 test-manager.cjs 39 → 41/41（账号卡页签对照、笔记面板页签对照、聚焦/写回真的 activate+提窗并把标题交给 worker），test-sidepanel.cjs 12 → 13/13（选中卡页签对照），test-reader.cjs 23/23 保持，test-invariants.cjs 45 → 46/46（+shared/TabSwap.tsx 纳入扫描）。全量 npm test 20/20（manager 41/41、sidepanel 13/13、reader 23/23、invariants 46/46、screens 59/59、runtime 129/129、live 19/19、live-flow 38/38、设计体检 clean）。仍没做的与 7.38 结余清单一致：互动数一行（无字段、口径未定）、翻页语义、字号栏宽微差。\\n\\nV0.5.2 SHIPPED 2026-11-24: 阅读器按 prototype/reader.html 重新核对，补上原型有、实现缺的「标签页对照 + 聚焦 / 写回」。(1) 顶栏面包屑搬回原型位置：.rn-topbar 里的 nav[data-reader-crumb] 领域 / 方向 / 账号 / 这一篇，前三段可点（回管理页 / 进账号主页），末段 .rn-crumb__here 只读；原来正文下方那行动作条里的 crumb 撤掉。(2) 右栏新增 dl.rn-titleswap：data-tab-now（页签上现在那句平台标题）/ data-tab-title（收藏时写进去的名字，左边 3px 品牌红），加两个按钮 data-focus-tab / data-write-title 与状态行 data-tab-flash。(3) 能力层新增 src/shared/tabs.ts（tabMatches 按 URL 里的笔记 id 认；findNoteTab 走 chrome.tabs.query 读页签元数据，只在打开这条笔记时查一次、不轮询；focusTab 走 tabs.update(active)+windows.update(focused)；writeTabTitle 只发消息）与 MSG.WRITE_TAB_TITLE（rednote/write-tab-title）；worker 收到先 tabs.get 复核页签还在、地址仍在小红书上，再用收藏时同一条 scripting 写 document.title，不导航不刷新不发请求，页签已关回 ok:false。(4) 门禁 tests/test-reader.cjs 17 → 23/23：面包屑在顶栏且末段是当前笔记、现在显示=平台标题且写入之后=我们改的名字且两按钮可用、聚焦真的 activate+提窗、写回真的把 tabId+标题交给 worker、页签关掉时如实显示并禁用两按钮且零动作。反向验证：tabMatches 首行 return false 重建后「标签页对照」立即 FAIL，还原 23/23。几何：右栏 340px，两行各 306×17，写入行 borderLeft 3px，按钮 106×32 / 82×32，无运行期错误。(5) 口径陈旧修正：prototype/inject.html:101「粉丝数是平台的事实，红笺一个都不抄」与 prototype/manager.html:565「不去读平台」改成「点开那张主页的那一刻原样记下、是快照、不刷新」并指向 COMPLIANCE §2.4；sloplint 先报 dash 后改逗号，clean。(6) 对账出但没做的：互动数一行（SavedNote 无字段，真实样本 xhs-note-real-20261114.json 明说 like-wrapper 是推荐卡片的数，不是当前笔记的互动数，加要先定来源与口径）、翻页语义（原型首尾循环 vs 实现边界禁用）、字号栏宽微差（1.375 vs 1.4375rem、340 vs 360px、1180 vs 1520px）、管理页右栏与侧边栏的标签页块仍只有单条冻结签名（可直接复用这轮的 tabs.ts + WRITE_TAB_TITLE）。全量 npm test 20/20（reader 23/23、manager 39/39、sidepanel 12/12、runtime 129/129、invariants 45/45、live 19/19、live-closed-loop 38/38、设计体检 clean）。临时探针 .agent/shot-reader-tabs.cjs、reader-*.png、audit-proto.cjs、cmp-reader.cjs、cmp-*.png 全删。\n\nV0.5.1 SHIPPED 2026-11-24: 侧边栏树每层左边的浏览器默认盘符（○ / ▪）修掉。用户拿侧边栏（不是工作台）的树截图，说「这边的展示似乎还有问题」。根因是 CSS 作用域而不是组件结构：基础 .rn-tree 只归零了根 <ul>，DomainTree 嵌的三层 <ul role=\"group\"> 拿到浏览器默认 list-style-type disc/circle/square 与 padding-inline-start 40px；工作台没事只因为它有作用域更窄的 .rn-nav .rn-tree ul 兜住了。修法是把基础树补全：.rn-tree > li{list-style:none} + .rn-tree ul{list-style:none;margin:0;padding:0}（另补 .rn-nav .rn-tree 的两条对称规则），层级缩进仍只由行内 padding-left 8/22/36/50px 体现，工作台导轨与肘线一个字没动。验证不靠肉眼：改前 getComputedStyle 是 circle/40px/0px 与 square/40px/0px，改后 12 个列表全 none/0px/0px，账号行 padding-left 仍 36px。门禁 tests/test-sidepanel.cjs 7 → 12/12：新增真挂载四层树（注入 chrome.runtime.id + 种树）、每层 listStyleType 必须全为 none、嵌套 ul 的 padding/margin 必须 0px、账号行缩进必须 36px；并做反向验证（把 list-style 改回 revert 重建后该条立即 FAIL，输出 none,none,circle,circle,square,square,square,square），证明断言能咬住缺陷。全量 npm test 20/20。侧边栏那几行「0 篇」是真数据（库里 3 条笔记都在 随手记/待整理 下），不是缺陷。临时探针 .agent/shot-sidepanel.cjs、shot-zoom.cjs、dump-tree.cjs、sidepanel-*.png 与遗留的 extension/zzdump.{html,js} 全部删除。\n\nV0.5.0 SHIPPED 2026-11-23: 三栏可调宽 + 账号主页平台数字（用户要求「空白地方利用一下，不同块占比可调」+「采集和工作台要能展示粉丝数量、笔记数量这些主页能采集到的数据」）。\n(1) 版式：新增 src/shared/layout.ts（纯函数：区间 280–620 / 280–720、默认 360/340、sanitizeLayout、shiftColumn）与 src/shared/Columns.tsx（两枚 role=\"separator\" 分隔条，pointer 拖动 + 键盘 ← → 10px / Shift 40px / 回车或双击回默认；宽度存 chrome.storage.local 的 rednote.layout.v1，读不到或写不进都回默认）。CSS 侧新增 .rn-mgr--sized（grid-template-columns 用 --rn-col-tree / --rn-col-account 变量，第三栏 minmax(360px,1fr) 吃剩余宽度）、.rn-split 热区与 grip、.rn-resizing；容器 max-width 1800 → 2400px（宽屏不再留一片死白）。分隔条只在 ≥87.5rem 的三栏版式渲染（matchMedia 同步，与 CSS 断点一致）；工具栏加「默认栏宽」按钮。\n(2) 平台数字：AccountProfile.stats = { follows, fans, likes, capturedAt }（原样字符串，1万 就是 1万，不换算）。数据两条路，都是零请求：已渲染 DOM 的 div.user-interactions（profileStats()，容器名变了才退到「整页文字里含粉丝的 ±24 字」，绝不整页抓）+ 页面内联数据 basicInfo 的 follows/fans/likes 三键（page-fields 与 worker MAIN world 两处白名单同步扩）。extract() 增加 profileCounts 但明确不参与身份判定，三件套契约未改。展示：账号卡新增「主页上写着的数字」一块（与本地事实三格用虚线分开，标注「当时记下 / 不是实时值」）、树上账号行尾「251 粉丝 · 15 关注」、阅读器账号页同款块；没抄到时不摆占位，只给一条「打开主页收进来就能抄到」的提示。\n(3) 口径变更写入 COMPLIANCE.md §2.4（谁改的、改了什么、两条数据来源、对零污染结论的影响、仍然不许碰的东西）。\n(4) 门禁：test-manager 36 → 39（分隔条宽屏渲染 + 平台数字两块 + 树上行尾），test-reader 16 → 17（账号页平台数字），test-runtime 120 → 129（平台数字只取三格、其他键不回传、不参与身份判定），新增 tests/test-columns.mjs 6/6（区间 / 净化 / 变量 / 位移夹取），源码红线 42 → 44（新增 layout.ts 与 Columns.tsx 也纳入扫描）。npm test 20/20，manager 39/39、reader 17/17、runtime 129/129、columns 6/6、红线 44/44、真机装载 19/19、真机闭环 38/38。\n\nV0.4.2 SHIPPED 2026-11-23: 账号名与头像归位 —— 用户指出「应显示账号名称而非小红书号，头像也没取到」。根因两处：(1) 主页头像在 __INITIAL_STATE__.user.userPageData.basicInfo.image/imageb，SWEEP_PAGE 只认 lastIdentity 因而恒空；(2) 账号名在主页未解析时直接落成小红书号。修复：page-fields 顶层 avatar 白名单（user.avatar / basicInfo.image / imageb，profile 仍严格四键）、SWEEP_PAGE 改为 async 并用 state 兜底、board 收账号时 avatar 优先取 payload.avatar||payload.profile.avatar、笔记冗余 accountName/avatar 跟随账号。存量数据用一次性修复页（扩展页内 chrome.scripting 读各自主页 basicInfo，后台标签页读完即关）归位后删除。真机复核：accounts=17、withAvatar=16（仅「随手记」无主页地址缺头像，符合预期）、nameEqualsRedId=0（原 8）；管理页 16 张头像 <img> 实测 naturalWidth>0 全部解码成功（480x480 / 540x540 sns-avatar-qc.xhscdn.com），0 broken。npm test 19/19（invariants 42/42、live 19/19、live-closed-loop 38/38、manager 36/36、reader 16/16）。已知残留：库里 3 条旧笔记的作者头像不可回溯（noteDetailMap 无对应条目，noteAvatar=0）、封面 2/3，仍归在「随手记 / 未分类」。 V0.4.1 SHIPPED 2026-11-23: 真机归纳 32 个小红书页签并落树完成 —— 21 个笔记/主页页签可唤回，19 张草稿一次整理进工作台（16 个真实账号节点 + 3 条笔记 + 10 条未分类）；同一轮修复：sweep 快照补齐 body/postedAt/profile、autoOrganizeBySuggestion 改为「主页先建账号 → 有建议的 → 无建议的」、管理页加「清空全部数据」（二次确认，连 dismissed 一起清）、capture 幂等去重修复。npm test 19/19（runtime 125/125、manager 36/36、reader 16/16、live 38/38、invariants 42/42）。已知残留：3 条笔记的作者名在快照时不可得（页签曾被 discard，lastIdentity 未解析），按原型口径记为「随手记」，可在管理页改名归位。 V0.4.0 SHIPPED 2026-11-23: 「按原型全恢复」——封面图 + 正文进本地，插件内可看实际画面。采集：DOM 取 LargestImg / 最长正文块 / 发布时间 / 主页资料（小红书号·IP属地·简介），MAIN world 白名单同步返回 cover/body；落库：SavedNote.cover|body|postedAt + AccountNode.profile；阅读器按 prototype/reader.html 重做（380px 大封面 + 作者行 + 正文 + 标签 + 翻页 + 右侧批注/签名卡），新增插件内账号主页 reader.html?account=<id>（banner/大头像/资料/笔记封面网格）；管理页网格、树行、最近收藏、笔记详情、收纳箱卡片全部用真实封面与头像；另加「清理 N 个空账号」——老数据里一键整理留下的「随手记 0 篇」只数不删，用户按一下才摘（领域与方向骨架不动）。口径变更记在 COMPLIANCE §2.3（正文与封面落本机；唯一新增外部请求是浏览器打开封面时取图床；xsecToken/他人列表/登录态仍不碰）。npm test 19/19（runtime 125/125、manager 36/36、reader 16/16、live 38/38、invariants 42/42）；M9 仍按 D3 不做",
+    "form_factor": "browser extension only (decided 2026-11-11): tab-title rewrite / chrome.tabs.discard / sidePanel are all extension-only; an Electron app would have to replace the user's browser"
   },
   "positioning": {
     "kind": "local tab manager, NOT a scraper",
@@ -20,6 +21,23 @@
     "residual_risk": "用户服务协议 4.1 字面覆盖一切第三方插件；缓解来自行为特征而非声明 → 先自用不上架"
   },
   "data_source": {
+    "field_probe": {
+      "status": "T1 complete 2026-11-14 (4 real-page samples); T2 verdict AND verdict module DONE 2026-11-14 22:54 (src/content/extract.ts, pure function, 24/24 behavior gate); L2 author field located; WIRED 2026-11-15 00:40 - extract.ts is fed by the content script through MAIN-world whitelist fields, full runtime chain shipped with real-Chrome 30/30 (TASK.md §16)",
+      "fixtures": [
+        "prototype/.hallmark/fixtures/xhs-note-real-20261114.json",
+        "prototype/.hallmark/fixtures/xhs-profile-real-20261114.json",
+        "prototype/.hallmark/fixtures/xhs-notedetailmap-real-20261114.json",
+        "prototype/.hallmark/fixtures/xhs-noteauthor-real-20261114.json"
+      ],
+      "finding": "Both samples report the SAME identity trio (logged-in user '我'), so a[href*=/user/profile/] is semantically ambiguous; v2 verdict 'all high' is a false positive",
+      "t2_verdict": "identity trio NOT stable -> skeleton FAB + confirmation REQUIRED; do NOT switch wholly to __INITIAL_STATE__; use per-page layered anchors: L0 URL / L1 page-scoped container / L2 structured state / L3 user confirmation",
+      "skeleton_semantics": "degraded pending-confirmation state, not just a loading placeholder",
+      "next_probe": "DONE 2026-11-14 22:54 (fourth sample). No further user-side probe needed; T6 wiring DONE 2026-11-15 00:40 (TASK.md §16).",
+      "l2_author_located": "2026-11-14 22:54 real note page: note.noteDetailMap[<urlId>].note.user = { userId, nickname, avatar, xsecToken }; authorKeys=null (no .note.author branch); mapKeys=4, hasCurrentId=true. 作者字段已定位。Third sample's 未定位 was because it looked at n.user, one level too shallow. Whitelist-driven extraction: only userId/nickname/avatar are read; token 类字段 must be excluded. Source: src/content/extract.ts; gates: tests/test-extract.mjs 24/24, test-l2-contract.cjs 49/49.",
+      "l2_finding": "2026-11-14 22:17 real note page: hasMap=true, mapKeys=4, hasNote=true (URL noteId indexes the current note), noteKeys=[note,comments,currentTime,widgets,seoRobots], authorKeys=null -> n.user does NOT exist, 作者字段未定位. Container reachable but L2 cannot be an identity source yet. mapKeys>1 forbids taking the first map entry (would bind another note's author). SUPERSEDED 2026-11-14 22:54 by the fourth sample (see l2_author_located): author IS at note.noteDetailMap[<urlId>].note.user.",
+      "d5_exception": "APPROVED B 2026-11-14 22:17: profile pages /user/profile/<id> read user.userPageData._rawValue.basicInfo FIRST with DOM cross-check (mismatch -> degraded pending-confirmation, never persist); note pages keep DOM-first with state fallback. D5 main decision NOT overturned, only per-page routing. Zero requests / zero uploads / skip user.userInfo and global.appSettings / no xsecToken / privacy wording unchanged.",
+      "detail": ".agent/context/1114_PAUSE_红笺诊断探针与合规门禁交接/TASK.md §11"
+    },
     "chosen": "解析用户已打开页面的可见 DOM",
     "rejected": [
       "小红书开放平台（个人开发者无读笔记权限，QPS 默认 1）",
@@ -29,24 +47,86 @@
   },
   "research": {
     "similar_extensions": [
-      { "name": "小红书研究助手", "crx": "nmigddbcnkbhnbofijhiojgggojebodc", "take": "主页/笔记字段抽取方案" },
-      { "name": "小红书导出", "crx": "gmcjgkplniddkknggkponnpgklagbkaj", "take": "笔记元数据字段清单" },
-      { "name": "小红书笔记剪藏", "crx": "dfkipdgjifnfihnnfaiclalbglgccoig", "take": "单页剪藏落盘" },
-      { "name": "Kiwi Pin", "repo": "Yet-Another-AI-Project/kiwi-pin", "take": "唯一开源，技术栈直接抄" },
-      { "name": "Bookmark Recall", "crx": "ipagflallalcldbonhafeffkcnndjlmj", "take": "多对多分类模型" }
+      {
+        "name": "小红书研究助手",
+        "crx": "nmigddbcnkbhnbofijhiojgggojebodc",
+        "take": "主页/笔记字段抽取方案"
+      },
+      {
+        "name": "小红书导出",
+        "crx": "gmcjgkplniddkknggkponnpgklagbkaj",
+        "take": "笔记元数据字段清单"
+      },
+      {
+        "name": "小红书笔记剪藏",
+        "crx": "dfkipdgjifnfihnnfaiclalbglgccoig",
+        "take": "单页剪藏落盘"
+      },
+      {
+        "name": "Kiwi Pin",
+        "repo": "Yet-Another-AI-Project/kiwi-pin",
+        "take": "唯一开源，技术栈直接抄"
+      },
+      {
+        "name": "Bookmark Recall",
+        "crx": "ipagflallalcldbonhafeffkcnndjlmj",
+        "take": "多对多分类模型"
+      }
     ],
-    "tree_ui_references": ["Tree Style Tab", "Sidebery", "OneTab", "Workona", "Toby", "GoPeek", "Session Buddy"]
+    "tree_ui_references": [
+      "Tree Style Tab",
+      "Sidebery",
+      "OneTab",
+      "Workona",
+      "Toby",
+      "GoPeek",
+      "Session Buddy"
+    ]
   },
   "prototype": {
     "screens": [
-      { "file": "prototype/side-panel.html", "role": "侧边栏 400px，速览与归位，不写批注" },
-      { "file": "prototype/manager.html", "role": "管理页三栏：树 360 | 账号详情 380 | 收藏的笔记 1fr" },
-      { "file": "prototype/reader.html", "role": "插件内阅读器，左图右文，面包屑与翻页闭环在插件内" },
-      { "file": "prototype/inject.html", "role": "小红书页内注入层：右下角收藏按钮 + 收藏面板 + 账号收藏按钮" },
-      { "file": "prototype/dialogs.html", "role": "弹窗与菜单：新建/删除确认/标签/批量条/右键菜单/导入/设置/反馈/快捷键" },
-      { "file": "prototype/states.html", "role": "状态预览：四态 + 八态 + 输入框六态" }
+      {
+        "file": "prototype/side-panel.html",
+        "role": "侧边栏 400px，四条带：顶栏 / 唯一可滚的树 / 「最近收进来的」固定带 / 选中笔记（含写入后的「标签页标题」）；速览与归位，不写批注；右键菜单/批量/快捷键/roving focus 已接；<=40rem 只留快捷键提示"
+      },
+      {
+        "file": "prototype/manager.html",
+        "role": "管理页三栏：树 360 | 账号详情 380 | 收藏的笔记 1fr；整理模式 + WAI-ARIA 树键盘；账号卡与笔记卡只显示本地事实（收进红笺 / 我写过的批注 / 上次整理 / 收藏时间），网格末尾用说明收尾不补占位卡"
+      },
+      {
+        "file": "prototype/reader.html",
+        "role": "插件内阅读器，三篇序列可 ←→ 翻页，批注/标签/写回标题都能按"
+      },
+      {
+        "file": "prototype/inject.html",
+        "role": "页内注入层两个场景：① 笔记详情页——收藏面板开关 + 归类单选一条路径 + 上次位置 localStorage + 身份确认区（默认识别 + 一步更正）+ 标识（星标）；行内入口与平台「关注」同款描边药丸、排在它左边；备用浮标是 124×40 实心药丸「收藏到红笺」（标签是真文本，不靠 hover）；② 账号主页——顶栏「收进红笺」开账号归纳面板（挂方向+账号备注+账号标签），网格卡片心形旁书签角标开快捷收藏气泡（归纳/星标/写笔记/标签），已收进变实色对勾；面板头部限定「当前详情栏这条笔记」"
+      },
+      {
+        "file": "prototype/dialogs.html",
+        "role": "弹窗与菜单：删除确认/标签/导入校验/批量条/快捷键，全部可操作"
+      },
+      {
+        "file": "prototype/states.html",
+        "role": "状态预览：树四态 + 按钮八态 + 输入框六态；新增「身份识别的三种结果」（确认/待确认/读不到），出错态给两个下一步动作；全宽布局修掉被三栏规则覆盖成 280px 窄列的 CSS 层叠 bug"
+      }
     ],
-    "styles": ["prototype/tokens.css", "prototype/base.css", "prototype/app.css"],
+    "styles": [
+      "prototype/tokens.css",
+      "prototype/base.css",
+      "prototype/app.css",
+      "prototype/manager.css"
+    ],
+    "scripts": [
+      "prototype/ui.js",
+      "prototype/tree.js",
+      "prototype/manager.js",
+      "prototype/manage.js",
+      "prototype/side-panel.js",
+      "prototype/reader.js",
+      "prototype/inject.js",
+      "prototype/dialogs.js",
+      "prototype/states.js"
+    ],
     "assets": {
       "dir": "prototype/assets/img",
       "count": 12,
@@ -55,16 +135,36 @@
     }
   },
   "design_system": {
-    "source": "机械抓取 xiaohongshu.com 首页与同源 CSS，不是凭感觉",
+    "source": "机械抓取 xiaohongshu.com 首页与同源 CSS，不是凭感觉；v0.6.2 在其上重排成「案与纸」三层",
     "evidence": ".hallmark/brand-spec.md",
-    "brand_red": "oklch(64.2% 0.244 22) = #FF2442",
-    "accent_red": "oklch(54% 0.20 21)",
-    "red_rule": "brand 只用在不带文字处（焦点环/竖条/进度条/选中标记）；accent 用在承载白字处",
-    "neutrals": "oklch(… 0.006–0.010 285)，来自 rgba(48,48,52,.05/.10/.15/.20)",
-    "paper": "oklch(99% / 97% / 95%)",
+    "brand_red": "oklch(64.2% 0.244 22) = #FF2442（只用在不带文字处：朱印、字标竖条、进度条、选中行左缘）",
+    "accent_red": "oklch(52% 0.19 21)（承载白字处；白字压它 5.6:1）",
+    "red_rule": "一屏只有一处朱印；牌红不承载文字，交互红承载文字",
+    "surfaces": "案 canvas oklch(95.2% .006 285) → 纸 paper oklch(99.2% .004 285) → 井 paper-2/3/4（97.1 / 94.4 / 90.6）；只有浮起来的东西有阴影",
+    "field_edge": "oklch(60% .011 285)：纸面 3.88:1、案面 3.46:1，控件不必垫灰井也认得出（sloplint gate 40）",
+    "neutrals": "oklch(… 0.004–0.012 285)，来自 rgba(48,48,52,.05/.10/.15/.20)",
+    "ink": "四档：20 / 30 / 39 / 46%（46% 是纸面上仍过 4.5:1 的最浅一档）",
     "font": "PingFang SC，400/500/600",
-    "radii": [999, 16, 12, 8],
-    "spacing": "竖 16 / 横 32，紧凑 12 / 24"
+    "type": "11 / 12 / 13 / 14 / 16 / 19 / 23 / 28 / 36（--text-2xs … --text-4xl）",
+    "radii": [
+      999,
+      18,
+      14,
+      10
+    ],
+    "elevation": "七档，每档 contact + spread：raised / card / float / dialog / menu / bulk / fab",
+    "spacing": "竖 16 / 横 32，紧凑 12 / 24；字面量一律走 --space-* 令牌",
+    "measure": "阅读器正文 45ch；长段 65ch 上限"
+  },
+  "interactions": {
+    "search": "管理页与侧边栏都真过滤：树收窄、网格收窄、搜索结果面板同步，Esc 还原展开态",
+    "multi_select": "⌘/Ctrl 点、Shift 范围（只扫可见行）、侧边栏批量条；管理页另有整理模式（单击即多选，Esc 退出）",
+    "context_menu": "管理页与侧边栏都有：重命名/移动/标签/复制/归档/删除；↑↓ + Enter + Esc 键盘可走；不可用项 disabled 而非执行后失败",
+    "shortcuts": "⌘K 搜索、⌘N 新建、⌘Z 撤销、⌘↵ 保存批注、F2 重命名、Delete 删除、←→ 阅读器翻页、树内 ↑↓/←→/Enter",
+    "roving_focus": "管理页与侧边栏的树都只有 1 个 tab 停靠点；行内按钮全部 -1，靠方向键走，audit-tree-invariant 守着",
+    "undo": "管理页与侧边栏都是 DOM 快照 + Toast 撤销；删除/搬运/改名/加标签/新建共用一套",
+    "inject_panel": "归类是单选一条完整路径（领域/方向/账号），不是三层复选；上次位置存 localStorage；收藏后按钮变「已收进红笺」。2026-11-14 整改：面板加「识别到的账号」确认区（默认识别 + 一步更正，产品已拍板），更正后驱动标签页标题改写；面板头部限定当前详情栏这条笔记。2026-11-21 融入性整改：行内入口 = 平台「关注」同款描边药丸（白底红描边全圆角），锚点按「竖向近标题 + 同列 + 容器紧」打分挑详情栏作者链接，定位贴在平台「关注」按钮左边；FAB 收成 44px 圆形书签图标悬停展开；主面板加标识（星标）。2026-11-22 原型补充（用户框选两块新入口）：账号主页顶栏「收进红笺」开账号归纳面板（挂方向 + 账号备注 + 账号标签，粉丝数等平台数字一个不抄），笔记网格卡片心形旁书签角标开快捷收藏气泡（归纳/星标/写笔记/标签一口气完成），已收进变实色对勾；由 test-screens 46/46 守着。2026-11-22 场景三（参考稀土掘金）：任何小红书页面右键「红笺 · 记个笔记」，划选的原文自动变成引文（用户亲手选的可见文本），配归纳/星标/标签/一句笔记，非笔记页记成「随手记」待归位；test-screens 53/53 守着；扩展接线（contextMenus 权限先改白名单）为下一步",
+    "identity_states": "states.html 新增「身份识别的三种结果」（确认/待确认/读不到）；出错态「没认出这条笔记的作者」+ 两个下一步。由 test-identity.cjs 21/21 守着"
   },
   "closed_loop": [
     "① 发现：小红书刷到想抄的笔记",
@@ -78,43 +178,312 @@
   "tech_stack": {
     "manifest": "V3",
     "framework": "React + TypeScript + Vite + Zustand",
+    "build": "2026-11-21 扩到五次单入口 IIFE（scripts/build.mjs + vite.config.mjs）：content/sidepanel/worker 覆盖原路径，manager→extension/manager/manager.js、reader→extension/reader/reader.js；manifest 引用的三路径未变；npx tsc --noEmit 0 错",
     "tree_component": "AntD Tree / Tree.DirectoryTree",
-    "permissions": ["storage", "tabs", "sidePanel", "scripting", "host_permissions: xiaohongshu.com"],
-    "forbidden_permissions": ["cookies"],
+    "permissions": [
+      "storage",
+      "tabs",
+      "sidePanel",
+      "scripting",
+      "contextMenus",
+      "host_permissions: xiaohongshu.com"
+    ],
+    "forbidden_permissions": [
+      "cookies"
+    ],
     "storage": "chrome.storage.local 存树与批注；IndexedDB 存图片缓存"
   },
   "milestones": [
-    { "id": "M0", "name": "骨架", "done": false },
-    { "id": "M1", "name": "识别（DOM 解析）", "done": false, "blocker": "小红书页面能否稳定取到头像/昵称/小红书号/封面 URL 未验证" },
-    { "id": "M2", "name": "归位 + 标题改写", "done": false, "note": "优先做，这是核心价值" },
-    { "id": "M3", "name": "账号卡", "done": false },
-    { "id": "M4", "name": "笔记卡与筛选", "done": false },
-    { "id": "M5", "name": "阅读器", "done": false },
-    { "id": "M5.5", "name": "注入层", "done": false },
-    { "id": "M5.8", "name": "管理与弹窗", "done": false },
-    { "id": "M6", "name": "标注与搜索", "done": false },
-    { "id": "M7", "name": "LRU", "done": false },
-    { "id": "M8", "name": "导入导出", "done": false },
-    { "id": "M9", "name": "AI 辅助分类（可选）", "done": false }
+    {
+      "id": "M0",
+      "name": "骨架",
+      "done": true,
+      "note": "2026-11-14 建 extension/ 六文件与 tests/ 门禁；2026-11-15 三个入口由 npm run build 产出并覆盖同名路径，manifest 未改；静态骨架保留作无扩展 API 时的降级"
+    },
+    {
+      "id": "M1",
+      "name": "识别（DOM 解析）",
+      "done": true,
+      "note": "DONE 2026-11-15：extract.ts 判据接入 content script；worker 用 MAIN world 白名单读取，L0/L1/L2/L3 分层锚点全部落地；真机 30/30"
+    },
+    {
+      "id": "M2",
+      "name": "归位 + 标题改写",
+      "done": true,
+      "note": "DONE 2026-11-15：账号按 userId 自动归位、幂等收藏、更正账号驱动标签页标题改写、storage.local 落库，真机验收通过"
+    },
+    {
+      "id": "M3",
+      "name": "账号卡",
+      "done": true,
+      "note": "DONE 2026-11-21：管理页中栏账号卡，只显示本地事实（收进红笺/我写过的批注/最近收藏）+ 账号批注（AccountNode.annotation 可选字段，同名账号挂多处一起改）+ 行内改名；不读平台关注/粉丝/点赞"
+    },
+    {
+      "id": "M4",
+      "name": "笔记卡与筛选",
+      "done": true,
+      "note": "DONE 2026-11-21：管理页右栏笔记网格，领域/方向/账号/标签/有批注筛选 + 顶栏搜索；无封面图（imageList 不读的合规口径），网格末尾说明收尾不补占位卡；filterNotes/allTags 纯函数可测"
+    },
+    {
+      "id": "M5",
+      "name": "阅读器",
+      "done": true,
+      "note": "DONE 2026-11-21：reader/reader.html 阅读工作台 —— 本地事实 + 批注/标签就地编辑 + 标签页标题 signature + ←→ 按收藏时间倒序翻页 + 打开原页由用户点击；笔记正文不落本地（COMPLIANCE §2.2 白名单红线），页面如实声明"
+    },
+    {
+      "id": "M5.5",
+      "name": "注入层",
+      "done": true,
+      "note": "DONE 2026-11-15：Shadow DOM 注入面板（默认识别 + 一步更正 + 一条完整路径 + 批注 + 标题预览 + Toast）、作者行内主入口、FAB 避让、首页不挂、SPA 路由感知"
+    },
+    {
+      "id": "M5.8",
+      "name": "管理与弹窗",
+      "done": true,
+      "note": "DONE 2026-11-21：独立三栏管理页 manager/manager.html（树 360 | 账号详情 380 | 笔记网格 1fr），「去整理」Toast 与侧边栏「管理页」按钮都指向它；行内改名走 renameNode，管理页自带导入导出"
+    },
+    {
+      "id": "M6",
+      "name": "标注与搜索",
+      "done": true,
+      "note": "DONE 2026-11-15 (闭环范围内): 注入层可写批注/标签，侧边栏 search() 覆盖标题/账号/批注/领域/方向/标签；不检索笔记正文（合规红线），原型管理页的多维筛选仍属 M4 未接进扩展层"
+    },
+    {
+      "id": "M7",
+      "name": "LRU",
+      "done": true,
+      "note": "DONE 2026-11-21：worker 里 chrome.tabs.onCreated/onRemoved/onActivated/onUpdated 事件驱动 + 底栏手动按钮，evaluateDiscard 纯函数判定（只数 xiaohongshu.com 标签页、active/pinned/audible/loading/discarded 不碰、超上限休眠最久未看的）；只休眠绝不关闭（tabs.remove 被静态断言禁止）；设置存 rednote.lru.v1（validateLruSettings 夹在 3..50），底栏可关自动休眠、调上限"
+    },
+    {
+      "id": "M8",
+      "name": "导入导出",
+      "done": true
+    },
+    {
+      "id": "M9",
+      "name": "AI 辅助分类（可选）",
+      "done": false
+    }
   ],
   "open_questions": [
-    { "id": "D1", "q": "是否上架 Chrome 商店", "recommendation": "先自用，不上架" },
-    { "id": "D2", "q": "多账号登录态怎么隔离", "recommendation": "移出本项目范围，插件不碰 Cookie；注意多 Profile 间 storage.local 隔离会导致树分裂" },
-    { "id": "D3", "q": "要不要 AI 辅助分类", "recommendation": "先不做" },
-    { "id": "D4", "q": "注入层归类默认值是否可靠（取决于用户是否跨领域乱刷）", "impact": "可能需要重做 inject.html 的面板" }
+    {
+      "id": "D1",
+      "q": "是否上架 Chrome 商店",
+      "recommendation": "先自用，不上架"
+    },
+    {
+      "id": "D2",
+      "q": "多账号登录态怎么隔离",
+      "recommendation": "移出本项目范围，插件不碰 Cookie；注意多 Profile 间 storage.local 隔离会导致树分裂"
+    },
+    {
+      "id": "D3",
+      "q": "要不要 AI 辅助分类",
+      "recommendation": "先不做"
+    },
+    {
+      "id": "D4",
+      "q": "注入层归类默认值是否可靠",
+      "status": "answered 2026-11-08",
+      "answer": "基本集中在一两个方向",
+      "impact": "「上次位置」成立；面板改为单选一条完整路径 + 两条「最近用过」兜底"
+    },
+    {
+      "id": "D5",
+      "q": "字段提取要不要读 __INITIAL_STATE__",
+      "status": "answered 2026-11-11; per-page exception APPROVED by user (B) 2026-11-14 22:17",
+      "answer": "DOM 为主，__INITIAL_STATE__ 兜底",
+      "impact": "身份三件套走按页面类型分流的语义锚点（不再用全页第一个 profile 链接）；弱判据字段用页面内联数据兜底，仍零请求零上传",
+      "exception": "APPROVED B：账号主页 /user/profile/<id> 单独走 state 优先（user.userPageData._rawValue.basicInfo），DOM 交叉校验，不一致则降级待确认、不落库；笔记页 /explore/<id> 维持 DOM 为主、state 兜底，且 L2 作者字段未定位前不参与身份判定。D5 主体不推翻，只按页面类型分流。零请求 / 零上传 / 跳过 user.userInfo 与 global.appSettings / 不取 xsecToken / 隐私说明措辞不变。见 TASK.md §14.3"
+    },
+    {
+      "id": "D6",
+      "q": "身份识别交互走哪种",
+      "status": "answered 2026-11-14 10:40",
+      "answer": "默认识别 + 允许更正（不是必须手动选作者）",
+      "impact": "注入层面板默认展示识别到的账号、一步可更正；更正后的账号驱动树归属与标签页标题改写。原型层已落地，由 test-identity.cjs 21/21 守住；写 extract.ts 时任何 high 都不得直接落库"
+    }
   ],
   "quality_gate": {
-    "tool": "hallmark sloplint",
-    "command": "node .agents/skills/hallmark/scripts/sloplint.mjs prototype --scope app --genre modern-minimal --render",
-    "requires": ["node 18+", "npm i -g puppeteer-core", "CHROME_PATH", "NODE_PATH"],
-    "current": "clean. 0 FAIL, 0 REFLEX, 0 WARN across 9 file(s)",
+    "tools": [
+      {
+        "name": "hallmark sloplint",
+        "command": "node .agents/skills/hallmark/scripts/sloplint.mjs prototype --scope app --genre modern-minimal --render",
+        "checks": "对比度 / 焦点环 / 窄屏溢出 / 遮挡 / 文字被压住",
+        "current": "clean. 0 FAIL, 0 REFLEX, 0 WARN across 10 file(s)"
+      },
+      {
+        "name": "structure audits",
+        "command": "node prototype/.hallmark/audit.cjs",
+        "checks": "标签闭合 / 树层级与 aria / 计数与渲染行数 / 拼出的标题 / 账号行与网格 / 遮挡 / 未定义类名 / 编码",
+        "current": "9/9 audits passed"
+      },
+      {
+        "name": "manager interaction tests",
+        "command": "node prototype/.hallmark/test-manage.cjs",
+        "checks": "搜索三处同步 / ⌘K / 多选与批量条 / 整理模式 / 新建分类 / 查看全部 / 树键盘 / 重命名撤销 / 移动计数 / 删除确认 / 归档 / 导入导出往返",
+        "current": "38/38 passed"
+      },
+      {
+        "name": "screen interaction tests",
+        "command": "node prototype/.hallmark/test-screens.cjs",
+        "checks": "侧边栏菜单/批量/快捷键/roving focus / 阅读器翻页与批注 / 注入层面板与上次位置 / 弹窗页校验",
+        "current": "59/59 passed（含账号主页 10 条 + 右键记笔记 7 条 + 点卡片进详情 6 条断言）"
+      },
+      {
+        "name": "probe self-test",
+        "command": "node prototype/.hallmark/test-probe.cjs",
+        "checks": "语义锚点与身份块 / 空页面不编造 / 忽略 #rednote-root 自身 DOM / 输出卫生三条硬规则（跳过登录态分支、无 headerHtml、xhsId 与 ipLocation 拆分）+ 模拟主页验证 PII 隔离",
+        "current": "17/17 passed"
+      },
+      {
+        "name": "probe zero-side-effect",
+        "command": "node prototype/.hallmark/test-probe-safety.cjs",
+        "checks": "合规红线 R4：静态无 fetch/XHR/chrome.*/存储/定时器/点击/改 DOM；运行期对外请求 0、DOM 变更 0、存储与标题 URL 不变",
+        "current": "9/9 passed"
+      },
+      {
+        "name": "identity contract",
+        "command": "node prototype/.hallmark/test-identity.cjs",
+        "checks": "产品决策「默认识别 + 允许更正」：默认态 / 一步更正 / 表单内 Esc 只收表单 / 标题改写跟随更正后的账号 / 作者行主入口与互动条避让 / 状态页三种身份态 / 侧边栏 signature / 管理页无编造指标；含真实落盘破坏性验证",
+        "current": "21/21 passed"
+      },
+      {
+        "name": "T2 extract verdict behavior",
+        "command": "node --experimental-strip-types tests/test-extract.mjs",
+        "checks": "Node 22 类型擦除直接 import 真 src/content/extract.ts（不测镜像）：L0 URL 解析、D5=B 按页面类型分流、L1/L2 交叉校验、禁止取映射表首条、白名单排除 token 与正文图片他人列表、骨架态语义、confirmed 恒 false、深度冻结输入下零副作用",
+        "current": "24/24 passed"
+      },
+      {
+        "name": "extension source invariants",
+        "command": "node tests/test-invariants.cjs",
+        "checks": "扫 extension/ + src/ 源码：周期任务、主动联网 API、x-s/x-t/sign、Cookie/webRequest、远程脚本注入、R6 违禁文案；注释先剥离；含扫描器自测、文件枚举断言与 src/ 盲区自测",
+        "current": "47/47 passed"
+      },
+      {
+        "name": "extension manifest whitelist",
+        "command": "node tests/test-manifest.cjs",
+        "checks": "permissions 允许清单；host_permissions 只允许 xiaohongshu.com；校验引用文件存在、CSP、Chrome 版本下限；含 6 项注入自测",
+        "current": "8/8 passed"
+      },
+      {
+        "name": "sidepanel render + zero network",
+        "command": "node tests/test-sidepanel.cjs",
+        "checks": "侧边栏渲染、chrome stub 下版本/storage 自检、CSS 令牌生效、零 http(s) 请求、扩展 API 缺席时优雅降级；真挂载四层树且每层 listStyleType=none、嵌套 ul 的 padding/margin 归零、账号行缩进 36px（2026-11-24 ○/▪ 回归）",
+        "current": "15/15 passed"
+      },
+      {
+        "name": "L2 fixture + D5 contract",
+        "command": "node prototype/.hallmark/test-l2-contract.cjs",
+        "checks": "第三份真实样本事实守恒（hasMap/mapKeys/hasNote/noteKeys/authorKeys）；authorKeys 与 authorFieldLocated 派生一致性；禁止取 noteDetailMap 首条；D5 拍板 B 确实落进 STATE.json / TASK.md / COMPLIANCE.md / 需求文档；extract.ts 一旦创建须通过三条前置约束；零依赖只读",
+        "current": "49/49 passed"
+      },
+      {
+        "name": "live Chrome extension load + sidePanel",
+        "command": "node tests/verify-live-extension.cjs",
+        "checks": "独立临时 profile + CDP Extensions.loadUnpacked 真装扩展；service worker / chrome://extensions 卡片 / 扩展页 200 / 版本与 storage 自检 / sidePanel.action.storage API / 零 http(s) 请求 / 零未捕获错误 / sidePanel.open 真的打开面板 / 截图；移除 Puppeteer 默认 --disable-extensions；含真实落盘破坏性验证",
+        "current": "19/19 passed"
+      },
+      {
+        "name": "runtime chain behavior",
+        "command": "node --experimental-strip-types tests/test-runtime.mjs",
+        "checks": "直接 import 真 TS：MAIN world 白名单（塞入会话类字段/正文/图片/他人列表/登录态，输出必须干净）、URL id 精确索引、miniState→extract 联动、D5=B、收藏幂等、更正驱动标题、树编辑、导入校验、标题清洗、源码静态约束、构建产物标记；M3/M4/M5/M7 纯函数（账号卡事实/网格筛选/阅读器序列/LRU 判定）；注入层锚点选择纯函数（同作者诱饵链接不带偏行内入口）；收纳箱建议与整箱整理（作者未知草稿共用随手记节点、主页落同名账号、dominantDomain 跳过未分类）",
+        "current": "129/129 passed（原 120；+平台数字只取三格、其他 basicInfo 键不回传、不参与身份判定）"
+      },
+      {
+        "name": "manager page behavior",
+        "command": "node tests/test-manager.cjs",
+        "checks": "file:// + chrome stub 真点：三栏渲染、树四层、账号卡本地事实、账号批注落 storage.local、笔记详情与 signature、搜索/标签筛选联动、树节点钻取与右栏标题跟随、卡片「阅读」进插件内 reader / 「原页」开收藏地址、分段过滤、LRU 底栏（RUN 回执/开关/上限）、零对外请求、无扩展 API 优雅降级；阅读器侧另断言顶栏面包屑、标签页现在显示/写入之后、聚焦（tabs.update+windows.update）与写回（WRITE_TAB_TITLE）真动作、页签关掉时禁用它并如实说明",
+        "current": "52/52 passed（含右键七项菜单/F2/移动/加标签/打名字删/归档进全部收藏/快速添加/整理模式多选）"
+      },
+      {
+        "name": "column layout behavior",
+        "command": "node --experimental-strip-types tests/test-columns.mjs",
+        "checks": "宽度区间 / 默认比例 / 存储值净化 / CSS 变量输出 / 拖动位移夹取",
+        "current": "6/6 passed"
+      },
+      {
+        "name": "reader page behavior",
+        "command": "node tests/test-reader.cjs",
+        "checks": "file:// + chrome stub 真点：直链打开指定笔记、signature 与翻页计数、←→ 真翻页与头尾边界、批注保存落 storage.local、打开原页用收藏地址、如实声明正文不落本地、零对外请求、优雅降级",
+        "current": "25/25 passed（原 23；+顶栏最左是原型那个「← 返回」、点它真的关掉阅读器页签回管理页且不额外开页）"
+      },
+      {
+        "name": "real-Chrome end-to-end closed loop",
+        "command": "node tests/verify-live-flow.cjs",
+        "checks": "CDP 装载扩展，请求层用本地 HTML 模拟笔记页（零真实网络往返）→ content script 自动注入 → 默认识别 → 一步更正 → 收藏 → 标题改写 → 树与 signature → storage.local 白名单核验 → SPA 路由收起 → Shadow DOM 令牌生效 → 零对外请求 → 三张截图；模拟页埋两个同作者诱饵链接，断言行内入口锚在详情栏作者行旁且长得像平台描边药丸",
+        "current": "38/38 passed"
+      },
+      {
+        "name": "one-command full acceptance",
+        "command": "npm test",
+        "checks": "类型检查 → npm run build（五入口）→ 16 条门禁 → Hallmark 设计体检，任一失败即 rc=1",
+        "current": "21/21 suites green（注入层入口位置 10/10）"
+      }
+    ],
+    "requires": [
+      "node 22+ (--experimental-strip-types)",
+      "puppeteer-core",
+      "CHROME_PATH",
+      "NODE_PATH",
+      "npm install"
+    ],
+    "one_command": "npm test",
     "screenshots": "prototype/.hallmark/shots"
   },
   "files": {
     "handoff": "HANDOFF.md",
+    "compliance": "COMPLIANCE.md",
+    "extension_root": "extension/",
+    "extension_manifest": "extension/manifest.json",
+    "extension_gates": "tests/",
+    "handoff_snapshot": ".agent/context/1114_PAUSE_红笺诊断探针与合规门禁交接/TASK.md",
     "requirements": "小红书树状管理插件-需求文档.md",
     "state": "STATE.json",
     "brand_evidence": ".hallmark/brand-spec.md",
-    "design_log": ".hallmark/log.json"
+    "design_log": ".hallmark/log.json",
+    "probe_fixtures": [
+      "prototype/.hallmark/fixtures/xhs-note-real-20261114.json",
+      "prototype/.hallmark/fixtures/xhs-profile-real-20261114.json",
+      "prototype/.hallmark/fixtures/xhs-notedetailmap-real-20261114.json",
+      "prototype/.hallmark/fixtures/xhs-noteauthor-real-20261114.json"
+    ],
+    "identity_gate": "prototype/.hallmark/test-identity.cjs",
+    "live_extension_gate": "tests/verify-live-extension.cjs",
+    "l2_contract_gate": "prototype/.hallmark/test-l2-contract.cjs",
+    "extract_module": "src/content/extract.ts",
+    "extract_behavior_gate": "tests/test-extract.mjs",
+    "current_truth": ".agent/context/1114_PAUSE_红笺诊断探针与合规门禁交接/TASK.md §16",
+    "build_script": "scripts/build.mjs",
+    "vite_config": "vite.config.mjs",
+    "runtime_behavior_gate": "tests/test-runtime.mjs",
+    "live_flow_gate": "tests/verify-live-flow.cjs",
+    "manager_page": [
+      "src/manager/App.tsx",
+      "src/manager/store.ts",
+      "src/manager/index.tsx",
+      "extension/manager/manager.html",
+      "src/manager/shell.tsx"
+    ],
+    "reader_page": [
+      "src/reader/App.tsx",
+      "src/reader/store.ts",
+      "src/reader/index.tsx",
+      "extension/reader/reader.html"
+    ],
+    "views_pure": "src/shared/views.ts",
+    "lru_pure": "src/shared/lru.ts",
+    "lru_bar_component": "src/shared/LruBar.tsx",
+    "manager_gate": "tests/test-manager.cjs",
+    "reader_gate": "tests/test-reader.cjs",
+    "one_command_gate": "tests/run-all.mjs",
+    "live_flow_shots": [
+      ".workbuddy/live-flow-capture.png",
+      ".workbuddy/live-flow-note.png",
+      ".workbuddy/live-flow-panel.png"
+    ],
+    "design_remediation": ".agent/context/1114_PAUSE_红笺诊断探针与合规门禁交接/TASK.md §12",
+    "manager_shell": "src/manager/shell.tsx",
+    "content_anchor_gate": "tests/test-content-anchors.cjs"
   }
 }

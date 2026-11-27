@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>红笺</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="mark" aria-hidden="true"></span>
+    <h1>红笺</h1>
+    <span class="stage">M0 骨架</span>
+  </header>
+
+  <main class="empty">
+    <div class="empty__glyph" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <p class="empty__title">侧边栏已就绪</p>
+    <p class="empty__lead">树、收藏和标签页标题改写会在后续阶段接上。这一屏现在只用来确认扩展能被加载、面板能被打开。</p>
+
+    <dl class="checks">
+      <div class="checks__row">
+        <dt>扩展版本</dt>
+        <dd id="check-version">检查中</dd>
+      </div>
+      <div class="checks__row">
+        <dt>扩展页面</dt>
+        <dd class="is-ok">已打开</dd>
+      </div>
+      <div class="checks__row">
+        <dt>本地存储</dt>
+        <dd id="check-storage">检查中</dd>
+      </div>
+      <div class="checks__row">
+        <dt>页面字段</dt>
+        <dd class="is-pending">待接入</dd>
+      </div>
+    </dl>
+  </main>
+
+  <!-- 真实扩展上下文里由 React 挂载主界面；骨架保留用于无扩展 API 时的优雅降级与自检 -->
+  <div id="root" hidden></div>
+
+  <footer class="foot">数据只存本机 · 不向平台发起请求</footer>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

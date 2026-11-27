@@ -4,105 +4,151 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>安静的蓝调色 淡淡的天空蓝 · 红笺</title>
-<meta name="description" content="红笺插件内的阅读视图：像网页一样读小红书笔记，但导航关系和批注都留在插件内。">
+<meta name="description" content="红笺插件内的阅读视图：像网页一样读收进来的小红书笔记，批注和标签留在本机。">
 <link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./screens/reader.css">
+<script src="./ui.js" defer></script>
+<script src="./reader.js" defer></script>
 </head>
-<body class="page">
+<!-- 预览状态：?note=n1|n2|n3 · ?cover=0（没存封面）· ?tab=open|drifted|closed（标签页三态）· ?body=missing · ?long=1 -->
+<body class="page page--reader">
 
-<header class="topbar">
-  <a class="btn btn--quiet" href="./manager.html">
-    <svg viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;">
+<header class="topbar reader-bar">
+  <button class="btn btn--quiet btn--sm" type="button" data-reader-back aria-label="返回管理页">
+    <svg class="reader-bar__icon" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
     </svg>
     返回
-  </a>
-  <nav class="crumb" aria-label="位置">
-    <a href="./manager.html">串珠领域</a>
-    <span class="crumb__sep">/</span>
-    <a href="./manager.html">做手链的</a>
-    <span class="crumb__sep">/</span>
-    <a href="./manager.html">花扑HUAPU</a>
-    <span class="crumb__sep">/</span>
-    <span>安静的蓝调色 淡淡的天空蓝</span>
+  </button>
+  <nav class="crumb reader-bar__crumb" aria-label="位置" data-crumb>
+    <a href="./manager.html?focus=%E4%B8%B2%E7%8F%A0%E9%A2%86%E5%9F%9F" data-go="串珠领域">串珠领域</a>
+    <span class="crumb__sep" aria-hidden="true">/</span>
+    <a href="./manager.html?focus=%E5%81%9A%E6%89%8B%E9%93%BE%E7%9A%84" data-go="做手链的">做手链的</a>
+    <span class="crumb__sep" aria-hidden="true">/</span>
+    <a href="./manager.html?focus=%E8%8A%B1%E6%89%91HUAPU" data-go="花扑HUAPU">花扑HUAPU</a>
+    <span class="crumb__sep" aria-hidden="true">/</span>
+    <span class="reader-bar__here" aria-current="page">安静的蓝调色 淡淡的天空蓝</span>
   </nav>
-  <span class="topbar__spacer"></span>
-  <a class="btn btn--quiet" href="https://www.xiaohongshu.com" target="_blank" rel="noreferrer">在浏览器打开原页</a>
 </header>
 
-<div class="reader">
+<main class="reader" data-reader>
 
-  <article class="reader__note">
+  <article class="reader__note" aria-labelledby="reader-title" data-note>
 
-    <img class="reader__cover" src="./assets/img/note-lanjing.jpg" alt="浅蓝色蓝水晶珠手链，被手指提起，暖木色桌面，桌上有一杯咖啡" width="480" height="640">
+    <div class="reader__media">
+      <img class="reader__cover" src="./assets/img/note-lanjing.jpg" alt="浅蓝色蓝水晶珠手链，被手指提起，暖木色桌面，桌上有一杯咖啡" width="480" height="640" data-note-cover>
+    </div>
 
     <div class="reader__text">
-      <h1 class="reader__title">安静的蓝调色 淡淡的天空蓝</h1>
-
-      <div class="reader__byline">
-        <img class="avatar avatar--md" src="./assets/img/avatar-huapu.jpg" alt="" width="36" height="36">
-        <b>花扑HUAPU</b>
-        <span class="profile__meta">2026-09-14 发布 · 山东</span>
+      <div class="reader__head">
+        <span class="reader__tile" aria-hidden="true" data-note-tile hidden>安静</span>
+        <h1 class="reader__title" id="reader-title" tabindex="-1" data-note-title>安静的蓝调色 淡淡的天空蓝</h1>
       </div>
 
-      <p class="reader__body">这串是今年最想复刻的一条。
+      <div class="reader__byline">
+        <img class="avatar avatar--md" src="./assets/img/avatar-huapu.jpg" alt="" width="36" height="36" data-note-avatar>
+        <span class="reader__who">
+          <a class="reader__owner" href="./manager.html?focus=%E8%8A%B1%E6%89%91HUAPU" data-go="花扑HUAPU" data-note-owner>花扑HUAPU</a>
+          <span class="reader__meta" data-note-meta>2026-09-14 发布 · 山东</span>
+        </span>
+        <span class="reader__do">
+          <button class="btn btn--quiet btn--sm" type="button" aria-pressed="false" data-reader-star>☆ 星标</button>
+          <button class="btn btn--sm" type="button" data-open-original>打开原页</button>
+        </span>
+      </div>
+
+      <p class="reader__body" data-note-body>这串是今年最想复刻的一条。
 
 蓝晶是雾蓝色的，不是那种很冲的蓝，光下会偏一点点灰，配 0.3mm 的银线刚好。线留 2cm 余量绕两圈，手围 15 的姐妹直接照抄就行。
 
 视频里那条是同款，不是我拍得好，是石头本身就很安静。🌸</p>
 
-      <div class="tagrow">
+      <div class="tagrow" data-note-tags>
         <span class="tag">#串珠</span>
         <span class="tag">#蓝水晶</span>
         <span class="tag">#手链搭配</span>
       </div>
 
-      <div class="reader__actions">
-        <span class="reader__action">♡ 2,418</span>
-        <span class="reader__action">收藏 863</span>
-        <span class="reader__action">评论 57</span>
-      </div>
+      <p class="reader__stats"><span>收藏那天页面上</span><span data-note-actions><span>♡ 2,418</span><span>收藏 863</span><span>评论 57</span></span></p>
     </div>
 
     <nav class="reader__pager" aria-label="翻页">
-      <a class="btn btn--quiet" href="./reader.html">上一篇 素银叠戴的两种戴法</a>
-      <a class="btn btn--quiet" href="./reader.html">下一篇 和田白玉配绳收尾</a>
+      <button class="btn btn--quiet btn--sm reader__pagebtn" type="button" data-reader-prev>
+        <svg class="reader__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="reader__pagelabel">上一篇</span><span class="reader__pagetitle" data-prev-title>素银叠戴的两种戴法</span>
+      </button>
+      <p class="reader__index" data-reader-index>第 2 / 3 篇 · 按 ← → 翻页</p>
+      <button class="btn btn--quiet btn--sm reader__pagebtn reader__pagebtn--next" type="button" data-reader-next>
+        <span class="reader__pagelabel">下一篇</span><span class="reader__pagetitle" data-next-title>和田白玉配绳收尾</span><svg class="reader__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3 L11 8 L6 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
     </nav>
 
   </article>
 
-  <aside class="reader__side" aria-label="我的批注">
+  <aside class="reader__side" aria-label="我的批注与这条的整理" data-reader-side>
 
-    <h2 class="block__head">我的批注</h2>
-    <div class="field">
-      <label class="field__label" for="reader-note">这条笔记的批注</label>
-      <textarea class="input" id="reader-note" rows="5">她的配线留了 2cm 余量，耳环也能照抄。蓝晶和银线一起拍比单拍好看，下次找她要配色号。</textarea>
-      <span class="field__help">只存在这台浏览器里，不会上传，也不会发到小红书</span>
-    </div>
+    <section class="reader__block" aria-labelledby="reader-note-head">
+      <h2 class="reader__blockhead" id="reader-note-head"><label for="reader-note">我的批注</label></h2>
+      <textarea class="input reader__annotation" id="reader-note" rows="5" placeholder="边读边记：配色、做法、要抄的细节…" aria-describedby="reader-note-state" data-note-annotation>她的配线留了 2cm 余量，耳环也能照抄。蓝晶和银线一起拍比单拍好看，下次找她要配色号。</textarea>
+      <p class="reader__status" id="reader-note-state" role="status" data-note-state>已存 · 只在本机</p>
+    </section>
 
-    <div class="chips">
-      <button class="chip" type="button" aria-pressed="true">配色参考</button>
-      <button class="chip" type="button" aria-pressed="true">待复刻</button>
-      <button class="chip" type="button">加标签</button>
-    </div>
-
-    <h2 class="block__head">这条笔记所在的标签页</h2>
-    <dl class="titleswap">
-      <div>
-        <dt>现在显示</dt>
-        <dd>小红书 - 你的生活兴趣社区</dd>
+    <section class="reader__block" aria-labelledby="reader-tags-head">
+      <h2 class="reader__blockhead" id="reader-tags-head">标签</h2>
+      <div class="reader__tagbox">
+        <div class="chips reader__chips" data-note-chips>
+          <button class="chip" type="button" aria-pressed="true" data-chip="配色参考">配色参考</button>
+          <button class="chip" type="button" aria-pressed="true" data-chip="待复刻">待复刻</button>
+          <button class="chip" type="button" aria-pressed="false" data-chip="灵感">灵感</button>
+          <button class="chip" type="button" aria-pressed="false" data-chip="配绳">配绳</button>
+        </div>
+        <input class="chip-input reader__taginput" type="text" placeholder="＋ 加标签" aria-label="加标签，回车确认" title="带 ✓ 的是这条已有的；点一下加上或去掉，新标签在这里输入后回车" data-tag-input>
       </div>
-      <div>
-        <dt>写入之后</dt>
-        <dd class="is-write">花扑HUAPU · 安静的蓝调色</dd>
+    </section>
+
+    <dl class="reader__facts">
+      <div class="reader__fact">
+        <dt>归属</dt>
+        <dd>
+          <span class="reader__path" data-note-path>串珠领域 / 做手链的 / 花扑HUAPU</span>
+          <span class="reader__hint">换方向要整个账号一起换 · <a class="reader__inline" href="./manager.html?focus=%E8%8A%B1%E6%89%91HUAPU" data-go-account>在管理页换</a></span>
+        </dd>
+      </div>
+      <div class="reader__fact">
+        <dt>标签页</dt>
+        <dd class="reader__tab" data-tab data-tab-state="drifted">
+          <span class="reader__tabline">
+            <span class="reader__dot" aria-hidden="true"></span>
+            <span data-tab-status>页签开着，标题被网页换掉了</span>
+          </span>
+          <span class="reader__hint" data-tab-title>现在显示「小红书 - 你的生活兴趣社区」</span>
+          <button class="btn btn--quiet btn--sm reader__tabfix" type="button" data-write-title>改回红笺标题</button>
+        </dd>
       </div>
     </dl>
-    <div class="profile__actions">
-      <button class="btn btn--quiet" type="button">聚焦这个标签页</button>
-      <button class="btn btn--quiet" type="button">写回标签页</button>
+
+    <div class="reader__danger" data-reader-housekeeping>
+      <div class="reader__archive">
+        <button class="btn btn--quiet btn--sm" type="button" data-reader-archive>归档这条</button>
+        <span class="reader__hint">从阅读里收起，管理页「已归档」能找回</span>
+      </div>
+      <button class="btn btn--danger-text" type="button" aria-expanded="false" aria-controls="reader-confirm" data-reader-delete>删除这条</button>
+      <div class="reader__confirm" id="reader-confirm" role="group" aria-labelledby="reader-confirm-text" data-delete-confirm hidden>
+        <p class="reader__confirmtext" id="reader-confirm-text">删掉这条和它的批注、标签？删完能马上撤销，过后就找不回了。</p>
+        <div class="reader__confirmrow">
+          <button class="btn btn--text" type="button" data-delete-cancel>取消</button>
+          <button class="btn btn--danger btn--sm" type="button" data-delete-confirm-go>删除</button>
+        </div>
+      </div>
     </div>
 
   </aside>
 
-</div>
+  <section class="reader__empty" aria-labelledby="reader-empty-title" data-reader-empty hidden>
+    <h1 class="reader__emptytitle" id="reader-empty-title" tabindex="-1">这里的笔记都整理完了</h1>
+    <p class="reader__emptytext" data-empty-text>归档的能在管理页「已归档」里找回。</p>
+    <button class="btn" type="button" data-empty-back>回到 花扑HUAPU</button>
+  </section>
+
+</main>
 </body>
 </html>

@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "红笺",
+  "version": "0.6.3",
+  "description": "把已经打开的小红书页面收进本机的一棵树，收藏时改写标签页标题。数据只存本机。",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "tabs",
+    "sidePanel",
+    "scripting",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "*://xiaohongshu.com/*",
+    "*://*.xiaohongshu.com/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "红笺",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://xiaohongshu.com/*",
+        "*://*.xiaohongshu.com/*"
+      ],
+      "js": [
+        "content/placeholder.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -4,390 +4,962 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>红笺 · 管理页原型</title>
-<meta name="description" content="小红书页面整理器的管理页原型：左侧是带预览的领域、方向、账号、笔记四级树，右侧是账号详情与收藏的笔记。">
+<meta name="description" content="小红书页面整理器的管理页原型：左边是领域、方向、账号、笔记四级树，中间是选中的账号或分类，右边是收进来的笔记。">
 <link rel="stylesheet" href="./app.css">
 <link rel="stylesheet" href="./manager.css">
+<link rel="stylesheet" href="./screens/manager.css">
 <script src="./manager.js" defer></script>
+<script src="./manage.js" defer></script>
 </head>
 <body class="page manager-page">
 
-<header class="topbar">
+<!-- 顶栏：左边是「在哪」（工作台 / 收纳箱），中间是找，右边是低频的数据与设置。 -->
+<header class="topbar mgr-top">
   <p class="brand">红笺</p>
-  <span class="topbar__spacer"></span>
-  <div class="search">
-    <label class="visually-hidden" for="q-page">搜索账号、笔记或批注</label>
+  <div class="seg mgr-top__views" role="group" aria-label="视图">
+    <button class="seg__btn" type="button" data-view="work" aria-current="page">工作台</button>
+    <button class="seg__btn" type="button" data-view="inbox">收纳箱<span class="seg__count" data-inbox-count>3</span></button>
+  </div>
+  <div class="search mgr-top__search">
+    <label class="visually-hidden" for="q-page">搜索账号、笔记或标签</label>
     <svg class="search__icon" viewBox="0 0 16 16" aria-hidden="true">
       <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
       <path d="M10.4 10.4 L14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
     </svg>
-    <input class="search__input" id="q-page" type="search" placeholder="搜索账号、笔记或批注" autocomplete="off">
+    <input class="search__input" id="q-page" type="search" placeholder="搜账号、笔记标题或标签" autocomplete="off" aria-keyshortcuts="Control+K Meta+K">
+    <kbd class="mgr-top__kbd" aria-hidden="true">⌘K</kbd>
   </div>
-  <button class="btn btn--quiet" type="button">导入 JSON</button>
-  <button class="btn btn--quiet" type="button">导出 JSON</button>
-  <button class="icon-btn" type="button" aria-label="设置">
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"></circle>
-      <path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1M12.5 12.5l-1.1-1.1M4.6 4.6L3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
-    </svg>
-  </button>
+  <div class="mgr-top__tools">
+    <button class="btn btn--quiet btn--sm" type="button" data-sweep title="把现在开着的小红书页面放进收纳箱，逐条决定收不收">归纳打开中的页面</button>
+    <button class="btn btn--text btn--sm" type="button" data-data-menu aria-haspopup="menu" aria-expanded="false">数据
+      <svg class="mgr-top__caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 7.5 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </button>
+    <button class="icon-btn" type="button" aria-label="设置" title="设置" data-settings>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"></circle>
+        <path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1M12.5 12.5l-1.1-1.1M4.6 4.6L3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+      </svg>
+    </button>
+  </div>
 </header>
 
-<div class="workbench">
+<!-- 「数据」菜单：导入导出这类一个月用一次的动作收在这里，清空排最后、标红。 -->
+<div class="menu menu--float" role="menu" aria-label="数据" data-data-list hidden>
+  <button class="menu__item" type="button" role="menuitem" data-import>导入 JSON…</button>
+  <button class="menu__item" type="button" role="menuitem" data-export>导出 JSON</button>
+  <button class="menu__item" type="button" role="menuitem" data-export-md>导出 Markdown</button>
+  <div class="menu__sep" role="separator"></div>
+  <button class="menu__item menu__item--danger" type="button" role="menuitem" data-reset>清空全部数据…</button>
+</div>
 
-  <section class="workbench__tree" aria-label="小红书页面导航">
+<div class="workbench mgr" data-view-work>
 
-    <details class="quickadd quickadd--compact">
-      <summary>
-        <span class="quickadd__summary-icon" aria-hidden="true">+</span>
-        <span><strong>快速添加账号</strong><small>粘贴主页链接，归到一个方向</small></span>
-      </summary>
-      <form class="quickadd__form" data-endpoint="" novalidate>
-        <div class="quickadd__row">
-          <label class="visually-hidden" for="qa-url">小红书主页链接或小红书号</label>
-          <input class="input" id="qa-url" name="qa-url" type="text" placeholder="主页链接或小红书号" autocomplete="off">
-          <button class="btn" type="submit">添加</button>
-        </div>
-        <div class="quickadd__row">
-          <label class="field__label" for="qa-dest">归到</label>
-          <select class="input" id="qa-dest" name="qa-dest">
-            <option>串珠领域 / 做手链的</option>
-            <option>串珠领域 / 蓝色水晶</option>
-            <option>串珠领域 / 中国风</option>
-            <option>串珠领域 / ins 风</option>
-            <option>串珠领域 / 水晶运营</option>
-          </select>
-        </div>
-        <p class="field__help">收藏后自动挂到树上，数据只存在本地。</p>
-      </form>
-    </details>
-
-    <section class="tree-card navigator" aria-labelledby="navigator-title">
-      <header class="navigator__head">
-        <div>
-          <h2 class="navigator__title" id="navigator-title">内容导航</h2>
-          <p class="navigator__path">领域 → 方向 → 账号 → 笔记</p>
-        </div>
-        <button class="navigator__action" type="button" data-collapse-all>全部收起</button>
-      </header>
-      <div class="navigator__summary">
-        <strong>10 篇笔记</strong>
-        <span>8 个账号 · 7 个方向</span>
-        <span class="navigator__preview-hint">封面预览</span>
+  <section class="workbench__tree navigator" aria-labelledby="navigator-title">
+    <header class="navigator__head">
+      <h2 class="navigator__title" id="navigator-title">内容导航</h2>
+      <p class="navigator__summary"><strong>12 篇笔记</strong><span>6 个账号</span><span>6 个方向</span></p>
+    </header>
+    <div class="navigator__tools" role="toolbar" aria-label="树的操作">
+      <button class="btn btn--text btn--sm" type="button" data-add-account>
+        <svg class="btn__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>添加账号</button>
+      <button class="btn btn--text btn--sm" type="button" data-new-node>新建方向</button>
+      <span class="navigator__tools-gap"></span>
+      <button class="btn btn--text btn--sm" type="button" data-organize aria-pressed="false" title="进入后单击就是多选，Esc 退出">整理树</button>
+      <button class="btn btn--text btn--sm" type="button" data-collapse-all>全部收起</button>
+    </div>
+    <div class="navigator__scroll" data-tree-scroll>
+        <ul class="tree" role="tree" aria-label="小红书页面树" aria-multiselectable="false">
+  
+          <li role="treeitem" aria-expanded="true" data-node="串珠领域">
+            <div class="node node--domain">
+              <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 串珠领域">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </button>
+              <button class="node__main" type="button" data-select="domain" data-name="串珠领域" data-count="9" data-path="串珠领域" aria-label="查看 串珠领域 的 9 篇笔记">
+                <span class="node__body">
+                  <span class="node__titleline">
+                    <span class="node__name">串珠领域</span>
+                    <span class="node__badge">9 篇</span>
+                  </span>
+                </span>
+              </button>
+            </div>
+            <ul role="group">
+  
+              <li role="treeitem" aria-expanded="true" data-node="做手链的">
+                <div class="node node--direction">
+                  <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 做手链的">
+                    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="node__main" type="button" data-select="direction" data-name="做手链的" data-count="6" data-path="串珠领域 / 做手链的" aria-label="查看 做手链的 的 6 篇笔记">
+                    <span class="node__body">
+                      <span class="node__titleline">
+                        <span class="node__name">做手链的</span>
+                        <span class="node__badge">6 篇</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <ul role="group">
+  
+                  <li role="treeitem" aria-expanded="true" data-node="花扑Huapu">
+                    <div class="node node--account is-selected">
+                      <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 花扑Huapu 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="花扑Huapu" data-count="4" data-path="串珠领域 / 做手链的 / 花扑Huapu" aria-current="true" aria-label="查看 花扑Huapu 在 做手链的 下的 4 篇笔记">
+                        <img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="28" height="28">
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">花扑<small class="brand-suffix">Huapu</small></span>
+                            <span class="node__live" title="2 个标签页开着"><span class="visually-hidden">2 个标签页开着</span></span>
+                            <span class="node__badge">4 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group">
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n1" href="./reader.html?note=n1">
+                          <img class="node__thumb" src="./assets/img/note-lanjing.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">安静的蓝调色 淡淡的天空蓝</span>
+                            <span class="node__meta">配色参考，有批注</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n2" href="./reader.html?note=n2">
+                          <img class="node__thumb" src="./assets/img/note-suyin.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">素银叠戴的两种戴法</span>
+                            <span class="node__meta">待复刻，3 天前收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n3" href="./reader.html?note=n3">
+                          <img class="node__thumb" src="./assets/img/note-baiyu.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">和田白玉配绳收尾</span>
+                            <span class="node__meta">10 分钟前收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n4" href="./reader.html?note=n4">
+                          <img class="node__thumb" src="./assets/img/note-yuan.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">蓝晶原矿开箱 这一批很干净</span>
+                            <span class="node__meta">配色参考，上周收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+  
+                  <li role="treeitem" aria-expanded="true" data-node="白玉小铺">
+                    <div class="node node--account">
+                      <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 白玉小铺 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="白玉小铺" data-count="2" data-path="串珠领域 / 做手链的 / 白玉小铺" aria-label="查看 白玉小铺 在 做手链的 下的 2 篇笔记">
+                        <img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="28" height="28">
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">白玉小铺</span>
+                            <span class="node__live" title="1 个标签页开着"><span class="visually-hidden">1 个标签页开着</span></span>
+                            <span class="node__badge">2 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group">
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n6" href="./reader.html?note=n6">
+                          <img class="node__thumb" src="./assets/img/note-baiyu.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">白玉珠串的日常搭配</span>
+                            <span class="node__meta">3 天前收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n7" href="./reader.html?note=n7">
+                          <img class="node__thumb" src="./assets/img/note-suyin.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">素银与白玉的三种叠戴</span>
+                            <span class="node__meta">有批注，上周收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+  
+                </ul>
+              </li>
+  
+              <li role="treeitem" aria-expanded="true" data-node="蓝色水晶">
+                <div class="node node--direction">
+                  <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 蓝色水晶">
+                    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="node__main" type="button" data-select="direction" data-name="蓝色水晶" data-count="1" data-path="串珠领域 / 蓝色水晶" aria-label="查看 蓝色水晶 的 1 篇笔记">
+                    <span class="node__body">
+                      <span class="node__titleline">
+                        <span class="node__name">蓝色水晶</span>
+                        <span class="node__badge">1 篇</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <ul role="group">
+                  <li role="treeitem" aria-expanded="true" data-node="晶石记事">
+                    <div class="node node--account">
+                      <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 晶石记事 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="晶石记事" data-count="1" data-path="串珠领域 / 蓝色水晶 / 晶石记事" aria-label="查看 晶石记事 在 蓝色水晶 下的 1 篇笔记">
+                        <img class="node__avatar" src="./assets/img/avatar-jing-shi.jpg" alt="" width="28" height="28">
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">晶石记事</span>
+                            <span class="node__live" title="1 个标签页开着"><span class="visually-hidden">1 个标签页开着</span></span>
+                            <span class="node__badge">1 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group">
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n8" href="./reader.html?note=n8">
+                          <img class="node__thumb" src="./assets/img/note-yuan.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">蓝晶原矿的纹理与净度</span>
+                            <span class="node__meta">有批注，昨天收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+  
+              <li role="treeitem" aria-expanded="false" data-node="中国风">
+                <div class="node node--direction is-collapsed">
+                  <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 中国风">
+                    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="node__main" type="button" data-select="direction" data-name="中国风" data-count="1" data-path="串珠领域 / 中国风" aria-label="查看 中国风 的 1 篇笔记">
+                    <span class="node__body">
+                      <span class="node__titleline">
+                        <span class="node__name">中国风</span>
+                        <span class="node__badge">1 篇</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <ul role="group" hidden>
+                  <li role="treeitem" aria-expanded="true" data-node="青瓷杂货">
+                    <div class="node node--account">
+                      <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 青瓷杂货 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="青瓷杂货" data-count="1" data-path="串珠领域 / 中国风 / 青瓷杂货" aria-label="查看 青瓷杂货 在 中国风 下的 1 篇笔记">
+                        <span class="node__avatar node__avatar--text" aria-hidden="true">青</span>
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">青瓷杂货</span>
+                            <span class="node__badge">1 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group">
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n9" href="./reader.html?note=n9">
+                          <img class="node__thumb" src="./assets/img/note-chanhua.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">缠花手链的做法拆解</span>
+                            <span class="node__meta">2 周前收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+  
+              <li role="treeitem" aria-expanded="false" data-node="ins 风">
+                <div class="node node--direction is-collapsed">
+                  <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 ins 风">
+                    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="node__main" type="button" data-select="direction" data-name="ins 风" data-count="1" data-path="串珠领域 / ins 风" aria-label="查看 ins 风 的 1 篇笔记">
+                    <span class="node__body">
+                      <span class="node__titleline">
+                        <span class="node__name">ins 风</span>
+                        <span class="node__badge">1 篇</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <ul role="group" hidden>
+                  <li role="treeitem" aria-expanded="false" data-node="花扑Huapu">
+                    <div class="node node--account">
+                      <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 花扑Huapu 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="花扑Huapu" data-count="1" data-path="串珠领域 / ins 风 / 花扑Huapu" aria-label="查看 花扑Huapu 在 ins 风 下的 1 篇笔记">
+                        <img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="28" height="28">
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">花扑<small class="brand-suffix">Huapu</small></span>
+                            <span class="node__badge">1 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group" hidden>
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n5" href="./reader.html?note=n5">
+                          <img class="node__thumb" src="./assets/img/note-zijingshui.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">紫水晶的一百种串法</span>
+                            <span class="node__meta">有批注，昨天收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+  
+            </ul>
+          </li>
+  
+          <li role="treeitem" aria-expanded="true" data-node="金融投资">
+            <div class="node node--domain">
+              <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 金融投资">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </button>
+              <button class="node__main" type="button" data-select="domain" data-name="金融投资" data-count="3" data-path="金融投资" aria-label="查看 金融投资 的 3 篇笔记">
+                <span class="node__body">
+                  <span class="node__titleline">
+                    <span class="node__name">金融投资</span>
+                    <span class="node__badge">3 篇</span>
+                  </span>
+                </span>
+              </button>
+            </div>
+            <ul role="group">
+              <li role="treeitem" aria-expanded="false" data-node="科技领域">
+                <div class="node node--direction is-collapsed">
+                  <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 科技领域">
+                    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="node__main" type="button" data-select="direction" data-name="科技领域" data-count="2" data-path="金融投资 / 科技领域" aria-label="查看 科技领域 的 2 篇笔记">
+                    <span class="node__body">
+                      <span class="node__titleline">
+                        <span class="node__name">科技领域</span>
+                        <span class="node__badge">2 篇</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <ul role="group" hidden>
+                  <li role="treeitem" aria-expanded="true" data-node="科技观察">
+                    <div class="node node--account">
+                      <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 科技观察 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="科技观察" data-count="2" data-path="金融投资 / 科技领域 / 科技观察" aria-label="查看 科技观察 在 科技领域 下的 2 篇笔记">
+                        <span class="node__avatar node__avatar--text" aria-hidden="true">科</span>
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">科技观察</span>
+                            <span class="node__badge">2 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group">
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n10" href="./reader.html?note=n10">
+                          <img class="node__thumb" src="./assets/img/note-jingji.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">科技行业的年度观察</span>
+                            <span class="node__meta">3 天前收</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n11" href="./reader.html?note=n11">
+                          <img class="node__thumb" src="./assets/img/note-xiaofei.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">科技与消费的交叉趋势</span>
+                            <span class="node__meta">3 天前收藏</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+              <li role="treeitem" aria-expanded="false" data-node="传统消费">
+                <div class="node node--direction is-collapsed">
+                  <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 传统消费">
+                    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="node__main" type="button" data-select="direction" data-name="传统消费" data-count="1" data-path="金融投资 / 传统消费" aria-label="查看 传统消费 的 1 篇笔记">
+                    <span class="node__body">
+                      <span class="node__titleline">
+                        <span class="node__name">传统消费</span>
+                        <span class="node__badge">1 篇</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <ul role="group" hidden>
+                  <li role="treeitem" aria-expanded="true" data-node="消费笔记">
+                    <div class="node node--account">
+                      <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 消费笔记 的笔记">
+                        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                      </button>
+                      <button class="node__main" type="button" data-select="account" data-name="消费笔记" data-count="1" data-path="金融投资 / 传统消费 / 消费笔记" aria-label="查看 消费笔记 在 传统消费 下的 1 篇笔记">
+                        <span class="node__avatar node__avatar--text" aria-hidden="true">消</span>
+                        <span class="node__body">
+                          <span class="node__titleline">
+                            <span class="node__name">消费笔记</span>
+                            <span class="node__badge">1 篇</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                    <ul role="group">
+                      <li role="treeitem">
+                        <a class="node node--note" data-note-id="n12" href="./reader.html?note=n12">
+                          <img class="node__thumb" src="./assets/img/note-xiaofei.jpg" alt="" width="26" height="34">
+                          <span class="node__body">
+                            <span class="node__name">传统消费品牌观察</span>
+                            <span class="node__meta">有批注，3 天前收藏</span>
+                          </span>
+                          <span class="node__open" aria-hidden="true">阅读</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+  
+        </ul>      <p class="navigator__empty" data-tree-empty hidden>树里没有匹配的分类或账号。</p>
+      <div class="skel-list" data-skel aria-hidden="true" hidden>
+        <span class="skel skel--w70"></span><span class="skel skel--w40"></span><span class="skel skel--w70"></span><span class="skel skel--w40"></span><span class="skel skel--w70"></span>
       </div>
-
-      <ul class="tree" role="tree" aria-label="小红书页面树">
-
-        <li role="treeitem" aria-expanded="true">
-          <div class="node node--domain">
-            <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 串珠领域">
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-            </button>
-            <button class="node__select" type="button" data-select="domain" data-name="串珠领域" data-count="7" data-path="串珠领域 / 串珠领域" aria-label="查看 串珠领域的 7 篇笔记">
-              <span class="node__label"><span class="node__name">串珠领域</span><span class="node__meta">5 个方向 · 7 篇笔记</span></span>
-              <span class="node__peek">
-                <span class="thumb-stack" aria-hidden="true"><img src="./assets/img/note-zhenzhu.jpg" alt="" width="28" height="36"><img src="./assets/img/note-lanjing.jpg" alt="" width="28" height="36"><img src="./assets/img/note-baiyu.jpg" alt="" width="28" height="36"></span>
-                <span class="node__peek-copy"><strong>刚刚收藏</strong><span>一串珍珠，配绳换了两次</span></span>
-              </span>
-            </button>
-          </div>
-          <ul role="group">
-
-            <li role="treeitem" aria-expanded="true">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 做手链的">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="做手链的" data-count="5" data-path="串珠领域 / 做手链的" aria-label="查看 做手链的的 5 篇笔记">
-                  <span class="node__label"><span class="node__name">做手链的</span><span class="node__meta">2 个账号 · 5 篇笔记</span></span>
-                  <span class="node__peek">
-                    <span class="thumb-stack" aria-hidden="true"><img src="./assets/img/avatar-huapu.jpg" alt="" width="24" height="24"><img src="./assets/img/avatar-baiyu.jpg" alt="" width="24" height="24"></span>
-                    <span class="node__peek-copy"><strong>最近活跃</strong><span>花扑HUAPU</span></span>
-                  </span>
-                </button>
-              </div>
-              <ul role="group">
-
-                <li role="treeitem" aria-expanded="true">
-                  <div class="node node--account is-selected">
-                    <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 花扑HUAPU 的笔记">
-                      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                    </button>
-                    <button class="node__select" type="button" data-select="account" data-name="花扑Huapu" data-count="6" data-path="串珠领域 / 做手链的 / 花扑Huapu" aria-current="true" aria-label="查看 花扑Huapu 的 6 篇笔记">
-                      <img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="32" height="32">
-                      <span class="node__label"><span class="node__name">花扑<small class="brand-suffix">Huapu</small></span><span class="node__meta"><i class="status-dot" aria-hidden="true"></i>2 个标签页 · 6 篇笔记</span></span>
-                      <span class="node__peek"><span class="node__peek-copy"><strong>配色参考</strong><span>值得长期跟</span></span></span>
-                    </button>
-                  </div>
-                  <ul role="group">
-                    <li role="treeitem">
-                      <a class="node node--note" href="./reader.html">
-                        <img class="node__thumb" src="./assets/img/note-lanjing.jpg" alt="" width="32" height="42">
-                        <span class="node__label"><span class="node__name">安静的蓝调色 淡淡的天空蓝</span><span class="node__meta">配色参考 · 有批注</span></span>
-                        <span class="node__open" aria-hidden="true">↗</span>
-                      </a>
-                    </li>
-                    <li role="treeitem">
-                      <a class="node node--note" href="./reader.html">
-                        <img class="node__thumb" src="./assets/img/note-suyin.jpg" alt="" width="32" height="42">
-                        <span class="node__label"><span class="node__name">素银叠戴的两种戴法</span><span class="node__meta">待复刻 · 41 次收藏</span></span>
-                        <span class="node__open" aria-hidden="true">↗</span>
-                      </a>
-                    </li>
-                    <li role="treeitem">
-                      <a class="node node--note" href="./reader.html">
-                        <img class="node__thumb" src="./assets/img/note-baiyu.jpg" alt="" width="32" height="42">
-                        <span class="node__label"><span class="node__name">和田白玉配绳收尾</span><span class="node__meta">28 次收藏</span></span>
-                        <span class="node__open" aria-hidden="true">↗</span>
-                      </a>
-                    </li>
-                    <li role="treeitem">
-                      <a class="node node--note" href="./reader.html">
-                        <img class="node__thumb" src="./assets/img/note-yuan.jpg" alt="" width="32" height="42">
-                        <span class="node__label"><span class="node__name">蓝晶原矿开箱 这一批很干净</span><span class="node__meta">配色参考 · 93 次收藏</span></span>
-                        <span class="node__open" aria-hidden="true">↗</span>
-                      </a>
-                    </li>
-                  </ul>
-                </li>
-
-                <li role="treeitem">
-                  <div class="node node--account">
-                    <img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="32" height="32">
-                    <button class="node__select" type="button" data-select="account" data-name="白玉小铺" data-count="3" data-path="串珠领域 / 做手链的 / 白玉小铺" aria-label="查看 白玉小铺的 3 篇笔记">
-                      <span class="node__label"><span class="node__name">白玉小铺</span><span class="node__meta">1 个标签页 · 3 篇笔记</span></span>
-                      <span class="node__peek"><span class="node__peek-copy"><strong>和田白玉</strong><span>昨天活跃</span></span></span>
-                    </button>
-                  </div>
-                </li>
-
-              </ul>
-            </li>
-
-            <li role="treeitem" aria-expanded="true">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 蓝色水晶">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="蓝色水晶" data-count="1" data-path="串珠领域 / 蓝色水晶" aria-label="查看 蓝色水晶的 1 篇笔记">
-                  <span class="node__label"><span class="node__name">蓝色水晶</span><span class="node__meta">1 个账号 · 1 篇笔记</span></span>
-                  <span class="node__peek">
-                    <span class="thumb-stack" aria-hidden="true"><img src="./assets/img/avatar-jing-shi.jpg" alt="" width="24" height="24"></span>
-                    <span class="node__peek-copy"><strong>晶石记事</strong><span>昨天更新</span></span>
-                  </span>
-                </button>
-              </div>
-              <ul role="group">
-                <li role="treeitem">
-                  <div class="node node--account">
-                    <img class="node__avatar" src="./assets/img/avatar-jing-shi.jpg" alt="" width="32" height="32">
-                    <button class="node__select" type="button" data-select="account" data-name="晶石记事" data-count="1" data-path="串珠领域 / 蓝色水晶 / 晶石记事" aria-label="查看 晶石记事的 1 篇笔记">
-                      <span class="node__label"><span class="node__name">晶石记事</span><span class="node__meta">1 篇笔记 · 昨天收藏</span></span>
-                      <span class="node__peek"><span class="node__peek-copy"><strong>原矿记录</strong><span>蓝晶</span></span></span>
-                    </button>
-                  </div>
-                </li>
-              </ul>
-            </li>
-
-            <li role="treeitem" aria-expanded="false">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 中国风">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="中国风" data-count="1" data-path="串珠领域 / 中国风" aria-label="查看 中国风的 1 篇笔记">
-                  <span class="node__label"><span class="node__name">中国风</span><span class="node__meta">1 个账号 · 1 篇笔记</span></span>
-                  <span class="node__peek"><span class="thumb-stack" aria-hidden="true"><img src="./assets/img/note-chanhua.jpg" alt="" width="28" height="36"></span><span class="node__peek-copy"><strong>缠花手链</strong><span>做法拆解</span></span></span>
-                </button>
-              </div>
-              <ul role="group" hidden>
-                <li role="treeitem"><a class="node node--note" href="./reader.html"><img class="node__thumb" src="./assets/img/note-chanhua.jpg" alt="" width="32" height="42"><span class="node__label"><span class="node__name">缠花手链的做法拆解</span><span class="node__meta">青瓷杂货 · 昨天收藏</span></span><span class="node__open" aria-hidden="true">↗</span></a></li>
-              </ul>
-            </li>
-
-            <li role="treeitem" aria-expanded="false">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 ins 风">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="ins 风" data-count="1" data-path="串珠领域 / ins 风" aria-label="查看 ins 风的 1 篇笔记">
-                  <span class="node__label"><span class="node__name">ins 风</span><span class="node__meta">1 个账号 · 1 篇笔记</span></span>
-                  <span class="node__peek"><span class="thumb-stack" aria-hidden="true"><img src="./assets/img/note-zijingshui.jpg" alt="" width="28" height="36"></span><span class="node__peek-copy"><strong>紫水晶</strong><span>一百种串法</span></span></span>
-                </button>
-              </div>
-              <ul role="group" hidden>
-                <li role="treeitem"><a class="node node--note" href="./reader.html"><img class="node__thumb" src="./assets/img/note-zijingshui.jpg" alt="" width="32" height="42"><span class="node__label"><span class="node__name">紫水晶的一百种串法</span><span class="node__meta">花扑HUAPU · 10 分钟前</span></span><span class="node__open" aria-hidden="true">↗</span></a></li>
-              </ul>
-            </li>
-
-            <li role="treeitem" aria-expanded="false">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 水晶运营">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="水晶运营" data-count="1" data-path="串珠领域 / 水晶运营" aria-label="查看 水晶运营的 1 篇笔记">
-                  <span class="node__label"><span class="node__name">水晶运营</span><span class="node__meta">1 个账号 · 1 篇笔记</span></span>
-                  <span class="node__peek"><span class="node__peek-copy"><strong>运营笔记</strong><span>3 天前更新</span></span></span>
-                </button>
-              </div>
-              <ul role="group" hidden>
-                <li role="treeitem"><a class="node node--note" href="./reader.html"><img class="node__thumb" src="./assets/img/note-zhenzhu.jpg" alt="" width="32" height="42"><span class="node__label"><span class="node__name">水晶店铺的定价与陈列</span><span class="node__meta">运营参考 · 3 天前</span></span><span class="node__open" aria-hidden="true">↗</span></a></li>
-              </ul>
-            </li>
-
-          </ul>
-        </li>
-
-        <li role="treeitem" aria-expanded="true">
-          <div class="node node--domain">
-            <button class="node__twisty" type="button" aria-expanded="true" aria-label="折叠 金融投资">
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-            </button>
-            <button class="node__select" type="button" data-select="domain" data-name="金融投资" data-count="3" data-path="串珠领域 / 金融投资" aria-label="查看 金融投资的 3 篇笔记">
-              <span class="node__label"><span class="node__name">金融投资</span><span class="node__meta">2 个方向 · 3 篇笔记</span></span>
-              <span class="node__peek"><span class="thumb-stack" aria-hidden="true"><img src="./assets/img/note-jingji.jpg" alt="" width="28" height="36"><img src="./assets/img/note-xiaofei.jpg" alt="" width="28" height="36"></span><span class="node__peek-copy"><strong>科技与消费</strong><span>2 个方向</span></span></span>
-            </button>
-          </div>
-          <ul role="group">
-            <li role="treeitem" aria-expanded="false">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 科技领域">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="科技领域" data-count="2" data-path="金融投资 / 科技领域" aria-label="查看 科技领域的 2 篇笔记">
-                  <span class="node__label"><span class="node__name">科技领域</span><span class="node__meta">1 个账号 · 2 篇笔记</span></span>
-                  <span class="node__peek"><span class="thumb-stack" aria-hidden="true"><img src="./assets/img/note-jingji.jpg" alt="" width="28" height="36"></span><span class="node__peek-copy"><strong>科技观察</strong><span>2 篇笔记</span></span></span>
-                </button>
-              </div>
-              <ul role="group" hidden><li role="treeitem"><a class="node node--note" href="./reader.html"><img class="node__thumb" src="./assets/img/note-jingji.jpg" alt="" width="32" height="42"><span class="node__label"><span class="node__name">科技行业的年度观察</span><span class="node__meta">科技领域 · 2 篇笔记</span></span><span class="node__open" aria-hidden="true">↗</span></a></li></ul>
-            </li>
-            <li role="treeitem" aria-expanded="false">
-              <div class="node node--direction">
-                <button class="node__twisty" type="button" aria-expanded="false" aria-label="展开 传统消费">
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 L7.5 6 L4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </button>
-                <button class="node__select" type="button" data-select="direction" data-name="传统消费" data-count="1" data-path="金融投资 / 传统消费" aria-label="查看 传统消费的 1 篇笔记">
-                  <span class="node__label"><span class="node__name">传统消费</span><span class="node__meta">1 个账号 · 1 篇笔记</span></span>
-                  <span class="node__peek"><span class="thumb-stack" aria-hidden="true"><img src="./assets/img/note-xiaofei.jpg" alt="" width="28" height="36"></span><span class="node__peek-copy"><strong>消费笔记</strong><span>1 篇笔记</span></span></span>
-                </button>
-              </div>
-              <ul role="group" hidden><li role="treeitem"><a class="node node--note" href="./reader.html"><img class="node__thumb" src="./assets/img/note-xiaofei.jpg" alt="" width="32" height="42"><span class="node__label"><span class="node__name">传统消费品牌观察</span><span class="node__meta">传统消费 · 1 篇笔记</span></span><span class="node__open" aria-hidden="true">↗</span></a></li></ul>
-            </li>
-          </ul>
-        </li>
-
-      </ul>
-      <footer class="navigator__foot"><span><i class="status-dot" aria-hidden="true"></i>3 个账号正在浏览</span><span>点击名称查看内容</span></footer>
-    </section>
-
-    <section class="recents" aria-label="最近收藏">
-      <h2 class="recents__head">最近收藏 <a href="#recent-notes">查看全部</a></h2>
-      <ul class="recents__list">
-        <li><a class="recents__item" href="./reader.html"><img class="recents__thumb" src="./assets/img/note-zhenzhu.jpg" alt="" width="40" height="52"><span><span class="recents__title">一串珍珠，配绳换了两次</span><span class="recents__meta">花扑HUAPU · 刚刚</span></span><span class="recents__path">串珠 / 手链</span></a></li>
-        <li><a class="recents__item" href="./reader.html"><img class="recents__thumb" src="./assets/img/note-zijingshui.jpg" alt="" width="40" height="52"><span><span class="recents__title">紫水晶的一百种串法</span><span class="recents__meta">花扑HUAPU · 10 分钟前</span></span><span class="recents__path">串珠 / ins 风</span></a></li>
-        <li><a class="recents__item" href="./reader.html"><img class="recents__thumb" src="./assets/img/note-chanhua.jpg" alt="" width="40" height="52"><span><span class="recents__title">缠花手链的做法拆解</span><span class="recents__meta">青瓷杂货 · 昨天</span></span><span class="recents__path">串珠 / 中国风</span></a></li>
-      </ul>
-    </section>
+    </div>
   </section>
 
-  <aside class="workbench__account" aria-label="账号详情" data-account-panel>
-    <section class="profile">
-      <a href="./reader.html" aria-label="在插件内打开 花扑HUAPU 的主页"><img class="avatar avatar--lg" src="./assets/img/avatar-huapu.jpg" alt="花扑HUAPU 的头像" width="96" height="96" data-account-avatar></a>
-      <div class="profile__id">
-        <p class="profile__path" data-account-path>串珠领域 / 做手链的</p>
-        <h2 class="profile__name"><a href="./reader.html" data-account-name>花扑HUAPU</a></h2>
-        <p class="profile__meta" data-account-meta>小红书号 lct0826 · IP属地 山东</p>
+  <!-- 中栏：选中账号时是账号卡，选中领域 / 方向时是分类卡。两张卡同一套骨架：
+       身份 → 去处 → 位置 → 本地事实 → 我写的东西 → 管理（删除排最后）。 -->
+  <aside class="workbench__account acct" aria-label="账号详情" data-account-panel>
+    <header class="acct__head">
+      <img class="avatar acct__avatar" src="./assets/img/avatar-huapu.jpg" alt="花扑Huapu 的头像" width="56" height="56" data-account-avatar>
+      <span class="avatar acct__avatar avatar--text" data-account-avatar-text hidden>花</span>
+      <div class="acct__id">
+        <h2 class="acct__name" data-account-name>花扑Huapu</h2>
+        <p class="acct__meta" data-account-meta>小红书号 lct0826，IP属地 山东</p>
       </div>
-      <p class="profile__bio" data-account-bio>独立设计生产，主打天然石与性价比。
+    </header>
+
+    <div class="acct__open">
+      <a class="btn btn--quiet btn--sm" href="./reader.html?account=%E8%8A%B1%E6%89%91Huapu" data-account-home>看主页</a>
+      <button class="btn btn--text btn--sm" type="button" data-account-original title="原页签开着就切过去，关了才新开">打开原页</button>
+    </div>
+
+    <section class="acct__where" aria-labelledby="acct-where-title">
+      <h3 class="acct__h" id="acct-where-title">放在</h3>
+      <div class="acct__where-row">
+        <p class="acct__path" data-account-path>串珠领域 / 做手链的</p>
+        <button class="btn btn--quiet btn--sm" type="button" data-account-move>换方向…</button>
+      </div>
+      <p class="acct__also" data-account-also hidden></p>
+    </section>
+
+    <p class="acct__bio" data-account-bio>独立设计生产，主打天然石与性价比。
 关注配色、配绳和日常叠戴灵感。</p>
-      <div class="tagrow"><span class="tag">处女座</span><span class="tag">珠宝设计师</span><span class="tag">时尚博主</span><button class="chip chip--ghost" type="button">加标签</button></div>
-      <div class="statrow" data-account-stats><div><b>306</b><span>关注</span></div><div><b>2万</b><span>粉丝</span></div><div><b>9.6万</b><span>点赞与收藏</span></div></div>
-    </section>
 
-    <section class="block" data-account-notes>
-      <h3 class="block__head">我给这个账号写的批注</h3>
-      <div class="field">
-        <label class="field__label" for="acct-note">账号批注</label>
-        <textarea class="input" id="acct-note" rows="3" data-account-note>配线留 2cm 余量这条要照抄。发货只等一天，价格是同类里最狠的。</textarea>
-        <span class="field__help">只存在这台浏览器里，不会上传，也不会发到小红书</span>
+    <dl class="acct__facts" data-account-stats>
+      <div><dt>收进红笺</dt><dd><b>5 篇</b></dd></div>
+      <div><dt>我写的批注</dt><dd><b>2 条</b></dd></div>
+      <div><dt>最近收藏</dt><dd><b>昨天</b></dd></div>
+    </dl>
+
+    <section class="acct__sec" aria-labelledby="acct-tags-title">
+      <h3 class="acct__h" id="acct-tags-title">标签</h3>
+      <div class="acct__chips" data-account-tags>
+        <button class="chip acct__chip" type="button" aria-label="去掉标签 珠宝设计师">珠宝设计师<span aria-hidden="true">×</span></button>
+        <button class="chip acct__chip" type="button" aria-label="去掉标签 值得长期跟">值得长期跟<span aria-hidden="true">×</span></button>
+        <label class="visually-hidden" for="acct-tag-input">给账号加标签</label>
+        <input class="chip-input" id="acct-tag-input" type="text" placeholder="+ 标签" autocomplete="off" data-account-tag-input>
       </div>
-      <div class="chips"><button class="chip" type="button" aria-pressed="true">值得长期跟</button><button class="chip" type="button">加标签</button></div>
     </section>
 
-    <section class="block">
-      <h3 class="block__head">浏览器标签页</h3>
-      <dl class="titleswap"><div><dt>现在显示</dt><dd>小红书 - 你的生活兴趣社区</dd></div><div><dt>写入之后</dt><dd class="is-write" data-tab-title>花扑HUAPU · 安静的蓝调色</dd></div></dl>
+    <section class="acct__sec" aria-labelledby="acct-note-title">
+      <div class="acct__sec-head">
+        <h3 class="acct__h" id="acct-note-title">我的批注</h3>
+        <span class="acct__status" data-account-note-status>自动保存 · 只在本机</span>
+      </div>
+      <label class="visually-hidden" for="acct-note">给这个账号的批注</label>
+      <textarea class="input acct__note" id="acct-note" rows="3" placeholder="比如：配线留 2cm 余量这条要照抄" data-account-note>配线留 2cm 余量这条要照抄。发货只等一天，价格是同类里最狠的。</textarea>
     </section>
 
-    <div class="profile__actions"><a class="btn" href="./reader.html">在插件内打开主页</a><button class="btn btn--quiet" type="button">聚焦标签页</button><button class="btn btn--quiet" type="button">收藏这个账号</button></div>
+    <section class="acct__sec" aria-labelledby="acct-tab-title">
+      <div class="acct__sec-head">
+        <h3 class="acct__h" id="acct-tab-title">标签页标题</h3>
+        <span class="acct__status"><i class="live-dot" aria-hidden="true"></i>主页开着</span>
+      </div>
+      <dl class="acct__swap">
+        <div><dt>现在</dt><dd>小红书 - 你的生活兴趣社区</dd></div>
+        <div><dt>改成</dt><dd class="is-write" data-tab-title>花扑Huapu，安静的蓝调色</dd></div>
+      </dl>
+      <button class="btn btn--quiet btn--sm acct__swap-btn" type="button" data-tab-write>改标题</button>
+    </section>
+
+    <footer class="acct__foot" aria-label="管理这个账号">
+      <button class="btn btn--text btn--sm" type="button" data-account-rename>改名</button>
+      <button class="btn btn--text btn--sm" type="button" data-account-archive>归档 4 篇</button>
+      <span class="acct__foot-gap"></span>
+      <button class="btn btn--danger-text btn--sm" type="button" data-account-delete>删除账号…</button>
+    </footer>
   </aside>
 
+  <aside class="workbench__account acct acct--scope" aria-label="分类概览" data-scope-panel hidden>
+    <header class="acct__head acct__head--scope">
+      <div class="acct__id">
+        <h2 class="acct__name" data-scope-name>串珠领域</h2>
+        <p class="acct__meta" data-scope-meta>这个领域下有 4 个方向、5 个账号、9 篇笔记</p>
+      </div>
+    </header>
+    <section class="acct__sec acct__sec--first" aria-labelledby="scope-list-title">
+      <div class="acct__sec-head">
+        <h3 class="acct__h" id="scope-list-title" data-scope-list-title>下面的方向</h3>
+        <button class="btn btn--text btn--sm" type="button" data-scope-new>新建方向</button>
+      </div>
+      <ul class="scope__list" data-scope-list></ul>
+    </section>
+    <footer class="acct__foot" aria-label="管理这个分类">
+      <button class="btn btn--text btn--sm" type="button" data-scope-rename>改名</button>
+      <button class="btn btn--text btn--sm" type="button" data-scope-archive>归档 9 篇</button>
+      <span class="acct__foot-gap"></span>
+      <button class="btn btn--danger-text btn--sm" type="button" data-scope-delete>删除领域…</button>
+    </footer>
+  </aside>
+
+  <!-- 右栏：笔记。整张卡就是「阅读」的唯一入口；卡上的 ⋯ 只放整理动作。 -->
   <section class="workbench__notes" aria-label="收藏的笔记" id="recent-notes">
-    <p class="notes__context" data-selection-path>串珠领域 / 做手链的 / 花扑HUAPU</p>
-    <h1 class="notes__title" data-notes-title>花扑HUAPU 的笔记</h1>
-    <p class="notes__hint" data-notes-hint>6 篇收藏 · 最近有 2 个打开的标签页</p>
+    <header class="notes__head">
+      <nav class="notes__crumb" aria-label="当前位置" data-selection-path></nav>
+      <div class="notes__titlerow">
+        <h1 class="notes__title" data-notes-title>花扑Huapu的笔记</h1>
+        <p class="notes__hint" data-notes-hint>4 篇</p>
+      </div>
+      <div class="notes__bar">
+        <div class="seg" role="group" aria-label="笔记视图">
+          <button class="seg__btn" type="button" aria-current="page"><span data-seg-label>这个账号</span><span class="seg__count" data-seg-count>4</span></button>
+          <button class="seg__btn" type="button"><span data-seg-label>我标注过的</span><span class="seg__count" data-seg-count>5</span></button>
+          <button class="seg__btn" type="button"><span data-seg-label>全部收藏</span><span class="seg__count" data-seg-count>12</span></button>
+        </div>
+        <p class="notes__sort">按收藏时间 · 新的在前</p>
+      </div>
+    </header>
 
-    <div class="seg" role="group" aria-label="笔记视图">
-      <button class="seg__btn" type="button" aria-current="page">这个账号</button>
-      <button class="seg__btn" type="button">我标注过的</button>
-      <button class="seg__btn" type="button">全部收藏</button>
+    <div class="notecards" data-note-grid>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n1" data-tags="配色参考,待复刻" href="./reader.html?note=n1" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="true">
+          <img class="notecard__cover" src="./assets/img/note-lanjing.jpg" alt="浅蓝色蓝水晶珠手链，被手指提起，暖木色桌面" width="480" height="640">
+          <p class="notecard__title">安静的蓝调色 淡淡的天空蓝</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑Huapu<span>昨天收</span></p>
+          <div class="notecard__tags"><span class="tag">配色参考</span><span class="tag">待复刻</span></div>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：安静的蓝调色 淡淡的天空蓝" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n2" data-tags="待复刻" href="./reader.html?note=n2" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false">
+          <img class="notecard__cover" src="./assets/img/note-suyin.jpg" alt="手腕上叠戴的银色细手镯，冷调自然光" width="480" height="640">
+          <p class="notecard__title">素银叠戴的两种戴法</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑Huapu<span>3 天前收</span></p>
+          <div class="notecard__tags"><span class="tag">待复刻</span></div>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：素银叠戴的两种戴法" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n3" data-tags="" href="./reader.html?note=n3" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false">
+          <img class="notecard__cover" src="./assets/img/note-baiyu.jpg" alt="白色和田玉珠手链配红绳，浅色亚麻布上" width="480" height="640">
+          <p class="notecard__title">和田白玉配绳收尾</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑Huapu<span>10 分钟前收</span></p>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：和田白玉配绳收尾" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n4" data-tags="配色参考" href="./reader.html?note=n4" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false">
+          <img class="notecard__cover" src="./assets/img/note-yuan.jpg" alt="浅蓝色蓝晶原矿块，摆在米色石板上" width="480" height="640">
+          <p class="notecard__title">蓝晶原矿开箱 这一批很干净</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑Huapu<span>上周收</span></p>
+          <div class="notecard__tags"><span class="tag">配色参考</span></div>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：蓝晶原矿开箱 这一批很干净" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n5" data-tags="" href="./reader.html?note=n5" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="ins 风" data-has-note="true">
+          <img class="notecard__cover" src="./assets/img/note-zijingshui.jpg" alt="一串半透明淡紫色紫水晶珠，摆在深色石板上" width="480" height="640">
+          <p class="notecard__title">紫水晶的一百种串法</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑Huapu<span>昨天收</span></p>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：紫水晶的一百种串法" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n6" data-tags="" href="./reader.html?note=n6" data-note-owner="白玉小铺" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false" hidden>
+          <img class="notecard__cover" src="./assets/img/note-baiyu.jpg" alt="白色和田玉珠手链配红绳，浅色亚麻布上" width="480" height="640">
+          <p class="notecard__title">白玉珠串的日常搭配</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="22" height="22">白玉小铺<span>3 天前收</span></p>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：白玉珠串的日常搭配" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n7" data-tags="" href="./reader.html?note=n7" data-note-owner="白玉小铺" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="true" hidden>
+          <img class="notecard__cover" src="./assets/img/note-suyin.jpg" alt="手腕上叠戴的银色细手镯，冷调自然光" width="480" height="640">
+          <p class="notecard__title">素银与白玉的三种叠戴</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="22" height="22">白玉小铺<span>上周收</span></p>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：素银与白玉的三种叠戴" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n8" data-tags="原矿参考" href="./reader.html?note=n8" data-note-owner="晶石记事" data-note-domain="串珠领域" data-note-direction="蓝色水晶" data-has-note="true" hidden>
+          <img class="notecard__cover" src="./assets/img/note-yuan.jpg" alt="浅蓝色蓝晶原矿块，摆在米色石板上" width="480" height="640">
+          <p class="notecard__title">蓝晶原矿的纹理与净度</p>
+          <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-jing-shi.jpg" alt="" width="22" height="22">晶石记事<span>昨天收</span></p>
+          <div class="notecard__tags"><span class="tag">原矿参考</span></div>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：蓝晶原矿的纹理与净度" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n9" data-tags="待复刻" href="./reader.html?note=n9" data-note-owner="青瓷杂货" data-note-domain="串珠领域" data-note-direction="中国风" data-has-note="false" hidden>
+          <img class="notecard__cover" src="./assets/img/note-chanhua.jpg" alt="缠花手链铺在深色布面上，自然光" width="480" height="640">
+          <p class="notecard__title">缠花手链的做法拆解</p>
+          <p class="notecard__meta"><span class="node__avatar node__avatar--text" aria-hidden="true">青</span>青瓷杂货<span>2 周前收</span></p>
+          <div class="notecard__tags"><span class="tag">待复刻</span></div>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：缠花手链的做法拆解" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n10" data-tags="" href="./reader.html?note=n10" data-note-owner="科技观察" data-note-domain="金融投资" data-note-direction="科技领域" data-has-note="false" hidden>
+          <img class="notecard__cover" src="./assets/img/note-jingji.jpg" alt="摊开的行业报告与笔，暖色台灯" width="480" height="640">
+          <p class="notecard__title">科技行业的年度观察</p>
+          <p class="notecard__meta"><span class="node__avatar node__avatar--text" aria-hidden="true">科</span>科技观察<span>3 天前收</span></p>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：科技行业的年度观察" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n11" data-tags="" href="./reader.html?note=n11" data-note-owner="科技观察" data-note-domain="金融投资" data-note-direction="科技领域" data-has-note="false" hidden>
+          <img class="notecard__cover" src="./assets/img/note-xiaofei.jpg" alt="货架上的日常消费品，浅景深" width="480" height="640">
+          <p class="notecard__title">科技与消费的交叉趋势</p>
+          <p class="notecard__meta"><span class="node__avatar node__avatar--text" aria-hidden="true">科</span>科技观察<span>上周收</span></p>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：科技与消费的交叉趋势" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
+      <div class="notecell">
+        <a class="notecard" data-note-id="n12" data-tags="品牌参考" href="./reader.html?note=n12" data-note-owner="消费笔记" data-note-domain="金融投资" data-note-direction="传统消费" data-has-note="true" hidden>
+          <img class="notecard__cover" src="./assets/img/note-xiaofei.jpg" alt="货架上的日常消费品，浅景深" width="480" height="640">
+          <p class="notecard__title">传统消费品牌观察</p>
+          <p class="notecard__meta"><span class="node__avatar node__avatar--text" aria-hidden="true">消</span>消费笔记<span>昨天收</span></p>
+          <div class="notecard__tags"><span class="tag">品牌参考</span></div>
+        </a>
+        <button class="notecell__more" type="button" tabindex="-1" aria-label="更多操作：传统消费品牌观察" data-card-more>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"></circle><circle cx="8" cy="8" r="1.3" fill="currentColor"></circle><circle cx="12.5" cy="8" r="1.3" fill="currentColor"></circle></svg>
+        </button>
+      </div>
     </div>
-
-    <div class="notecards mt-md" data-note-grid>
-      <a class="notecard" href="./reader.html" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="true">
-        <img class="notecard__cover" src="./assets/img/note-lanjing.jpg" alt="浅蓝色蓝水晶珠手链，被手指提起，暖木色桌面" width="480" height="640">
-        <p class="notecard__title">安静的蓝调色 淡淡的天空蓝</p>
-        <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU<span>62</span></p>
-        <div class="notecard__tags"><span class="tag tag--live">配色参考</span><span class="tag tag--live">待复刻</span></div>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false">
-        <img class="notecard__cover" src="./assets/img/note-suyin.jpg" alt="手腕上叠戴的银色细手镯，冷调自然光" width="480" height="640">
-        <p class="notecard__title">素银叠戴的两种戴法</p>
-        <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU<span>41</span></p>
-        <div class="notecard__tags"><span class="tag tag--live">待复刻</span></div>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false">
-        <img class="notecard__cover" src="./assets/img/note-baiyu.jpg" alt="白色和田玉珠手链配红绳，浅色亚麻布上" width="480" height="640">
-        <p class="notecard__title">和田白玉配绳收尾</p>
-        <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU<span>28</span></p>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false">
-        <img class="notecard__cover" src="./assets/img/note-yuan.jpg" alt="浅蓝色蓝晶原矿块，摆在米色石板上" width="480" height="640">
-        <p class="notecard__title">蓝晶原矿开箱 这一批很干净</p>
-        <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU<span>93</span></p>
-        <div class="notecard__tags"><span class="tag tag--live">配色参考</span></div>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="ins 风" data-has-note="false">
-        <img class="notecard__cover" src="./assets/img/note-zhenzhu.jpg" alt="一串白色淡水珍珠，摊在浅粉色丝绸布上" width="480" height="640">
-        <p class="notecard__title">一串珍珠，配绳换了两次</p>
-        <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU<span>37</span></p>
-        <div class="notecard__tags"><span class="tag tag--live">待复刻</span></div>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="花扑Huapu" data-note-domain="串珠领域" data-note-direction="ins 风" data-has-note="true">
-        <img class="notecard__cover" src="./assets/img/note-zijingshui.jpg" alt="一串半透明淡紫色紫水晶珠，摆在深色石板上" width="480" height="640">
-        <p class="notecard__title">紫水晶的一百种串法</p>
-        <p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-huapu.jpg" alt="" width="22" height="22">花扑HUAPU<span>24</span></p>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="白玉小铺" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false" hidden>
-        <img class="notecard__cover" src="./assets/img/note-baiyu.jpg" alt="白色和田玉珠手链配红绳，浅色亚麻布上" width="480" height="640">
-        <p class="notecard__title">白玉珠串的日常搭配</p><p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="22" height="22">白玉小铺<span>36</span></p>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="白玉小铺" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="true" hidden>
-        <img class="notecard__cover" src="./assets/img/note-suyin.jpg" alt="手腕上叠戴的银色细手镯，冷调自然光" width="480" height="640">
-        <p class="notecard__title">素银与白玉的三种叠戴</p><p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="22" height="22">白玉小铺<span>18</span></p>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="白玉小铺" data-note-domain="串珠领域" data-note-direction="做手链的" data-has-note="false" hidden>
-        <img class="notecard__cover" src="./assets/img/note-zhenzhu.jpg" alt="一串白色淡水珍珠，摊在浅粉色丝绸布上" width="480" height="640">
-        <p class="notecard__title">珍珠配绳的尺寸选择</p><p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-baiyu.jpg" alt="" width="22" height="22">白玉小铺<span>22</span></p>
-      </a>
-      <a class="notecard" href="./reader.html" data-note-owner="晶石记事" data-note-domain="串珠领域" data-note-direction="蓝色水晶" data-has-note="true" hidden>
-        <img class="notecard__cover" src="./assets/img/note-yuan.jpg" alt="浅蓝色蓝晶原矿块，摆在米色石板上" width="480" height="640">
-        <p class="notecard__title">蓝晶原矿的纹理与净度</p><p class="notecard__meta"><img class="node__avatar" src="./assets/img/avatar-jing-shi.jpg" alt="" width="22" height="22">晶石记事<span>57</span></p>
-        <div class="notecard__tags"><span class="tag tag--live">原矿参考</span></div>
-      </a>
+    <div class="notes__empty" data-notes-empty hidden>
+      <p class="notes__empty-title" data-notes-empty-title>这里还没有笔记</p>
+      <p class="notes__empty-text" data-notes-empty-text>这个分类还没有笔记。</p>
+      <button class="btn btn--quiet btn--sm" type="button" data-notes-empty-action hidden>清空搜索</button>
     </div>
-    <p class="notes__empty" data-notes-empty hidden>这个分类还没有笔记。展开其他方向，或从已打开的小红书页面收藏。</p>
+    <div class="notecards notecards--skel" data-skel aria-hidden="true" hidden>
+      <div class="skel-card"></div><div class="skel-card"></div><div class="skel-card"></div><div class="skel-card"></div>
+    </div>
+    <p class="notes__foot" data-notes-foot>以上是这里的全部 4 篇。</p>
   </section>
 
 </div>
+
+<!-- 收纳箱：「归纳打开中的页面」得到的草稿。草稿不进树，逐条决定收进还是去掉。 -->
+<main class="inbox" aria-labelledby="inbox-title" data-view-inbox hidden>
+  <header class="inbox__head">
+    <div>
+      <h1 class="notes__title" id="inbox-title">收纳箱</h1>
+      <p class="notes__hint" data-inbox-hint>3 条草稿 · 去掉的页面下次归纳不会再出现</p>
+    </div>
+    <button class="btn" type="button" data-inbox-all>按建议全部收进</button>
+  </header>
+  <ul class="inbox__list" data-inbox-list>
+    <li class="draft" data-draft="d1" data-owner="花扑Huapu" data-cover="./assets/img/note-zhenzhu.jpg">
+      <img class="draft__cover" src="./assets/img/note-zhenzhu.jpg" alt="" width="60" height="80">
+      <div class="draft__copy">
+        <p class="draft__title">一串珍珠，配绳换了两次</p>
+        <p class="draft__meta">花扑Huapu，刚刚打开</p>
+      </div>
+      <label class="visually-hidden" for="draft-d1">收到哪个方向</label>
+      <select class="input input--line input--sm draft__dest" id="draft-d1" data-draft-dest data-suggest="串珠领域 / 做手链的"></select>
+      <div class="draft__acts">
+        <button class="btn btn--quiet btn--sm" type="button" data-draft-accept>收进</button>
+        <button class="btn btn--danger-text btn--sm" type="button" data-draft-dismiss>去掉</button>
+      </div>
+    </li>
+    <li class="draft" data-draft="d2" data-owner="青瓷杂货" data-cover="./assets/img/note-chanhua.jpg">
+      <img class="draft__cover" src="./assets/img/note-chanhua.jpg" alt="" width="60" height="80">
+      <div class="draft__copy">
+        <p class="draft__title">缠花发簪的配色笔记</p>
+        <p class="draft__meta">青瓷杂货，10 分钟前打开</p>
+      </div>
+      <label class="visually-hidden" for="draft-d2">收到哪个方向</label>
+      <select class="input input--line input--sm draft__dest" id="draft-d2" data-draft-dest data-suggest="串珠领域 / 中国风"></select>
+      <div class="draft__acts">
+        <button class="btn btn--quiet btn--sm" type="button" data-draft-accept>收进</button>
+        <button class="btn btn--danger-text btn--sm" type="button" data-draft-dismiss>去掉</button>
+      </div>
+    </li>
+    <li class="draft" data-draft="d3" data-owner="科技观察" data-cover="./assets/img/note-jingji.jpg">
+      <img class="draft__cover" src="./assets/img/note-jingji.jpg" alt="" width="60" height="80">
+      <div class="draft__copy">
+        <p class="draft__title">三季度科技财报速读</p>
+        <p class="draft__meta">科技观察，昨天打开</p>
+      </div>
+      <label class="visually-hidden" for="draft-d3">收到哪个方向</label>
+      <select class="input input--line input--sm draft__dest" id="draft-d3" data-draft-dest data-suggest="金融投资 / 科技领域"></select>
+      <div class="draft__acts">
+        <button class="btn btn--quiet btn--sm" type="button" data-draft-accept>收进</button>
+        <button class="btn btn--danger-text btn--sm" type="button" data-draft-dismiss>去掉</button>
+      </div>
+    </li>
+  </ul>
+  <div class="notes__empty" data-inbox-empty hidden>
+    <p class="notes__empty-title">收纳箱是空的</p>
+    <p class="notes__empty-text">点顶栏的「归纳打开中的页面」，把现在开着的小红书页面放进来。</p>
+  </div>
+</main>
+
+<!-- 批量条：整理模式或 ⌘ 多选时浮出。常规动作一组，删除单独一组排最后，取消是文字。 -->
+<div class="bulkbar" role="toolbar" aria-label="批量操作" data-bulkbar hidden>
+  <span class="bulkbar__count" data-bulk-count>已选 0 项</span>
+  <span class="bulkbar__group">
+    <button class="btn btn--quiet btn--sm" type="button" data-bulk-move>移动到…</button>
+    <button class="btn btn--quiet btn--sm" type="button" data-bulk-tag>加标签</button>
+    <button class="btn btn--quiet btn--sm" type="button" data-bulk-archive>归档</button>
+  </span>
+  <span class="bulkbar__group bulkbar__group--end">
+    <button class="btn btn--danger-text btn--sm" type="button" data-bulk-delete>删除…</button>
+    <button class="btn btn--text btn--sm" type="button" data-bulk-clear>取消选择</button>
+  </span>
+</div>
+
+<!-- 行菜单：按对象类型只列能做的事（不灰一堆）；常用在上，归档其次，删除永远最后。 -->
+<div class="menu menu--float" role="menu" aria-label="节点操作" data-menu hidden>
+  <button class="menu__item" type="button" role="menuitem" data-action="open">阅读<span class="menu__key">Enter</span></button>
+  <button class="menu__item" type="button" role="menuitem" data-action="original">打开原页</button>
+  <div class="menu__sep" role="separator" data-sep="open"></div>
+  <button class="menu__item" type="button" role="menuitem" data-action="move">移动到…</button>
+  <button class="menu__item" type="button" role="menuitem" data-action="rename">改名<span class="menu__key">F2</span></button>
+  <button class="menu__item" type="button" role="menuitem" data-action="new">在这里新建方向</button>
+  <button class="menu__item" type="button" role="menuitem" data-action="tag">加标签</button>
+  <button class="menu__item" type="button" role="menuitem" data-action="copy">复制链接</button>
+  <div class="menu__sep" role="separator"></div>
+  <button class="menu__item" type="button" role="menuitem" data-action="archive">归档</button>
+  <button class="menu__item menu__item--danger" type="button" role="menuitem" data-action="delete">删除<span class="menu__key">Del</span></button>
+</div>
+
+<dialog class="dlg" aria-labelledby="dlg-rename-title" data-dlg-rename>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-rename-title">改名</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-rename-input">新的名字</label>
+      <input class="input input--line" id="dlg-rename-input" type="text" autocomplete="off">
+      <span class="field__help" data-rename-help>下面挂的笔记和批注都跟着走，标签页标题也会换成新名字。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>改名</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-move-title" data-dlg-move>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-move-title">移动到哪里</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-move-target">目标方向</label>
+      <select class="input input--line" id="dlg-move-target" data-move-target></select>
+      <span class="field__help" data-move-help>笔记只能放在方向下面，跟着自己的账号走。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>移动</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-tag-title" data-dlg-tag>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-tag-title">加标签</h2></div>
+  <div class="dlg__body">
+    <p class="dlg__lead">点一下选中，再点一下取消。</p>
+    <div class="chips" data-tag-choices></div>
+    <div class="chips">
+      <label class="visually-hidden" for="dlg-tag-input">新标签</label>
+      <input class="chip-input" id="dlg-tag-input" type="text" placeholder="+ 新标签" autocomplete="off">
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>打上标签</button>
+  </div>
+</dialog>
+
+<!-- 删除确认：只给「带着 N 篇笔记」的删除用（账号 / 方向 / 领域 / 批量 / 清空）。
+     单条笔记直接删，给 5 秒撤销。左下角永远有一条更稳的路：改成归档。 -->
+<dialog class="dlg dlg--danger" aria-labelledby="dlg-delete-title" data-dlg-delete>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-delete-title">删除？</h2></div>
+  <div class="dlg__body">
+    <p data-delete-copy>它下面的笔记、批注和标签会一起删掉。</p>
+    <ul class="dlg__facts" data-delete-facts></ul>
+    <div class="field mt-md" data-delete-type hidden>
+      <label class="field__label" for="dlg-delete-input" data-delete-label>输入名字以确认</label>
+      <input class="input input--line" id="dlg-delete-input" type="text" autocomplete="off">
+    </div>
+  </div>
+  <div class="dlg__foot dlg__foot--split">
+    <button class="btn btn--text" type="button" data-delete-archive>改成归档（可恢复）</button>
+    <span class="dlg__foot-gap"></span>
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn btn--danger" type="button" data-confirm>删除</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-import-title" data-dlg-import>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-import-title">导入红笺数据</h2></div>
+  <div class="dlg__body">
+    <p class="dlg__lead">选一份之前导出的 JSON，或者把内容直接粘进来。导入会换掉现在这棵树，可以撤销。</p>
+    <div class="field mt-md">
+      <label class="field__label" for="dlg-import-file">文件</label>
+      <input class="input input--line mgr-file" id="dlg-import-file" type="file" accept="application/json,.json" data-import-file>
+    </div>
+    <div class="field mt-md">
+      <label class="field__label" for="dlg-import-paste">或者粘贴内容</label>
+      <textarea class="input" id="dlg-import-paste" rows="3" placeholder="{ … }"></textarea>
+      <span class="field__help" data-import-help>只认红笺自己导出的格式。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>导入</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-settings-title" data-dlg-settings>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-settings-title">设置</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-limit">最多同时开几个小红书标签页</label>
+      <input class="input input--line" id="dlg-limit" type="number" value="15" min="5" max="40" step="1">
+      <span class="field__help">超过这个数，最久没看的那个按下一项处理。</span>
+    </div>
+    <div class="field mt-md">
+      <label class="field__label" for="dlg-overflow">超出时怎么处理</label>
+      <select class="input input--line" id="dlg-overflow">
+        <option>休眠：保留页面状态，点一下就回来</option>
+        <option>关闭：最省内存，页面状态不保留</option>
+      </select>
+    </div>
+    <label class="switch mt-md"><input type="checkbox" checked><span>自动改写标签页标题</span></label>
+    <label class="switch mt-sm"><input type="checkbox" checked><span>打开小红书页面时自动认出账号</span></label>
+  </div>
+  <div class="dlg__foot"><button class="btn" type="button" data-close>完成</button></div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-new-title" data-dlg-new>
+  <div class="dlg__head"><h2 class="dlg__title" id="dlg-new-title">新建方向</h2></div>
+  <div class="dlg__body">
+    <div class="field">
+      <label class="field__label" for="dlg-new-parent">放在哪个领域下</label>
+      <select class="input input--line" id="dlg-new-parent" data-new-parent></select>
+    </div>
+    <div class="field mt-md">
+      <label class="field__label" for="dlg-new-name">方向的名字</label>
+      <input class="input input--line" id="dlg-new-name" type="text" placeholder="比如：银饰叠戴" autocomplete="off">
+      <span class="field__help" data-new-help>重名不会新建，会直接选中已有的那个。</span>
+    </div>
+  </div>
+  <div class="dlg__foot">
+    <button class="btn btn--quiet" type="button" data-close>取消</button>
+    <button class="btn" type="button" data-confirm>新建</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" aria-labelledby="dlg-add-title" data-dlg-add>
+  <form class="quickadd__form" novalidate>
+    <div class="dlg__head"><h2 class="dlg__title" id="dlg-add-title">添加账号</h2></div>
+    <div class="dlg__body">
+      <div class="field">
+        <label class="field__label" for="qa-url">主页链接或小红书号</label>
+        <input class="input input--line" id="qa-url" name="qa-url" type="text" placeholder="粘贴主页链接，或输入小红书号" autocomplete="off">
+        <span class="field__help" data-add-help>先挂到树上；下次打开它的主页时补齐头像和简介。</span>
+      </div>
+      <div class="field mt-md">
+        <label class="field__label" for="qa-dest">放到哪个方向</label>
+        <select class="input input--line" id="qa-dest" name="qa-dest"></select>
+      </div>
+    </div>
+    <div class="dlg__foot">
+      <button class="btn btn--quiet" type="button" data-close>取消</button>
+      <button class="btn" type="submit" data-confirm>添加</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toasts" data-toasts role="status" aria-live="polite"></div>
+
 </body>
 </html>
