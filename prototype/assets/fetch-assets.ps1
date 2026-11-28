@@ -1,6 +1,6 @@
 param([hashtable]$Map)
 $ErrorActionPreference = 'Continue'
-$dir = "F:\Projects\chromeProjects\xsh-mark\prototype\assets"
+$dir = $PSScriptRoot
 Set-Location $dir
 foreach ($name in $Map.Keys) {
   $raw = & mcode-tools get_asset_url $Map[$name] 2>&1 | Out-String

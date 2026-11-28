@@ -1,7 +1,8 @@
 const fs = require('fs');
-const docPath = 'F:/Projects/chromeProjects/xsh-mark/小红书树状管理插件-需求文档.md';
+const path = require('path');
+const docPath = path.join(__dirname, '..', '小红书树状管理插件-需求文档.md');
 let t = fs.readFileSync(docPath, 'utf8');
-const loop = fs.readFileSync('F:/Projects/chromeProjects/xsh-mark/.hallmark/insert-loop.md', 'utf8');
+const loop = fs.readFileSync(path.join(__dirname, 'insert-loop.md'), 'utf8');
 
 // 1) insert the closed-loop section before section 6
 const anchor = '## 6. 落地建议与待确认事项';

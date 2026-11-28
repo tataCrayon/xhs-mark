@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-$dir = "F:\Projects\chromeProjects\xsh-mark\prototype\assets"
+$dir = $PSScriptRoot
 $out = "$dir\img"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 

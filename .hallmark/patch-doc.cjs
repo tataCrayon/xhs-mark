@@ -1,7 +1,8 @@
 const fs = require('fs');
-const docPath = 'F:/Projects/chromeProjects/xsh-mark/小红书树状管理插件-需求文档.md';
+const path = require('path');
+const docPath = path.join(__dirname, '..', '小红书树状管理插件-需求文档.md');
 let t = fs.readFileSync(docPath, 'utf8');
-const wf = fs.readFileSync('F:/Projects/chromeProjects/xsh-mark/.hallmark/wireframe-manager.md', 'utf8');
+const wf = fs.readFileSync(path.join(__dirname, 'wireframe-manager.md'), 'utf8');
 
 const startMark = '**② 管理页 · 编辑台（三栏，宽屏充分利用）**';
 const endMark = '**③ 阅读器';
