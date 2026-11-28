@@ -375,8 +375,8 @@ function check(name, ok, detail) {
     moreTabbable: [...document.querySelectorAll('[data-card-more]')].filter(node => node.tabIndex === 0).length
   }));
   check('键盘：→ 移动网格光标，只有一个 tab 停靠点（⋯ 不占 tab）', cursor.index === 1 && cursor.tabbable === 1 && cursor.moreTabbable === 0, cursor);
-  check('阅读入口唯一：卡片本身链到阅读器，带 note id', await page.evaluate(() => (
-    [...document.querySelectorAll('.notecard')].every(card => card.getAttribute('href') === `./reader.html?note=${card.dataset.noteId}`)
+  check('阅读入口唯一：卡片链到管理页里的阅读视图，带 note id', await page.evaluate(() => (
+    [...document.querySelectorAll('.notecard')].every(card => card.getAttribute('href') === `./manager.html?read=${card.dataset.noteId}`)
   )), '');
 
   /* 13 · 整理模式: a plain click ticks, and the bar explains itself before anything is picked. */

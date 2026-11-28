@@ -276,7 +276,8 @@ const SHADOW = 'document.getElementById("rednote-root").shadowRoot';
       return {
         accountHidden: s.querySelector('[data-step="account"]').hidden,
         radios: pane.querySelectorAll('input[type="radio"]').length,
-        path: (pane.querySelector('[data-note-path]') || {}).textContent || '',
+        // 归属只在底栏念一次（不在右栏重复）
+        path: (s.querySelector('[data-note-path]') || {}).textContent || '',
         body: (pane.querySelector('[data-note-body]') || {}).textContent || '',
         cover: (() => { const c = pane.querySelector('.rn-notedetail__cover'); return c ? Math.round(c.getBoundingClientRect().width) : 0; })()
       };
@@ -368,6 +369,11 @@ const SHADOW = 'document.getElementById("rednote-root").shadowRoot';
       JSON.stringify(storedAccount || null));
 
     await side.screenshot({ path: SHOT_PANEL });
+    // 真实侧边栏只有约 400px 宽：再按这个尺寸截一张，看五段布局
+    await side.setViewport({ width: 400, height: 852 });
+    await new Promise(r => setTimeout(r, 300));
+    await side.screenshot({ path: path.join(ROOT, '.workbuddy', 'live-flow-panel-400.png') });
+    await side.setViewport({ width: 1280, height: 900 });
     check('侧边栏截图已产出', fs.existsSync(SHOT_PANEL), SHOT_PANEL);
 
     // ---- 一键归纳打开中的页面：开第二页 → 按侧边栏「归纳打开中的页面」----

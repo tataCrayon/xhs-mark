@@ -521,49 +521,10 @@
 .draft__meta { margin-top: var(--space-3xs); color: var(--color-muted); font: 400 var(--text-xs)/1.45 var(--font-body); }
 .draft__acts { display: flex; gap: var(--space-2xs); }
 
-/* ---------- floating chrome ---------- */
-
-.menu--float { position: fixed; z-index: var(--z-dropdown); min-width: 200px; }
-.menu__item[hidden], .menu__sep[hidden] { display: none; }
-
-.bulkbar {
-  position: fixed;
-  left: 50%;
-  bottom: var(--space-lg);
-  z-index: var(--z-sticky);
-  transform: translateX(-50%);
-  max-width: calc(100vw - var(--space-lg) * 2);
-  flex-wrap: nowrap;
-  gap: var(--space-md);
-  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
-}
-
-.toasts {
-  position: fixed;
-  right: var(--space-lg);
-  bottom: var(--space-lg);
-  z-index: var(--z-toast);
-  display: grid;
-  gap: var(--space-xs);
-  justify-items: end;
-  max-width: min(440px, calc(100vw - var(--space-lg) * 2));
-  pointer-events: none;
-}
-.toasts .toast { pointer-events: auto; box-shadow: var(--shadow-bulk); }
-.toast__action {
-  min-height: 32px;
-  padding: 0 var(--space-xs);
-  border: 0;
-  border-radius: var(--space-2xs);
-  background: transparent;
-  color: inherit;
-  font: 600 var(--text-sm)/1 var(--font-body);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-}
-.toast__action:hover { background: var(--color-on-ink-soft); }
-.toast__action:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; }
+/* ---------- floating chrome ----------
+   定位共享部分（.menu--float / .bulkbar--float / .toasts / .toast__action）收在 app.css；
+   这里只留管理页自己的调法：批量条不换行、间距略大、左边补一拍。 */
+.bulkbar--float { flex-wrap: nowrap; gap: var(--space-md); padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md); }
 
 .dlg[open] { margin: auto; }
 .mgr-file { padding-top: var(--space-xs); }
@@ -605,7 +566,7 @@
   .menu .menu__item--narrow { display: flex; }
   .draft { grid-template-columns: 48px minmax(0, 1fr); }
   .draft__dest, .draft__acts { grid-column: 1 / -1; }
-  .bulkbar { flex-wrap: wrap; left: var(--space-sm); right: var(--space-sm); transform: none; max-width: none; }
+  .bulkbar--float { flex-wrap: wrap; left: var(--space-sm); right: var(--space-sm); transform: none; max-width: none; }
   .toasts { right: var(--space-sm); left: var(--space-sm); max-width: none; justify-items: stretch; }
 }
 

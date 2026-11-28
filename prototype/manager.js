@@ -269,7 +269,7 @@
     if (noteField && document.activeElement !== noteField) noteField.value = profile.note;
 
     const home = $('[data-account-home]');
-    if (home) home.href = `./reader.html?account=${encodeURIComponent(name)}`;
+    if (home) home.href = `./manager.html?focus=${encodeURIComponent(name)}`;
     const archive = $('[data-account-archive]');
     if (archive) {
       archive.textContent = `归档 ${facts.here} 篇`;

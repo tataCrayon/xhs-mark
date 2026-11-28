@@ -20,8 +20,7 @@ const outputs = [
   ['content', 'extension/content/placeholder.js'],
   ['sidepanel', 'extension/sidepanel/sidepanel.js'],
   ['worker', 'extension/background/service-worker.js'],
-  ['manager', 'extension/manager/manager.js'],
-  ['reader', 'extension/reader/reader.js']
+  ['manager', 'extension/manager/manager.js']
 ];
 
 for (const [target, rel] of outputs) {
@@ -43,4 +42,4 @@ for (const [target, rel] of outputs) {
   }
   console.log(`OK    ${rel}  ${fs.statSync(abs).size} bytes`);
 }
-console.log('BUILD_OK  五个入口均已产出');
+console.log('BUILD_OK  四个入口均已产出');

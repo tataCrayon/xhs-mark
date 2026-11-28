@@ -7282,7 +7282,6 @@
         className: `rn-inline${inlineFlow ? " rn-inline--flow" : ""}${saved ? " rn-inline--done" : ""}`,
         type: "button",
         "data-inline-anchor": isProfile ? "profile" : "note",
-        style: inlineAnchorStyle(0),
         "aria-label": saved ? "已收进红笺" : isProfile ? "把这个账号收进红笺" : "把这条笔记收进红笺",
         onClick: () => {
           if (saved) {
@@ -7302,7 +7301,6 @@
         className: `rn-inline rn-inline--account${inlineFlow ? " rn-inline--flow" : ""}${accountSaved ? " rn-inline--done" : ""}`,
         type: "button",
         "data-inline-anchor": "account",
-        style: inlineAnchorStyle(112),
         "aria-label": accountSaved ? "这个账号已收进红笺" : `把「${identity.nickname}」这个账号收进红笺`,
         onClick: () => {
           if (accountSaved) {
@@ -7324,7 +7322,7 @@
         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-inline-slot", children: inlineEntries }),
         props.inlineTarget
       ),
-      !inlineFlow && inlineRect && inlineEntries,
+      !inlineFlow && inlineRect && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `rn-inline-float rn-inline-float--${inlineRect.side}`, style: inlineAnchorStyle(0), children: inlineEntries }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "button",
         {
@@ -7575,22 +7573,6 @@
                             )
                           ] }),
                           /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", children: "标签挂在这个号上，它以后的每条笔记都带着。" })
-                        ] }),
-                        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-step__done", children: [
-                          /* @__PURE__ */ jsxRuntimeExports.jsx(
-                            "button",
-                            {
-                              className: "rn-btn rn-btn--quiet",
-                              type: "button",
-                              "data-account-only": true,
-                              disabled: busy || accountSaved || !accountName.trim(),
-                              onClick: () => {
-                                void saveAccountOnly();
-                              },
-                              children: accountSaved ? "这个号已收好" : "只收这个号"
-                            }
-                          ),
-                          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", children: "按这个，第 2 步就不填了，只把这个号收进领域。" })
                         ] })
                       ] }) })
                     ] })
@@ -7672,14 +7654,6 @@
                                 }
                               }
                             )
-                          ] })
-                        ] }),
-                        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-lockpath", children: [
-                          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-lockpath__label", children: "归到" }),
-                          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-lockpath__path", "data-note-path": true, children: notePath }),
-                          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-section__hint", children: [
-                            "只能归在这个号下面。号或方向不对，",
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-lockpath__back", type: "button", onClick: () => goStep("account"), children: "回第 1 步改" })
                           ] })
                         ] }),
                         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-signature", children: [
@@ -7860,31 +7834,57 @@
                 ] }) })
               ] }),
               error && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-capture__alert", children: /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-notice", role: "alert", children: error }) }),
-              twoStep ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-capture__foot", children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx(
-                  "button",
-                  {
-                    className: "rn-btn rn-btn--quiet",
-                    type: "button",
-                    "data-step-prev": true,
-                    disabled: step === "account",
-                    onClick: () => goStep("account"),
-                    children: "上一步"
-                  }
-                ),
-                /* @__PURE__ */ jsxRuntimeExports.jsx(
-                  "button",
-                  {
-                    className: "rn-btn rn-btn--quiet",
-                    type: "button",
-                    "data-step-next": true,
-                    disabled: step === "note" || !ready || !accountName.trim(),
-                    onClick: () => goStep("note"),
-                    children: "下一步"
-                  }
-                ),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn", type: "button", "data-capture-confirm": true, disabled: !canSave, onClick: submit, children: busy ? "正在收…" : "归纳收藏" })
-              ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-capture__foot", children: [
+              twoStep ? (
+                /* 每一步只有一个实心主按钮，固定在右下；次要在左（DESIGN-SYSTEM §2）
+                   第 1 步  [只收这个号]                         [下一步 ›]
+                   第 2 步  [‹ 上一步]  归到 方向 / 这个号        [收进红笺] */
+                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-capture__foot rn-capture__foot--steps", children: step === "account" ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      className: "rn-btn rn-btn--quiet",
+                      type: "button",
+                      "data-account-only": true,
+                      title: "第 2 步就不填了，只把这个号收进方向",
+                      disabled: busy || accountSaved || !accountName.trim(),
+                      onClick: () => {
+                        void saveAccountOnly();
+                      },
+                      children: accountSaved ? "这个号已收好" : "只收这个号"
+                    }
+                  ),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-spacer" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      className: "rn-btn",
+                      type: "button",
+                      "data-step-next": true,
+                      title: !ready ? "认出作者之后才能继续" : !accountName.trim() ? "先填上账号名" : "",
+                      disabled: !ready || !accountName.trim(),
+                      onClick: () => goStep("note"),
+                      children: "下一步 ›"
+                    }
+                  )
+                ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      className: "rn-btn rn-btn--text",
+                      type: "button",
+                      "data-step-prev": true,
+                      onClick: () => goStep("account"),
+                      children: "‹ 上一步"
+                    }
+                  ),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-capture__dest", "data-capture-dest": true, title: "笔记只能归在这个号下面；要换方向或换号，点「上一步」", children: [
+                    "归到 ",
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("b", { "data-note-path": true, children: notePath })
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-spacer" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn", type: "button", "data-capture-confirm": true, disabled: !canSave, onClick: submit, children: busy ? "正在收…" : "收进红笺" })
+                ] }) })
+              ) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-capture__foot", children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet", type: "button", onClick: () => setOpen(false), children: "取消" }),
                 /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn", type: "button", disabled: !canSave, onClick: submit, children: busy ? "正在收…" : mode === "account" ? "收藏账号" : "收藏" })
               ] })
@@ -8486,6 +8486,10 @@
 .rn-inline-slot button{font:inherit;color:inherit;cursor:pointer}
 .rn-inline-slot :focus-visible{outline:2px solid var(--rn-focus);outline-offset:2px}
 .rn-inline--flow{position:static;z-index:auto;flex:none;margin:0}
+/* 浮层兜底的那一行：整行定位，两颗按钮在里面排；贴「关注」的那颗永远是主入口 */
+.rn-inline-float{position:fixed;z-index:2;display:inline-flex;align-items:center;gap:8px;pointer-events:auto}
+.rn-inline-float--right{flex-direction:row-reverse}
+.rn-inline-float .rn-inline{position:static;z-index:auto;flex:none;margin:0}
 /* 嵌入态：与平台「关注」同高同宽高比，排在同一排时不显高不显矮；
    高度用 --rn-inline-h（由内容层按平台按钮实测后写进来；量不到就用 32px 的稳妥值）。
    字号仍然跟着平台走，两颗药丸之间的间距由槽位的 gap 给。 */
@@ -8571,7 +8575,8 @@
 .rn-chips__input{width:120px;min-height:32px}
 .rn-step__done{display:grid;gap:var(--rn-space-xs);padding-top:var(--rn-space-md);border-top:1px solid var(--rn-rule)}
 .rn-step__done .rn-btn{width:100%}
-.rn-pick__list--short{max-height:220px}
+/* 方向列表是第 1 步的主体：撑到能看全，长了在里面滚（两步同高，下面不留一大块空） */
+.rn-pick__list--short{max-height:min(360px,40vh)}
 .rn-notedetail{min-width:0;padding:var(--rn-space-md);border-radius:var(--rn-radius-card);background:var(--rn-paper-2)}
 .rn-notedetail__top{display:grid;grid-template-columns:168px minmax(0,1fr);gap:var(--rn-space-md);align-items:start}
 .rn-notedetail__cover{width:168px;height:224px;object-fit:cover;border-radius:var(--rn-radius-input);
@@ -8593,6 +8598,10 @@
 .rn-lockpath__back{padding:0;border:0;background:none;color:var(--rn-accent);font:inherit;
   text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .rn-capture--steps .rn-signature{margin:0}
+.rn-capture__foot--steps{align-items:center}
+.rn-capture__dest{min-width:0;overflow:hidden;color:var(--rn-muted);font-size:var(--rn-text-xs);
+  text-overflow:ellipsis;white-space:nowrap}
+.rn-capture__dest b{color:var(--rn-ink-2);font-weight:600}
 @media (max-width:760px){
   .rn-capture--steps{height:100%}
   .rn-steps{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -8664,7 +8673,8 @@
 .rn-skeleton__line:nth-child(3){width:48%}
 
 /* ---- Toast ---- */
-.rn-toast{position:fixed;right:24px;bottom:24px;z-index:4;pointer-events:auto;
+/* 提示条落在右下角浮标的上方，不盖住「已收进红笺」 */
+.rn-toast{position:fixed;right:24px;bottom:144px;z-index:4;pointer-events:auto;
   width:360px;max-width:calc(100vw - 48px);
   display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--rn-radius-input);
   border:1px solid var(--rn-rule);background:var(--rn-paper);box-shadow:var(--rn-shadow-float);
@@ -8672,7 +8682,78 @@
 .rn-toast__dot{width:8px;height:8px;border-radius:50%;background:var(--rn-success);flex:none}
 .rn-toast > span:nth-child(2){flex:1;min-width:0}
 
+/* 一行里把后面的东西推到右边（侧边栏选中条、底栏、收藏弹窗底栏共用） */
+.rn-spacer{flex:1 1 auto}
 /* ---- 侧边栏主界面 ---- */
+/* v0.7 侧边栏（.rn-sp）：五段，只有中间一段滚。和原型 prototype/side-panel.html + screens/side-panel.css 对齐 */
+.rn-sp{height:100vh;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;background:var(--rn-paper)}
+.rn-sp-top{gap:var(--rn-space-xs);padding:var(--rn-space-sm) var(--rn-space-md)}
+.rn-sp-search input{padding-right:64px;border-radius:var(--rn-radius-pill)}
+.rn-sp-search__kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:1px 6px;
+  border:1px solid var(--rn-rule-strong);border-radius:4px;color:var(--rn-muted);font:500 var(--rn-text-xs)/1.4 var(--rn-font);pointer-events:none}
+.rn-sp-top__mgr{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
+.rn-sp-filters{justify-content:space-between;border-bottom:0;padding:0 var(--rn-space-md) var(--rn-space-sm)}
+.rn-sp-filters .rn-count{margin-left:0}
+.rn-sp-scroll{overflow-y:auto;overscroll-behavior:contain;padding:var(--rn-space-xs) var(--rn-space-sm) var(--rn-space-md);
+  border-top:1px solid var(--rn-rule)}
+.rn-sp-inbox{display:flex;align-items:center;gap:var(--rn-space-xs);width:100%;min-height:40px;margin:0 0 var(--rn-space-sm);
+  padding:0 var(--rn-space-md);border:1px solid var(--rn-rule);border-radius:var(--rn-radius-input);background:var(--rn-paper-2);
+  font-size:var(--rn-text-sm);font-weight:500;cursor:pointer;text-align:left}
+.rn-sp-inbox:hover{background:var(--rn-paper-3)}
+.rn-sp-inbox__meta{margin-left:auto;color:var(--rn-accent);font-size:var(--rn-text-xs);font-weight:500}
+.rn-sp-recent{margin:0 0 var(--rn-space-sm)}
+.rn-sp-recent__fold{display:inline-flex;align-items:center;gap:var(--rn-space-2xs);min-height:32px;padding:0 var(--rn-space-xs);
+  border:0;background:none;color:var(--rn-muted);font-size:var(--rn-text-xs);cursor:pointer}
+.rn-sp-recent__row{padding-left:var(--rn-space-lg)}
+.rn-sp-treehead{display:flex;align-items:center;justify-content:space-between;min-height:32px;padding:0 var(--rn-space-xs);
+  color:var(--rn-muted);font-size:var(--rn-text-xs)}
+/* 笔记行：一个 24 宽的状态点槽位（灰 = 收着，红 = 原页签开着，空心 = 休眠），开着的那行下面写出标签页标题 */
+.rn-sp .rn-sp-note{display:grid;grid-template-columns:var(--rn-space-lg) minmax(0,1fr) auto;align-items:center;column-gap:0;
+  padding-left:44px}
+.rn-sp-note__dot{width:var(--rn-space-lg);height:var(--rn-space-lg);
+  background:radial-gradient(circle,var(--rn-rule-strong) 0 2.5px,transparent 3px)}
+.rn-sp-note[data-tab="open"] .rn-sp-note__dot{background:radial-gradient(circle,var(--rn-brand) 0 3px,transparent 3.5px)}
+.rn-sp-note[data-tab="asleep"] .rn-sp-note__dot{background:radial-gradient(circle,transparent 0 1.8px,var(--rn-ink-3) 2.2px 3.2px,transparent 3.6px)}
+.rn-sp-note__annot{background:none;padding:0 0 0 var(--rn-space-2xs);color:var(--rn-muted)}
+.rn-sp-note__sig{grid-column:2 / -1;min-width:0;overflow:hidden;color:var(--rn-muted);font-size:var(--rn-text-xs);
+  font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.rn-sp .rn-sp-note.is-selected{box-shadow:inset 2px 0 0 var(--rn-brand)}
+.rn-hit{background:var(--rn-accent-soft);color:inherit;border-radius:2px}
+.rn-empty--inline{padding:var(--rn-space-lg) var(--rn-space-md)}
+/* 选中条：钉在底部，不随树滚 */
+.rn-sp-sel{display:grid;gap:var(--rn-space-xs);padding:var(--rn-space-sm) var(--rn-space-md) var(--rn-space-md);
+  border-top:1px solid var(--rn-rule);background:var(--rn-paper-2)}
+.rn-sp-sel__head{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:var(--rn-space-sm);align-items:start}
+.rn-sp-sel__cover{width:48px;height:64px;object-fit:cover;border-radius:var(--rn-radius-row);background:var(--rn-paper-3)}
+.rn-sp-sel__cover--blank{display:grid;place-items:center;color:var(--rn-accent);font-weight:600;background:var(--rn-accent-soft)}
+.rn-sp-sel__id{min-width:0}
+.rn-sp-sel__title{margin:0;font-size:var(--rn-text-md);font-weight:600;line-height:1.4;overflow:hidden;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.rn-sp-sel__meta{margin:var(--rn-space-2xs) 0 0;color:var(--rn-muted);font-size:var(--rn-text-xs);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.rn-sp-sel__note{margin:0;font-size:var(--rn-text-sm);color:var(--rn-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rn-sp-sel__note.is-empty{color:var(--rn-muted)}
+.rn-sp-sel__tab{display:flex;align-items:center;gap:var(--rn-space-xs);margin:0;min-width:0;padding:var(--rn-space-2xs) var(--rn-space-sm);
+  border-radius:var(--rn-radius-row);background:var(--rn-accent-soft);font-size:var(--rn-text-xs)}
+.rn-sp-sel__tab-label{flex:none;color:var(--rn-accent)}
+.rn-sp-sel__tab-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--rn-muted)}
+.rn-sp-sel__tab[data-tab-state="open"] .rn-sp-sel__tab-dot{background:var(--rn-success)}
+.rn-sp-sel__tab[data-tab-state="drifted"] .rn-sp-sel__tab-dot{background:var(--rn-brand)}
+.rn-sp-sel__tab b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rn-sp-sel__tab .rn-btn{margin-left:auto;flex:none}
+.rn-sp-sel__acts{display:flex;align-items:center;gap:var(--rn-space-xs)}
+.rn-sp-toast{right:var(--rn-space-md);left:var(--rn-space-md);bottom:72px;width:auto}
+/* 底栏：顶边一条细线是用量，文字 + 一个推进动作 + ⋯ */
+.rn-lru--compact{position:relative;gap:var(--rn-space-xs);padding:var(--rn-space-xs) var(--rn-space-md);font-size:var(--rn-text-xs)}
+.rn-lru__line{position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--rn-rule);overflow:hidden}
+.rn-lru__line span{display:block;height:100%;background:var(--rn-brand)}
+.rn-lru__line.is-full span{background:var(--rn-error)}
+.rn-lru__menu{position:absolute;right:var(--rn-space-md);bottom:calc(100% + 6px);z-index:5;display:grid;gap:var(--rn-space-xs);
+  width:min(320px,calc(100vw - 32px));padding:var(--rn-space-sm);border:1px solid var(--rn-rule);border-radius:var(--rn-radius-input);
+  background:var(--rn-paper);box-shadow:var(--rn-shadow-menu)}
+.rn-lru__menu-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rn-space-xs)}
+.rn-lru__menu-note{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs);line-height:1.5}
+.rn-sp .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .rn-app{display:flex;flex-direction:column;min-height:100vh;background:var(--rn-paper);color:var(--rn-ink);
   font-family:var(--rn-font);font-size:var(--rn-text-md)}
 .rn-topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--rn-rule)}
@@ -8779,6 +8860,21 @@
 .rn-mgr-page{min-height:100vh;background:var(--rn-canvas)}
 .rn-mgr-page .rn-topbar{background:var(--rn-paper-3);min-height:56px;padding:8px 24px;gap:16px}
 .rn-mgr-page .rn-wordmark{font-size:var(--rn-text-lg);letter-spacing:-.02em}
+/* 管理页顶栏（v0.7）：字标、视图、搜索在左，一个推进动作 + 数据菜单 + 设置在右 */
+.rn-mgr-top{gap:var(--rn-space-sm);background:var(--rn-paper)}
+.rn-mgr-top__search{flex:0 1 30rem}
+.rn-mgr-top__search input{border-radius:var(--rn-radius-pill)}
+.rn-mgr-top__icon{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
+.rn-mgr-menu{position:relative}
+.rn-mgr-menu__list{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;min-width:200px;padding:var(--rn-space-2xs);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-input);background:var(--rn-paper);box-shadow:var(--rn-shadow-menu)}
+.rn-mgr-menu__item{display:flex;align-items:center;min-height:32px;padding:0 var(--rn-space-sm);border:0;border-radius:var(--rn-radius-row);
+  background:transparent;color:var(--rn-ink-2);font-size:var(--rn-text-sm);text-align:left;cursor:pointer}
+.rn-mgr-menu__item:hover,.rn-mgr-menu__item:focus-visible{background:var(--rn-paper-2);color:var(--rn-ink)}
+.rn-mgr-menu__item--danger{color:var(--rn-error)}
+.rn-mgr-menu__item--danger:hover{background:var(--rn-error-soft);color:var(--rn-error)}
+.rn-mgr-menu__sep{height:1px;margin:var(--rn-space-2xs) var(--rn-space-xs);background:var(--rn-rule)}
+.rn-mgr-sub{padding:var(--rn-space-2xs) var(--rn-space-lg);border-bottom:1px solid var(--rn-rule);background:var(--rn-paper-2)}
 /* 方案 B（2026-11-27）：树 | 笔记网格（主角）| 右侧检查器（账号 / 分类 / 这条笔记） */
 .rn-mgr{display:grid;grid-template-columns:minmax(280px,320px) minmax(440px,1fr) minmax(300px,360px);
   gap:24px;align-items:start;max-width:2400px;margin:0 auto;padding:20px 24px 40px;
@@ -8820,6 +8916,77 @@
 .rn-inspnote__foot{display:flex;align-items:center;margin-top:auto;padding-top:var(--rn-space-md);border-top:1px solid var(--rn-rule)}
 .rn-profile__actions-gap{flex:1}
 .rn-notecard.is-selected{outline:2px solid var(--rn-accent);outline-offset:2px}
+/* 中栏原地读（2026-11-28 阅读并轨，prototype/screens/manager.css 的 readview）：
+   这一条的原文坐在一张纸上；左边的树、右边的检查器都不动。 */
+.rn-readview{display:grid;gap:var(--rn-space-md);min-width:0}
+.rn-readview__bar{display:flex;align-items:center;justify-content:space-between;gap:var(--rn-space-sm)}
+.rn-readview__back{margin-left:calc(var(--rn-space-xs) * -1)}
+.rn-readview__index{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs);font-variant-numeric:tabular-nums}
+.rn-readview__sheet{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--rn-space-lg);align-items:start;
+  padding:var(--rn-space-lg);border-radius:var(--rn-radius-panel);background:var(--rn-paper);box-shadow:var(--rn-shadow-card)}
+.rn-readview__sheet--nocover{grid-template-columns:minmax(0,1fr)}
+.rn-readview__media{position:sticky;top:var(--rn-space-lg)}
+.rn-readview__cover{display:block;width:100%;aspect-ratio:3/4;max-height:calc(100vh - 220px);object-fit:cover;
+  border-radius:var(--rn-radius-card);background:var(--rn-paper-3)}
+.rn-readview__text{min-width:0;max-width:34em}
+.rn-readview__head{display:flex;align-items:center;gap:var(--rn-space-md)}
+.rn-readview__tile{display:grid;flex-shrink:0;place-items:center;width:3.5rem;aspect-ratio:1;border-radius:var(--rn-radius-row);
+  background:var(--rn-accent-soft);color:var(--rn-accent);font-size:var(--rn-text-lg);font-weight:600;line-height:1}
+.rn-readview__title{margin:0;font-size:1.4375rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.rn-readview__title:focus{outline:none}
+.rn-readview__byline{display:flex;align-items:center;flex-wrap:wrap;gap:var(--rn-space-xs);margin:var(--rn-space-sm) 0 0}
+.rn-readview__owner{color:var(--rn-ink);font-size:var(--rn-text-sm);font-weight:500}
+.rn-readview__meta{color:var(--rn-muted);font-size:var(--rn-text-xs)}
+.rn-readview__body{margin:var(--rn-space-lg) 0 0;color:var(--rn-ink);font-size:var(--rn-text-md);line-height:1.85;
+  white-space:pre-line;overflow-wrap:anywhere}
+.rn-readview__body--missing{padding:var(--rn-space-sm) var(--rn-space-md);border-radius:var(--rn-radius-row);
+  background:var(--rn-paper-2);color:var(--rn-muted)}
+.rn-readview__tags{margin-top:var(--rn-space-md)}
+.rn-readview__pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--rn-space-md)}
+.rn-readview__page{justify-self:start;max-width:100%;min-width:0}
+.rn-readview__page--next{justify-self:end}
+.rn-readview__page:disabled{opacity:1;border-style:dashed;color:var(--rn-muted);background:var(--rn-paper-2);cursor:not-allowed}
+.rn-readview__pagelabel{flex-shrink:0;color:var(--rn-muted)}
+.rn-readview__pagetitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rn-readview__keys{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs);white-space:nowrap}
+.rn-readview__keys kbd{padding:0 var(--rn-space-2xs);border:1px solid var(--rn-rule-strong);border-radius:var(--rn-space-2xs);font:inherit}
+@media (max-width:87.5rem){
+  .rn-readview__sheet{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--rn-space-md);padding:var(--rn-space-md)}
+}
+@media (max-width:68.75rem){
+  .rn-readview__sheet{grid-template-columns:minmax(0,1fr)}
+  .rn-readview__media{position:static;max-width:20rem}
+}
+@media (max-width:47.5rem){
+  .rn-readview__pager{grid-template-columns:minmax(0,1fr)}
+  .rn-readview__keys{display:none}
+  .rn-readview__page,.rn-readview__page--next{justify-self:stretch}
+}
+/* 检查器归档 / 删除的「撤销」回执：右下角，不盖住刚点过的按钮 */
+.rn-mgr-page .rn-toast{bottom:24px}
+/* 宽屏工作台 = 定高 pane（原型 manager.css 同款架构，2026-11-28 收敛）：
+   页面本身不滚；三栏是贴边 rail（树吸附在屏幕左侧、通高），各自内部滚。
+   行高锁 minmax(0,1fr)，pane 本体用块级布局 —— 内容永远自然撑开滚动条，
+   不会被 grid 高度压力压进卡片里（第一版树滚轮消失的根因）。
+   「点账号」「点笔记」「读着翻页」之间树的位置永远一致（用户反馈的树跳动根治在这里）。 */
+@media (min-width:87.5rem){
+  .rn-mgr-page{height:100vh;overflow:hidden}
+  .rn-mgr-page > .rn-topbar,.rn-mgr-page > .rn-toolbar,.rn-mgr-page > .rn-notice,
+  .rn-mgr-page > .rn-lru,.rn-mgr-page > .rn-foot{flex:none}
+  .rn-mgr-page .rn-mgr{flex:1;min-height:0;align-items:stretch;overflow:hidden;
+    grid-template-rows:minmax(0,1fr);padding:0;gap:0;max-width:none;margin:0}
+  .rn-mgr-page .rn-inbox{flex:1;min-height:0;overflow-y:auto}
+  .rn-mgr-page .rn-mgr__tree{position:static;max-height:none;display:block;overflow-y:auto;overscroll-behavior:contain;
+    padding:12px 12px 16px;border-right:1px solid var(--rn-rule);border-radius:0;background:var(--rn-paper-2)}
+  .rn-mgr-page .rn-mgr__tree > * + *{margin-top:16px}
+  .rn-mgr-page .rn-mgr__notes{position:static;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    padding:16px 24px 24px}
+  .rn-mgr-page .rn-mgr__account{position:static;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    border:0;border-left:1px solid var(--rn-rule);border-radius:0}
+  .rn-mgr-page .rn-mgr > .rn-inspnote{position:static;max-height:none;min-height:0;display:block;overflow-y:auto;overscroll-behavior:contain;
+    border:0;border-left:1px solid var(--rn-rule);border-radius:0}
+  .rn-mgr-page .rn-mgr > .rn-inspnote > * + *{margin-top:var(--rn-space-md)}
+}
 .rn-mgr__head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
   margin:0 0 8px;padding:0 4px}
 .rn-mgr__head h2{margin:0;font-size:var(--rn-text-sm);font-weight:600}
@@ -9321,7 +9488,8 @@
 .rn-btn--danger-text{min-height:32px;padding:0 var(--rn-space-xs);background:transparent;border-color:transparent;
   color:var(--rn-error);font-weight:500;font-size:var(--rn-text-sm)}
 .rn-btn--danger-text:hover{background:var(--rn-error-soft);filter:none}
-.rn-toast--left{right:auto;left:24px}
+/* 阅读器没有右下角浮标：提示条回到底边，放左下，不盖住右栏的归档 / 删除 */
+.rn-toast--left{right:auto;left:24px;bottom:24px}
 .rn-avatar--md{width:28px;height:28px}
 .rn-avatar--xl{width:88px;height:88px}
 .rn-avatar-fallback--xl{width:88px;height:88px;font-size:2rem}

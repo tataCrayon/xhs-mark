@@ -451,7 +451,7 @@
     open: () => UI.openOriginal(true),
     'open-profile': () => UI.toast('已切到「花扑Huapu」的主页标签页'),
     tag: () => openModal('tags'),
-    annotate: () => UI.toast('在阅读器里打开了这篇的批注栏'),
+    annotate: () => UI.toast('已打开这篇的批注栏（管理页右栏）'),
     copy: () => UI.toast('已复制链接'),
     archive: () => actions.archiveNote(),
     'archive-all': () => undoable('已归档「花扑Huapu」的 4 篇笔记'),

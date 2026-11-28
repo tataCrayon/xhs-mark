@@ -6,6 +6,9 @@
  *   organize  整理模式（原型「整理树」按钮）：点一下就是多选，不必按住 ⌘
  *   multi     多选里勾了哪些节点（key 形如 d:/r:/a:/n:，多选条的计数与动作都读它）
  * 两者都不进存储、不跨窗口，刷新即回到默认（整理模式默认关）。
+ *
+ * 2026-11-28（阅读并进管理页）：readNoteId 是中栏原地读的那条（原型 readview，
+ * 不再另开阅读器页签）；toast 是带「撤销」的回执（检查器归档 / 删除用，原型同一条规矩）。
  */
 import { create } from 'zustand';
 import { emptyBoard } from '../shared/board';
@@ -21,6 +24,11 @@ export type WorkView = 'work' | 'inbox';
 
 export type GridFilterKeys = 'domainId' | 'directionId' | 'accountId' | 'annotatedOnly' | 'tag';
 
+export interface ManagerToast {
+  text: string;
+  action?: { label: string; run: () => void };
+}
+
 interface ManagerState {
   board: Board;
   inbox: Inbox;
@@ -35,6 +43,13 @@ interface ManagerState {
   /** 方案 B：右栏检查器正在看的那条笔记；null = 看选中的账号 / 分类 */
   selectedNote: string | null;
   selectNote: (id: string | null) => void;
+  /** 中栏原地读的这条（原型 readview）；null = 看网格 */
+  readNoteId: string | null;
+  openRead: (id: string) => void;
+  closeRead: () => void;
+  toast: ManagerToast | null;
+  showToast: (text: string, action?: ManagerToast['action']) => void;
+  clearToast: () => void;
   setBoard: (board: Board) => void;
   setInbox: (inbox: Inbox) => void;
   setView: (view: WorkView) => void;
@@ -62,6 +77,13 @@ export const useManager = create<ManagerState>((set) => ({
   multi: [],
   selectedNote: null,
   selectNote: id => set({ selectedNote: id }),
+  readNoteId: null,
+  /* 原型 paintRead 的最后一步：右栏检查器同时切到这一条，批注 / 标签 / 归档删除都在那里改 */
+  openRead: id => set(s => (s.board.notes[id] ? { readNoteId: id, selectedNote: id } : {})),
+  closeRead: () => set({ readNoteId: null }),
+  toast: null,
+  showToast: (text, action) => set({ toast: { text, action } }),
+  clearToast: () => set({ toast: null }),
   setBoard: board => set({ board }),
   setInbox: (inbox: Inbox) => {
     set({ inbox });
@@ -91,6 +113,9 @@ export const rowKey = {
   account: (id: string) => `a:${id}`,
   note: (id: string) => `n:${id}`
 };
+
+/** 打开阅读前记下的网格滚动位置：回到网格时原样还回去（原型 openRead/closeRead 同一条规矩） */
+export const readScrollRef = { current: 0 };
 
 export function useMultiCount(): number {
   return useManager(s => s.multi.length);

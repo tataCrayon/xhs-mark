@@ -1,11 +1,11 @@
 /* 红笺 · Vite 多入口构建
  *
- * 五个入口各自打成**单个 IIFE 文件**，直接落到 extension/ 的既有路径上：
+ * 四个入口各自打成**单个 IIFE 文件**，直接落到 extension/ 的既有路径上：
  *   content   -> extension/content/placeholder.js      （MV3 content_scripts 不支持 ESM）
  *   sidepanel -> extension/sidepanel/sidepanel.js
  *   worker    -> extension/background/service-worker.js
- *   manager   -> extension/manager/manager.js          （M5.8 独立三栏管理页）
- *   reader    -> extension/reader/reader.js            （M5 插件内阅读器）
+ *   manager   -> extension/manager/manager.js          （三栏工作台；2026-11-28 阅读并进中栏，
+ *                                                        原来的 M5 阅读器入口整个退场）
  *
  * 为什么分多次跑而不是一次多入口：IIFE 格式不支持 code splitting，
  * 多入口 + iife 会互相冲突。BUILD_TARGET 由 scripts/build.mjs 依次切换。
@@ -23,8 +23,7 @@ const TARGETS = {
   content: { entry: 'src/content/index.tsx', out: 'extension/content', file: 'placeholder.js' },
   sidepanel: { entry: 'src/sidepanel/index.tsx', out: 'extension/sidepanel', file: 'sidepanel.js' },
   worker: { entry: 'src/background/index.ts', out: 'extension/background', file: 'service-worker.js' },
-  manager: { entry: 'src/manager/index.tsx', out: 'extension/manager', file: 'manager.js' },
-  reader: { entry: 'src/reader/index.tsx', out: 'extension/reader', file: 'reader.js' }
+  manager: { entry: 'src/manager/index.tsx', out: 'extension/manager', file: 'manager.js' }
 };
 
 const key = process.env.BUILD_TARGET || 'content';

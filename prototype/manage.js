@@ -122,7 +122,7 @@
 
   function noteLiMarkup(note) {
     return `<li role="treeitem">
-      <a class="node node--note${note.archived ? ' is-archived' : ''}" data-note-id="${esc(note.id)}" href="./reader.html?note=${encodeURIComponent(note.id)}" tabindex="-1">
+      <a class="node node--note${note.archived ? ' is-archived' : ''}" data-note-id="${esc(note.id)}" href="./manager.html?read=${encodeURIComponent(note.id)}" tabindex="-1">
         <img class="node__thumb" src="${esc(note.cover)}" alt="" width="26" height="34">
         <span class="node__body">
           <span class="node__name">${esc(note.title)}</span>
@@ -202,7 +202,7 @@
       ? `<img class="node__avatar" src="${esc(note.avatar)}" alt="" width="22" height="22">`
       : `<span class="node__avatar node__avatar--text" aria-hidden="true">${esc(note.owner.slice(0, 1))}</span>`;
     return `<div class="notecell">
-        <a class="notecard" data-note-id="${esc(note.id)}" data-tags="${esc(note.tags.join(','))}" href="./reader.html?note=${encodeURIComponent(note.id)}" data-note-owner="${esc(note.owner)}" data-note-domain="${esc(note.domain)}" data-note-direction="${esc(note.direction)}" data-has-note="${note.hasNote}"${note.archived ? ' data-archived="true"' : ''}${note.hidden ? ' hidden' : ''}>
+        <a class="notecard" data-note-id="${esc(note.id)}" data-tags="${esc(note.tags.join(','))}" href="./manager.html?read=${encodeURIComponent(note.id)}" data-note-owner="${esc(note.owner)}" data-note-domain="${esc(note.domain)}" data-note-direction="${esc(note.direction)}" data-has-note="${note.hasNote}"${note.archived ? ' data-archived="true"' : ''}${note.hidden ? ' hidden' : ''}>
           <img class="notecard__cover" src="${esc(note.cover)}" alt="${esc(note.alt || '')}" width="480" height="640">
           <p class="notecard__title">${esc(note.title)}</p>
           <p class="notecard__meta">${avatar}${esc(note.owner)}<span>${esc(note.savedAt)}</span></p>
@@ -492,7 +492,7 @@
     set('[data-insp-title]', model.title);
     set('[data-insp-meta]', [model.owner, model.savedAt].filter(Boolean).join('，'));
     const read = $('[data-insp-read]', panel);
-    if (read) read.href = `./reader.html?note=${encodeURIComponent(id)}`;
+    if (read) read.href = `./manager.html?read=${encodeURIComponent(id)}`;
     // 招牌：这段会被写进浏览器标签页的标题，和各屏同一个规则（账号 · 标题第一句）
     const head = model.title.split(/[s：:，,|｜]/)[0] || model.title;
     set('[data-insp-tab-title]', `${model.owner} · ${head.length > 12 ? `${head.slice(0, 12)}…` : head}`);
@@ -604,11 +604,6 @@
     const card = Red.cardById(insp.noteId);
     if (card) window.open(card.getAttribute('href'), '_blank', 'noopener');
   });
-  $('[data-insp-read]', insp.panel)?.addEventListener('click', () => {
-    const card = Red.cardById(insp.noteId);
-    if (!card) return;
-    location.href = card.getAttribute('href');
-  });
   $('[data-insp-tab-fix]', insp.panel)?.addEventListener('click', () => {
     const card = Red.cardById(insp.noteId);
     if (!card) return;
@@ -632,6 +627,146 @@
     insp.noteId = '';
     showInspector('owner');
     toast('已删除这条笔记', { label: '撤销', run: () => Red.restoreDeleted(records) });
+  });
+
+  /* ---------- 阅读视图（2026-11-28）：在管理页里原地读，不再跳到单独一页 ----------
+   * 中间栏换成这一条的原文；右栏检查器同时切到「这条笔记」，批注 / 标签 / 归档删除都在那里。
+   * 翻页在「当前网格里看得见的那一组」里走；Esc 或左上「回到 …」回网格，网格滚动位置不丢。 */
+  const BODIES = {
+    n1: '这串是今年最想复刻的一条。\n\n蓝晶是雾蓝色的，不是那种很冲的蓝，光下会偏一点点灰，配 0.3mm 的银线刚好。线留 2cm 余量绕两圈，手围 15 的姐妹直接照抄就行。\n\n视频里那条是同款，不是我拍得好，是石头本身就很安静。🌸',
+    n2: '素银最怕的是叠成一坨。两条不同粗细分开戴，中间留一根手指的距离，光从缝里进去才好看。\n\n细的那条戴靠近手腕的位置，粗的往上挪两厘米，视觉上拉长。冬天配毛衣也不打结。',
+    n3: '白玉配红绳是干净的做法，但收尾最容易废。\n\n烧绳头的时候离珠子留出三毫米，烫完立刻按平，别让它鼓起来。收尾藏在最后一颗珠子的孔里，正面完全看不出来。',
+    n4: '这批原矿是朋友从产地直接带回来的，净度比上一批好太多。\n\n挑的时候对着窗户侧光看，里面没有棉絮的那几块留下来做主珠，带一点冰裂的切小颗做配珠。'
+  };
+  const META = { n1: '2026-09-14 发布，山东', n2: '2026-09-10 发布，山东', n3: '2026-09-02 发布，山东' };
+  const STATS = { n1: ['♡ 2,418', '收藏 863', '评论 57'], n2: ['♡ 1,206', '收藏 412', '评论 33'] };
+  const readview = $('[data-readview]');
+  const notesColumn = $('.workbench__notes');
+  const read = { id: '', scroll: 0 };
+
+  const readList = () => Red.cards().filter(card => !card.hidden);
+
+  function paintRead() {
+    const card = Red.cardById(read.id);
+    if (!card || !readview) return;
+    const model = readNote(read.id);
+    const set = (selector, text) => { const node = $(selector, readview); if (node) node.textContent = text; };
+    const list = readList();
+    const index = list.indexOf(card);
+    const prev = index > 0 ? list[index - 1] : null;
+    const next = index >= 0 && index < list.length - 1 ? list[index + 1] : null;
+
+    set('[data-read-title]', model.title);
+    set('[data-read-owner]', model.owner);
+    set('[data-read-meta]', META[read.id] || `${model.savedAt}，原页上的发布时间没记下`);
+    set('[data-read-index]', index >= 0 ? `第 ${index + 1} / ${list.length} 篇` : '');
+    set('[data-read-back-label]', `回到 ${Red.notesTitle ? Red.notesTitle() : $('[data-notes-title]')?.textContent || '网格'}`);
+
+    const cover = $('[data-read-cover]', readview);
+    const tile = $('[data-read-tile]', readview);
+    const sheet = $('[data-read-sheet]', readview);
+    if (cover) { cover.src = model.cover; cover.alt = model.alt || ''; }
+    sheet?.classList.toggle('readview__sheet--nocover', !model.cover);
+    if (tile) { tile.hidden = Boolean(model.cover); tile.textContent = model.title.slice(0, 2); }
+    const avatar = $('[data-read-avatar]', readview);
+    if (avatar) { avatar.src = model.avatar; avatar.hidden = !model.avatar; }
+
+    const body = $('[data-read-body]', readview);
+    if (body) {
+      const text = BODIES[read.id];
+      body.textContent = text || '收藏那一刻页面上还没画出正文。右栏的「打开原页」能去原页读全文。';
+      body.classList.toggle('readview__body--missing', !text);
+    }
+    const tags = $('[data-read-tags]', readview);
+    if (tags) {
+      tags.innerHTML = '';
+      model.tags.forEach(tag => { const node = document.createElement('span'); node.className = 'tag'; node.textContent = `#${tag}`; tags.append(node); });
+      tags.hidden = model.tags.length === 0;
+    }
+    const stats = $('[data-read-stats]', readview);
+    if (stats) {
+      const nums = STATS[read.id];
+      stats.hidden = !nums;
+      stats.innerHTML = nums ? `<span>收藏那天页面上</span>${nums.map(n => `<span>${n}</span>`).join('')}` : '';
+    }
+
+    const prevBtn = $('[data-read-prev]', readview);
+    const nextBtn = $('[data-read-next]', readview);
+    if (prevBtn) { prevBtn.disabled = !prev; prevBtn.dataset.target = prev?.dataset.noteId || ''; }
+    if (nextBtn) { nextBtn.disabled = !next; nextBtn.dataset.target = next?.dataset.noteId || ''; }
+    set('[data-read-prev-title]', prev ? Red.cardTitle(prev) : '已是第一篇');
+    set('[data-read-next-title]', next ? Red.cardTitle(next) : '已是最后一篇');
+
+    // 右栏同时换成这一条：批注、标签、页签、归档 / 删除都在那里改
+    selectCard(read.id);
+  }
+
+  function openRead(id, { push = true } = {}) {
+    if (!Red.cardById(id) || !readview) return;
+    if (!read.id) read.scroll = notesColumn?.scrollTop || 0;
+    read.id = id;
+    document.body.classList.add('is-reading');
+    readview.hidden = false;
+    paintRead();
+    if (notesColumn) notesColumn.scrollTop = 0;
+    if (push) history.pushState({ read: id }, '', `?read=${encodeURIComponent(id)}`);
+    $('[data-read-title]', readview)?.focus({ preventScroll: true });
+  }
+
+  function closeRead({ push = true } = {}) {
+    if (!read.id || !readview) return;
+    const id = read.id;
+    read.id = '';
+    readview.hidden = true;
+    document.body.classList.remove('is-reading');
+    if (notesColumn) notesColumn.scrollTop = read.scroll;
+    if (push) history.pushState({}, '', location.pathname);
+    const card = Red.cardById(id);
+    card?.focus({ preventScroll: true });
+  }
+
+  $('[data-read-back]', readview)?.addEventListener('click', () => closeRead());
+  $('[data-read-prev]', readview)?.addEventListener('click', event => { const t = event.currentTarget.dataset.target; if (t) openRead(t); });
+  $('[data-read-next]', readview)?.addEventListener('click', event => { const t = event.currentTarget.dataset.target; if (t) openRead(t); });
+  window.addEventListener('popstate', () => {
+    const id = new URLSearchParams(location.search).get('read');
+    if (id) openRead(id, { push: false }); else closeRead({ push: false });
+  });
+
+  // 进入阅读的四个入口：树上的笔记行、双击卡片、卡片上按 Enter、检查器里的「阅读」
+  tree?.addEventListener('click', event => {
+    const row = event.target.closest('.node--note[data-note-id]');
+    if (!row || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (Red.state.organize) return;
+    event.preventDefault();
+    openRead(row.dataset.noteId);
+  });
+  grid?.addEventListener('dblclick', event => {
+    const card = event.target.closest('.notecard');
+    if (card) { event.preventDefault(); openRead(card.dataset.noteId); }
+  });
+  grid?.addEventListener('keydown', event => {
+    const card = event.target.closest('.notecard');
+    if (card && event.key === 'Enter' && !event.metaKey && !event.ctrlKey) { event.preventDefault(); openRead(card.dataset.noteId); }
+  });
+  $('[data-insp-read]', insp.panel)?.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    if (insp.noteId) openRead(insp.noteId);
+  }, true);
+
+  document.addEventListener('keydown', event => {
+    if (!read.id) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable;
+    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Escape' && !document.querySelector('dialog[open]') && menu.hidden) { event.preventDefault(); closeRead(); }
+    if (event.key === 'ArrowLeft') $('[data-read-prev]', readview)?.click();
+    if (event.key === 'ArrowRight') $('[data-read-next]', readview)?.click();
+  });
+
+  // 树上点别的节点 = 换一组网格：先回到网格
+  document.addEventListener('click', event => {
+    if (read.id && event.target.closest('[data-select]')) closeRead();
   });
 
   // Keyboard: Shift+F10 or the menu key opens the same menu on a focused row or card.
@@ -1188,6 +1323,100 @@
     toast(`已导出 Markdown，${model.notes.length} 篇笔记`);
   });
 
+  /* ---------- 生成 AI 任务（2026-11-28）：扩展不做 AI，只把「技能模板 + 你的任务 + 数据快照」
+     打包成两个文件交给用户自己的 AI 工具；改完走「数据 → 导入 JSON」回灌。 ---------- */
+
+  const AITASK_PRESETS = {
+    '重新分类': '把树里的账号按内容主题重新分到更合适的领域 / 方向；没有合适的方向就新建一个，名字跟内容走。',
+    '起账号标签': '给每个账号起 2–4 个标签（内容风格、价位、更新频率这类），只加在账号的 tags 上。',
+    '统一命名': '把领域和方向的名字统一成一种命名风格（简短、不重复、一看就知道装什么），只改名不改结构。',
+    '找重复收藏': '找出疑似重复收藏的笔记（同一件事收了多次），列成清单写进说明；不要删任何东西。'
+  };
+
+  function aitaskSkill(task, dataName, model) {
+    return `---
+name: hongjian-organize
+description: 红笺（小红书本地树状收藏扩展）数据整理任务包——按「本次任务」操作同目录的数据 JSON，产出可回导的完整 board。
+---
+
+# 红笺 · AI 整理任务包
+
+红笺是一个本地 Chrome 扩展：把打开过的小红书页面收进一棵「领域 → 方向 → 账号 → 笔记」的树，
+数据只存本机。这个任务包有两个文件：
+
+- 本文件：技能说明 + 「本次任务」（用户要你做的事）
+- \`${dataName}\`：树的完整快照（board v1，${model.tree.length} 个领域、${model.notes.length} 篇笔记）
+
+改完按「输出契约」写一个新 JSON；用户在红笺管理页 →「数据」→「导入 JSON」回灌，
+导入会过 validateBoard 校验，不合规格会被拒收。
+
+## 数据结构（board v1）
+
+- \`version\`：恒为 \`1\`
+- \`domains[]\`：领域 \`{ id, name, createdAt, directions[] }\`
+- \`directions[]\`：方向 \`{ id, name, createdAt, accounts[] }\`
+- \`accounts[]\`：账号 \`{ id, name, avatar, noteIds[], createdAt, annotation?, tags?, profile? }\`
+  - \`profile\`：\`{ redId?, ipLocation?, bio?, href?, avatar?, stats? }\`——主页资料的快照
+  - \`stats\`：\`{ follows?, fans?, likes?, capturedAt? }\`——主页那行数字的**原样快照**（1万 就存 1万，不换算不推算）
+- \`notes\`：\`{ <笔记id>: SavedNote }\`
+  - SavedNote：\`{ id, title, accountId, accountName, avatar, domainId, directionId, domainName, directionName, annotation, tags[], savedAt, tabTitle, href, cover?, body?, postedAt?, starred?, archived?, archivedAt? }\`
+  - 笔记挂在账号上 = \`accounts[].noteIds[]\`；notes 里的冗余字段（accountId / domainId / domainName / directionId / directionName / accountName）必须与树保持一致
+- \`lastPath\`：\`{ domainId, directionId, label } | null\`——上次使用的归类位置
+
+## 规则（动手前先读完）
+
+1. **允许改**：领域 / 方向 / 账号的名字与归属（移动、改名、新建、合并），笔记的 \`tags\` / \`annotation\` / \`starred\`。
+2. **不许改**：一切 \`id\`、\`href\`、\`title\`、\`tabTitle\`、\`cover\`、\`body\`、\`postedAt\`、\`savedAt\`、\`createdAt\`、\`profile\`（含 stats 快照）——这些来自真实页面或收藏那一刻，改了就对不上原页。
+3. **不许发明**：不新增笔记、不编造账号资料或平台数字、不虚构树里没有的东西。
+4. **动结构要同步冗余字段**：移动账号 = 从原 \`directions[].accounts\` 摘出、整只挂到目标方向（\`noteIds\` 原样带走），
+   并同步它名下所有笔记的 \`domainId / domainName / directionId / directionName / accountName\`；
+   改名同理（账号改名还会按「新账号名 · 标题」口径重算它名下笔记的 \`tabTitle\`）。
+5. **删除类动作默认不做**：删账号 / 删笔记 / 归档即使任务里提到，也只把建议清单写进说明等用户确认；输出数据里这些条目保持原样。
+6. \`version\` 保持 \`1\`；输出是**完整 board**，不是 diff、不是片段。
+7. 你只操作这个 JSON 文件；不需要、也不应该去访问任何网站或小红书页面。
+
+## 输出契约
+
+1. 把整理后的完整 board 写到本目录：\`红笺-已整理.json\`（UTF-8、合法 JSON、结构与上面一致）。
+2. 另附一段 ≤10 行的说明：做了什么、动了几处、哪些需要用户确认。
+3. 交回前自查：JSON 能被 \`JSON.parse\`、\`version\` 为 \`1\`、所有笔记仍挂在某个账号的 \`noteIds\` 里。
+
+## 本次任务
+
+${task}`;
+  }
+
+  const aitaskDlg = $('[data-dlg-aitask]');
+  if (aitaskDlg) {
+    const aitaskInput = $('#dlg-aitask-task', aitaskDlg);
+    const aitaskButton = $('[data-aitask-download]', aitaskDlg);
+    $('[data-aitask]')?.addEventListener('click', () => {
+      closeDataMenu();
+      aitaskInput.value = '';
+      aitaskButton.disabled = true;
+      openDialog(aitaskDlg, '#dlg-aitask-task');
+    });
+    $$('.chip[data-aitask-preset]', aitaskDlg).forEach(chip => {
+      chip.addEventListener('click', () => {
+        aitaskInput.value = AITASK_PRESETS[chip.dataset.aitaskPreset] || '';
+        aitaskButton.disabled = false;
+        aitaskInput.focus();
+      });
+    });
+    aitaskInput?.addEventListener('input', () => { aitaskButton.disabled = !aitaskInput.value.trim(); });
+    aitaskButton?.addEventListener('click', () => {
+      const task = aitaskInput.value.trim();
+      if (!task) return;
+      const day = new Date().toISOString().slice(0, 10);
+      const dataName = `红笺-数据-${day}.json`;
+      const model = exportModel();
+      download(`红笺-AI任务-${day}.md`, aitaskSkill(task, dataName, model), 'text/markdown');
+      download(dataName, JSON.stringify(model, null, 2), 'application/json');
+      closeDialog(aitaskDlg);
+      toast(`任务包已下载（技能说明 + 数据快照）。交给你的 AI 工具，改完在「数据 → 导入 JSON」导回来`);
+    });
+  }
+
   $('[data-import]')?.addEventListener('click', () => {
     closeDataMenu();
     $('#dlg-import-paste', importDlg).value = '';
@@ -1239,8 +1468,8 @@
   /* ---------- actions shared by menu, cards and the middle column ---------- */
 
   function goReader(target) {
-    if (target.type === 'note') window.location.href = `./reader.html?note=${encodeURIComponent(target.noteId)}`;
-    else window.location.href = `./reader.html?account=${encodeURIComponent(target.label)}`;
+    if (target.type === 'note') { openRead(target.noteId); return; }
+    focusOn(target.label);
   }
 
   function openOriginal(target) {
@@ -1609,6 +1838,13 @@
   } else if (demo === 'loading') {
     document.body.classList.add('is-loading');
     $$('[data-skel]').forEach(node => { node.hidden = false; });
+  }
+
+  const readId = params.get('read');
+  if (readId) {
+    // 深链进来：先把它所在的账号选中（网格就是那一组，翻页才有上下文），再打开阅读
+    focusOn(readId);
+    openRead(readId, { push: false });
   }
 
   const focus = params.get('focus');

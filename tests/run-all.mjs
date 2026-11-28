@@ -27,7 +27,7 @@ const steps = [
   ['运行链路行为',    ['node', ['--experimental-strip-types', 'tests/test-runtime.mjs']]],
   ['管理页行为',      ['node', ['tests/test-manager.cjs']]],
   ['三栏宽度行为',    ['node', ['--experimental-strip-types', 'tests/test-columns.mjs']]],
-  ['阅读器行为',      ['node', ['tests/test-reader.cjs']]],
+  ['管理页阅读视图',  ['node', ['tests/test-readview.cjs']]],
   ['注入层入口位置',  ['node', ['tests/test-content-anchors.cjs']]],
   ['源码红线',        ['node', ['tests/test-invariants.cjs']]],
   ['manifest 白名单', ['node', ['tests/test-manifest.cjs']]],

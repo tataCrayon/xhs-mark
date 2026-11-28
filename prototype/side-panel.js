@@ -374,7 +374,11 @@
   }
 
   $('[data-open-original]')?.addEventListener('click', () => openOriginal(selectedRow()));
-  $('[data-open-reader]')?.addEventListener('click', () => { window.location.href = './reader.html'; });
+  // 阅读在管理页中间栏原地打开（真实扩展里复用已开的管理页页签）
+  $('[data-open-reader]')?.addEventListener('click', () => {
+    const id = selectedRow()?.dataset.noteId || 'n1';
+    window.location.href = `./manager.html?read=${encodeURIComponent(id)}`;
+  });
   $('[data-open-manager]')?.addEventListener('click', () => UI.goManager(nameOf(selectedRow() || tree)));
   $('[data-editor-close]')?.addEventListener('click', () => {
     const row = selectedRow();

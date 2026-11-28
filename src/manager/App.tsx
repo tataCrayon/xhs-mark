@@ -1,39 +1,40 @@
 /* 红笺 · 独立管理页（React）
  *
- * 版式以 prototype/manager.html 为准（2026-11-23 重做）：三栏 = 树卡 / 账号卡 / 笔记网格。
+ * 版式以 prototype/manager.html 为准（2026-11-23 重做；2026-11-28 阅读并进中栏）：
+ * 三栏 = 树卡 / 笔记与阅读 / 检查器。
  *   左栏 内容导航：领域块（色带 + 总数）、方向行（账号缩略 + 最近活跃）、账号行（头像 + 预览）、
  *        笔记行（缩略图 + 有批注）—— 每级一条导轨与肘线，收起时名字变灰；
  *        下面还有一张「最近收藏」卡。
- *   中栏 账号详情：头像 / 路径 / 名字 / 本地事实三格 / 账号批注 / 账号标签 / 动作；
- *        选中的是领域或方向时，这块换成分类概览（方向或账号清单，点一下就钻进去）。
- *   右栏 收藏的笔记：路径 + 大标题 + 说明 + 分段（这一层 / 我标注过的 / 全部收藏）
- *        + 封面网格（本地生成的封面，不加载任何远端图片）。
+ *   中栏 收藏的笔记：路径 + 大标题 + 分段 + 封面网格；点开一条就在这一栏原地读
+ *        （原型 readview：左边树、右边检查器都不动），不再另开阅读器页签。
+ *   右栏 检查器：选中账号看账号，读着的那条看这条 —— 批注 / 标签 / 归属 / 页签 / 归档删除
+ *        都在这一栏（归档 / 删除带「撤销」回执，与原型同一条规矩）。
  *
  * 跳转链路（原型里重点验收的那条）：
- *   树节点 → 右栏筛选 + 中栏详情（账号卡或分类概览）；
- *   笔记行 / 笔记卡 → 中栏笔记详情；卡片上的「阅读」→ 插件内阅读器，「原页」→ 原页面；
- *   中栏的「在插件内打开」「聚焦标签页」「打开原页」同理。
+ *   树节点 → 网格筛选 + 检查器详情（账号卡或分类概览）；树上点笔记行 / 双击卡片 /
+ *   检查器「阅读」→ 中栏原地读；「打开原页」→ 原页面。
  *
  * 头像与封面一律本地生成（名首字 / 按标题派生的色相），管理页不向平台发任何请求。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useManager, rowKey, notesUnderKeys } from './store';
+import { useManager, rowKey, notesUnderKeys, readScrollRef } from './store';
 import { useShell, ManagerShell, QuickAdd, type ShellTarget } from './shell';
 import { inboxItemPayload, inboxAccept, inboxAcceptMany, inboxDismiss, inboxDismissMany, autoOrganizeBySuggestion, suggestionLabel, fallbackLabel, cleanPageTitle, authorFromTitle, INBOX_FALLBACK_LABEL, emptyInbox, type InboxItem } from '../shared/inbox';
 import {
   listPaths, noteCount, accountCount, renameNode,
   setAccountAnnotation, setAccountTags, capture, addDirection, toMarkdown, validateBoard,
   emptyAccounts, pruneEmptyAccounts, emptyBoard, setArchived,
-  moveNote, moveAccount, addAccount, removeNote
+  moveNote, moveAccount, addAccount, removeNote, unarchiveNotes
 } from '../shared/board';
 import { accountFacts, accountStats, formatCapturedAt, filterNotes, allTags, formatSavedAt } from '../shared/views';
 import { recentNotes } from '../shared/board';
 import { LruBar } from '../shared/LruBar';
 import { TabSwap, useLiveTab } from '../shared/TabSwap';
 import { makeAccountTabTitle } from '../shared/title';
-import { download, openExtensionPage, openOriginalPage } from '../shared/download';
+import { download, openOriginalPage, openOrFocusOriginal } from '../shared/download';
 import { ColumnSplit, layoutVars, useLayout, DEFAULT_LAYOUT } from '../shared/Columns';
 import { MSG } from '../shared/messages';
+import { AITASK_PRESETS, buildAitaskBundle } from '../shared/aitask';
 import type { Board, AccountNode, DirectionNode, DomainNode, SavedNote } from '../shared/types';
 
 type SweepReply = { ok: boolean; total: number; added: number; skipped: number };
@@ -54,10 +55,70 @@ async function sweepOpenTabs(): Promise<SweepReply | null> {
 /** 笔记卡的分段（原型右栏那三个按钮） */
 type NoteSegment = 'scope' | 'annotated' | 'all';
 
-/** 原型里每条笔记都是指向 reader.html 的链接（树行、卡片、最近收藏、账号下的清单）。
- *  管理页里点笔记就走同一条路：在插件内打开阅读器，管理页原样留在后面。 */
-function openReader(noteId: string): void {
-  openExtensionPage(`reader/reader.html?note=${encodeURIComponent(noteId)}`);
+/** 中栏（网格 / 阅读）真正的滚动容器：宽屏是定高 pane（#rn-notes 自己滚，原型同款），
+ *  窄屏是整页 —— 两套布局共用这一组读写。 */
+function notesScroller(): HTMLElement | null {
+  const el = document.getElementById('rn-notes');
+  return el && el.scrollHeight > el.clientHeight ? el : null;
+}
+
+function saveReadScroll(): void {
+  const el = notesScroller();
+  readScrollRef.current = el ? el.scrollTop : window.scrollY;
+}
+
+function restoreReadScroll(): void {
+  requestAnimationFrame(() => {
+    const el = notesScroller();
+    if (el) el.scrollTop = readScrollRef.current;
+    else window.scrollTo(0, readScrollRef.current);
+  });
+}
+
+/** 让阅读视图的顶端进视口：只在它被顶出可视区之上时才滚，滚的量刚好把它露出来。
+ *  树-pane 是定高固定盒（宽屏），这一滚不经过它 ——「点账号」「点笔记」「读着翻页」
+ *  左侧树位置始终一致（2026-11-28 用户反馈）。 */
+function revealReadviewHead(): void {
+  requestAnimationFrame(() => {
+    const el = document.querySelector('[data-readview]');
+    if (!el) return;
+    const scroller = notesScroller();
+    if (scroller) {
+      const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (top < 0) scroller.scrollTop += top;
+      return;
+    }
+    const wtop = el.getBoundingClientRect().top;
+    if (wtop < 0) window.scrollTo(0, window.scrollY + wtop);
+  });
+}
+
+/** 原地读的开关：开时先记下网格滚动位置，关时原样还回去（原型 openRead / closeRead 同一条规矩）。
+ *  地址栏跟着走（?read=<id>），浏览器后退能回网格。 */
+function pushReadUrl(id: string | null): void {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (id) { q.set('read', id); q.delete('note'); } else { q.delete('read'); }
+    const text = q.toString();
+    history.pushState({ read: id }, '', text ? `?${text}` : location.pathname);
+  } catch { /* file:// 预览或测试桩里不支持就跳过 */ }
+}
+
+function openReadInPlace(id: string): void {
+  const st = useManager.getState();
+  if (!st.board.notes[id]) return;
+  saveReadScroll();
+  st.openRead(id);
+  pushReadUrl(id);
+  revealReadviewHead();
+}
+
+function closeReadInPlace(): void {
+  const st = useManager.getState();
+  if (!st.readNoteId) return;
+  st.closeRead();
+  pushReadUrl(null);
+  restoreReadScroll();
 }
 
 /** 「做手链的」不再拼成「做手链的的笔记」（原型已定稿的规则） */
@@ -202,15 +263,19 @@ function NavCard(): React.ReactElement {
   /* 正在浏览的账号数：树里挂着的账号有多少个（本地事实，不读平台） */
   const rows = board.domains.reduce((n, d) => n + d.directions.reduce((m, r) => m + r.accounts.length, 0), 0);
 
+  /* 树上点别的节点 = 换一组网格：先回到网格（原型 openRead 同一条规矩） */
   const selectDomain = (domain: DomainNode): void => {
+    closeReadInPlace();
     select({ kind: 'domain', id: domain.id });
     setFilters({ domainId: domain.id, directionId: null, accountId: null, annotatedOnly: false, tag: null });
   };
   const selectDirection = (domain: DomainNode, direction: DirectionNode): void => {
+    closeReadInPlace();
     select({ kind: 'direction', id: direction.id });
     setFilters({ domainId: domain.id, directionId: direction.id, accountId: null, annotatedOnly: false, tag: null });
   };
   const selectAccount = (domain: DomainNode, direction: DirectionNode, account: AccountNode): void => {
+    closeReadInPlace();
     select({ kind: 'account', id: account.id });
     setFilters({ domainId: domain.id, directionId: direction.id, accountId: account.id, annotatedOnly: false, tag: null });
   };
@@ -444,7 +509,7 @@ function NavCard(): React.ReactElement {
                                             onContextMenu={e => rowMenu(e, { kind: 'note', id: note.id, name: note.title, href: note.href, directionId: direction.id })}>
                                             <button className="rn-node__main" type="button" data-note-id={note.id}
                                               data-open-note={note.id}
-                                              onClick={e => rowClick(e, `n:${note.id}`, () => openReader(note.id))}
+                                              onClick={e => rowClick(e, `n:${note.id}`, () => openReadInPlace(note.id))}
                                               onKeyDown={e => rowKeyDown(e, { kind: 'note', id: note.id, name: note.title, href: note.href, directionId: direction.id })}
                                               data-reveal={note.id}>
                                               <span className="rn-node__thumb" aria-hidden="true"
@@ -518,7 +583,7 @@ function RecentsCard(): React.ReactElement {
       <ul className="rn-recents__list">
         {items.map(n => (
           <li key={n.id}>
-            <button className="rn-recents__item" type="button" data-open-note={n.id} onClick={() => openReader(n.id)}>
+            <button className="rn-recents__item" type="button" data-open-note={n.id} onClick={() => openReadInPlace(n.id)}>
               <span className="rn-recents__thumb" aria-hidden="true"
                 style={{ ['--rn-hue' as string]: hueOf(n.title) }}>
                 {n.cover ? <img src={n.cover} alt="" loading="lazy" /> : initial(n.title)}
@@ -585,10 +650,9 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
           )}
           {account.profile?.bio && <p className="rn-profile__bio" data-account-bio>{account.profile.bio}</p>}
           <div className="rn-profile__actions rn-profile__actions--lead">
-            <button className="rn-btn rn-btn--tiny" type="button" data-account-profile
-              onClick={() => openExtensionPage(`reader/reader.html?account=${encodeURIComponent(accountId)}`)}>在插件内打开主页</button>
+            {/* 2026-11-28 阅读并轨后账号详情就在这一栏（原型账号卡没有「在插件内打开主页」），只留原主页 */}
             {account.profile?.href && (
-              <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-account-profile-original
+              <button className="rn-btn rn-btn--tiny" type="button" data-account-profile-original
                 onClick={() => openOriginalPage(account.profile!.href || '')}>原主页</button>
             )}
           </div>
@@ -701,7 +765,7 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
         <ul className="rn-scopecard__list">
           {notes.map(n => (
             <li key={n.id}>
-              <button className="rn-scopecard__row" type="button" data-open-note={n.id} onClick={() => openReader(n.id)}>
+              <button className="rn-scopecard__row" type="button" data-open-note={n.id} onClick={() => openReadInPlace(n.id)}>
                 <span>{n.starred ? '★ ' : ''}{n.title}</span>
                 <b>{formatSavedAt(n.savedAt)}</b>
               </button>
@@ -821,18 +885,24 @@ function ScopeCard({ kind, id }: { kind: 'domain' | 'direction'; id: string }): 
 /* ---- 右栏：路径 + 大标题 + 分段 + 封面网格 ---- */
 
 /** 方案 B 的「这条笔记」：点卡片进来，右栏换这一条。主按钮在标题下面，归档 / 删除在底部。
- *  批注停手 600ms 自动保存（与阅读器同一条规则），不离开管理页就能整理。 */
+ *  批注停手 600ms 自动保存（与阅读器同一条规则），不离开管理页就能整理。
+ *  2026-11-28 阅读并轨后，这一栏接管了原阅读器右栏的全部职责：页签三态与「改回红笺标题」、
+ *  归档 / 删除带「撤销」回执（原型检查器同一条规矩）。 */
 function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void }): React.ReactElement | null {
   const board = useManager(s => s.board);
   const apply = useManager(s => s.apply);
-  const setNotice = useManager(s => s.setNotice);
+  const showToast = useManager(s => s.showToast);
+  const reading = useManager(s => s.readNoteId);
   const note = board.notes[noteId];
   const [draft, setDraft] = useState(note?.annotation || '');
   const [tagDraft, setTagDraft] = useState('');
   const [state, setState] = useState<'idle' | 'typing' | 'saved'>('idle');
+  const [tabNonce, setTabNonce] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   const live = useRef({ draft, note, board });
   live.current = { draft, note, board };
+  /* 这条笔记的页签三态：开着且标题对 / 开着但被网页换掉 / 已关（原阅读器右栏同一段） */
+  const liveTab = useLiveTab(note?.href || '', noteId, tabNonce);
 
   // 换了一条才重置；同一条存盘回来（annotation 变了）不能把「已存」冲掉
   useEffect(() => {
@@ -851,8 +921,6 @@ function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void 
   useEffect(() => () => flush(), []);
 
   if (!note) return null;
-  const head = note.title.split(/[\s：:，,|｜]/)[0] || note.title;
-  const tabTitle = `${note.accountName} · ${head.length > 12 ? `${head.slice(0, 12)}…` : head}`;
   const tags = note.tags || [];
 
   const addTag = (): void => {
@@ -877,10 +945,19 @@ function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void 
       </div>
 
       <div className="rn-profile__actions">
+        {/* 「打开原页」合成动作：这条的页签开着就切过去（并提窗），关了才新开 —— 与侧边栏同一条路 */}
         <button className="rn-btn rn-btn--tiny" type="button" data-insp-original
-          onClick={() => openOriginalPage(note.href)}>打开原页</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-insp-read
-          onClick={() => openReader(note.id)}>阅读</button>
+          onClick={() => {
+            void openOrFocusOriginal(note.href, liveTab.tab ? liveTab.tab.id : null).then(how => {
+              if (how === 'focused') showToast('已切到这条笔记开着的标签页');
+              setTabNonce(n => n + 1);
+            });
+          }}>打开原页</button>
+        {/* 正在读这一条的时候「阅读」没有意义（原型 is-reading 同一条规矩），藏掉让「打开原页」独占一行 */}
+        {!reading && (
+          <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-insp-read
+            onClick={() => openReadInPlace(note.id)}>阅读</button>
+        )}
       </div>
 
       <div className="rn-block">
@@ -919,8 +996,12 @@ function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void 
 
       <div className="rn-block">
         <h3 className="rn-block__head">标签页</h3>
-        <p className="rn-inspnote__tab" data-insp-tab-title>{tabTitle}</p>
-        <p className="rn-section__hint">这段会写进这条笔记所在的浏览器标签页；改标题在阅读页或笔记页上做。</p>
+        <TabSwap tab={liveTab.tab} checked={liveTab.checked} after={note.tabTitle} writeTitle={note.tabTitle}
+          closedHint="这条笔记的页签没开着" idleHint="只在页签已经开着时才能写回，页面不刷新"
+          onWritten={() => {
+            setTabNonce(n => n + 1);
+            showToast(`标签页标题已改回「${note.tabTitle}」`);
+          }} />
       </div>
 
       <div className="rn-inspnote__foot">
@@ -928,17 +1009,20 @@ function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void 
           onClick={() => {
             const before = board;
             apply(setArchived(before, [note.id], true));
-            setNotice(`已归档「${note.title}」，在「全部收藏」里还能看到。`);
+            showToast(`已归档「${note.title}」`, { label: '撤销', run: () => {
+              apply(unarchiveNotes(useManager.getState().board, [note.id]));
+            } });
             onBack();
           }}>归档</button>
         <span className="rn-profile__actions-gap" />
+        {/* 删除的阶梯是「立即删 + 能撤销」（原型检查器同一条规矩；撤销把整棵树原样放回来） */}
         <button className="rn-btn rn-btn--danger-text rn-btn--tiny" type="button" data-insp-delete
           onClick={() => {
             const before = board;
             apply(removeNote(before, note.id));
-            setNotice(`已删除「${note.title}」。`);
+            showToast('已删除这条笔记', { label: '撤销', run: () => { apply(before); } });
             onBack();
-          }}>删除…</button>
+          }}>删除</button>
       </div>
     </aside>
   );
@@ -956,6 +1040,9 @@ function NotesColumn(): React.ReactElement {
   const [segment, setSegment] = useState<NoteSegment>('scope');
   const [revealId, setRevealId] = useState<string | null>(null);
   const selectedNote = useManager(s => s.selectedNote);
+  /* 中栏原地读：读着的时候网格壳 display:none（DOM 还在，滚动位置回来就恢复） */
+  const readNoteId = useManager(s => s.readNoteId);
+  const reading = readNoteId && board.notes[readNoteId] ? board.notes[readNoteId] : null;
 
   /* 右键「在右侧打开」的笔记：把它的卡片滚进视口并闪一下（原型语义是「定位」，不是跳走）。 */
   useEffect(() => {
@@ -1022,7 +1109,7 @@ function NotesColumn(): React.ReactElement {
       ? '仅显示写过批注的内容'
       : segment === 'all'
         ? `${list.length} 篇收藏，按收藏时间整理`
-        : `${list.length} 篇收藏，点任意一篇就在插件内翻开读`;
+        : `${list.length} 篇收藏，双击任意一篇就在这一栏原地读`;
 
   const emptyText = query.trim()
     ? `没有匹配「${query.trim()}」的内容。换个关键词，或清空搜索。`
@@ -1041,6 +1128,7 @@ function NotesColumn(): React.ReactElement {
 
   return (
     <section className="rn-mgr__notes" aria-label="收藏的笔记" id="rn-notes">
+      <div hidden={!!reading}>
       <p className="rn-notes__context" data-selection-path>{scopeName}</p>
       <h1 className="rn-notes__title" data-notes-title data-grid-title>{scopeName}</h1>
       <p className="rn-notes__hint" data-notes-hint>
@@ -1082,18 +1170,21 @@ function NotesColumn(): React.ReactElement {
                 data-note-id={n.id} data-note-card data-archived={n.archived ? 'true' : undefined}
                 role="button" tabIndex={0}
                 onClick={e => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { openReader(n.id); return; }
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { openReadInPlace(n.id); return; }
                   // 方案 B：卡片点一下把这条放进右栏检查器，整理不用离开管理页
                   useManager.getState().selectNote(n.id);
                 }}
+                onDoubleClick={e => { e.preventDefault(); openReadInPlace(n.id); }}
                 onContextMenu={e => { e.preventDefault(); openMenu({ kind: 'note', id: n.id, name: n.title, href: n.href, directionId: n.directionId }, e.clientX, e.clientY); }}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useManager.getState().selectNote(n.id); }
+                  /* 原型网格的键位：Enter 翻开读（双击同一条路），空格是选中进检查器 */
+                  if (e.key === 'Enter') { e.preventDefault(); openReadInPlace(n.id); }
+                  if (e.key === ' ') { e.preventDefault(); useManager.getState().selectNote(n.id); }
                   if (e.key === 'o' || e.key === 'O') openOriginalPage(n.href);
                 }}>
                 <div className="rn-notecard__acts">
                   <span className="rn-btn rn-btn--tiny" role="button" tabIndex={-1} data-card-reader
-                    onClick={e => { e.stopPropagation(); openReader(n.id); }}>阅读</span>
+                    onClick={e => { e.stopPropagation(); openReadInPlace(n.id); }}>阅读</span>
                   <span className="rn-btn rn-btn--tiny" role="button" tabIndex={-1} data-card-original
                     onClick={e => { e.stopPropagation(); openOriginalPage(n.href); }}>原页</span>
                   <span className="rn-btn rn-btn--tiny" role="button" tabIndex={-1} data-card-archive
@@ -1129,11 +1220,133 @@ function NotesColumn(): React.ReactElement {
           </p>
         </>
       )}
+      </div>
+      {reading && <ReadView note={reading} list={list} scopeName={scopeName} />}
     </section>
   );
 }
 
+/* ---- 中栏：原地读（2026-11-28 并轨，原型 readview）----
+ * 读的是「别人的内容」：封面 / 标题 / 作者行 / 整段正文 / 标签。我的东西（批注 / 标签 /
+ * 归属 / 页签 / 归档删除）全在右栏检查器，读的时候那边一直不动。
+ * 翻页在「当前网格里看得见的那一组」里走；Esc 或「回到 …」回网格，滚动位置不丢。 */
+function ReadView({ note, list, scopeName }: { note: SavedNote; list: SavedNote[]; scopeName: string }): React.ReactElement {
+  const openRead = useManager(s => s.openRead);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const index = list.findIndex(n => n.id === note.id);
+  const prev = index > 0 ? list[index - 1] : null;
+  const next = index >= 0 && index < list.length - 1 ? list[index + 1] : null;
+  const hasCover = !!note.cover;
+
+  const go = (id: string): void => {
+    openRead(id);
+    revealReadviewHead();
+  };
+  // 翻到一条就Focus标题（原型 openRead 同一条规矩），读屏与键盘都从这里接手
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+  }, [note.id]);
+  /* ←→ 翻页；光标在输入框里时方向键归输入框；Esc 回网格（对话框开着时不抢） */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (/^(INPUT|TEXTAREA|SELECT)$/i.test(target.tagName) || target.isContentEditable)) return;
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.preventDefault(); closeReadInPlace(); return; }
+      if (e.key === 'ArrowLeft' && prev) go(prev.id);
+      if (e.key === 'ArrowRight' && next) go(next.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <article className="rn-readview" aria-labelledby="rn-read-title" data-readview>
+      <div className="rn-readview__bar">
+        <button className="rn-btn rn-btn--text rn-btn--tiny rn-readview__back" type="button" data-read-back onClick={closeReadInPlace}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"></path></svg>
+          <span data-read-back-label>回到 {scopeName}</span>
+        </button>
+        <p className="rn-readview__index" data-read-index>{index >= 0 ? `第 ${index + 1} / ${list.length} 篇` : ''}</p>
+      </div>
+
+      <div className={`rn-readview__sheet${hasCover ? '' : ' rn-readview__sheet--nocover'}`} data-read-sheet>
+        {hasCover && (
+          <div className="rn-readview__media">
+            <img className="rn-readview__cover" src={note.cover} alt="" data-read-cover />
+          </div>
+        )}
+        <div className="rn-readview__text">
+          <div className="rn-readview__head">
+            {!hasCover && (
+              <span className="rn-readview__tile" aria-hidden="true" data-read-tile>{(note.title || '笺').slice(0, 2)}</span>
+            )}
+            <h1 className="rn-readview__title" id="rn-read-title" tabIndex={-1} ref={titleRef} data-read-title>{note.title}</h1>
+          </div>
+          <p className="rn-readview__byline">
+            <AvatarDot name={note.accountName} src={note.avatar} size="md" />
+            <span className="rn-readview__owner" data-read-owner>{note.accountName}</span>
+            <span className="rn-readview__meta" data-read-meta>
+              {note.postedAt
+                ? `${note.postedAt}，${formatSavedAt(note.savedAt)}`
+                : `${formatSavedAt(note.savedAt)}，原页上的发布时间没记下`}
+            </span>
+          </p>
+          {note.body ? (
+            <p className="rn-readview__body" data-read-body>{note.body}</p>
+          ) : (
+            <p className="rn-readview__body rn-readview__body--missing" data-read-body-missing>
+              收藏那一刻页面上还没画出正文（或者是旧数据）。右栏的「打开原页」能去原页读全文。
+            </p>
+          )}
+          {note.tags.length > 0 && (
+            <div className="rn-tagrow rn-readview__tags" data-read-tags>
+              {note.tags.map(t => <span key={t} className="rn-tag">#{t}</span>)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <nav className="rn-readview__pager" aria-label="翻页">
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny rn-readview__page" type="button" data-read-prev
+          disabled={!prev} onClick={() => { if (prev) go(prev.id); }}>
+          <span className="rn-readview__pagelabel">上一篇</span>
+          <span className="rn-readview__pagetitle" data-read-prev-title>{prev ? prev.title : '已是第一篇'}</span>
+        </button>
+        <p className="rn-readview__keys">方向键 <kbd>←</kbd> <kbd>→</kbd> 也能翻，Esc 回到网格</p>
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny rn-readview__page rn-readview__page--next" type="button" data-read-next
+          disabled={!next} onClick={() => { if (next) go(next.id); }}>
+          <span className="rn-readview__pagelabel">下一篇</span>
+          <span className="rn-readview__pagetitle" data-read-next-title>{next ? next.title : '已是最后一篇'}</span>
+        </button>
+      </nav>
+    </article>
+  );
+}
+
 /* ---- 顶栏与整页 ---- */
+
+/** 检查器归档 / 删除的回执：一句结果 + 至多一个「撤销」，几秒消失（原型 manage.js 同一条规矩） */
+function ManagerToast(): React.ReactElement | null {
+  const toast = useManager(s => s.toast);
+  const clearToast = useManager(s => s.clearToast);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(clearToast, toast.action ? 6000 : 4000);
+    return () => window.clearTimeout(id);
+  }, [toast, clearToast]);
+  if (!toast) return null;
+  return (
+    <div className="rn-toast" role="status" data-mgr-toast>
+      <span className="rn-toast__dot" aria-hidden="true" />
+      <span>{toast.text}</span>
+      {toast.action && (
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-toast-action
+          onClick={() => { const run = toast.action!.run; clearToast(); run(); }}>{toast.action.label}</button>
+      )}
+    </div>
+  );
+}
 
 export function ManagerApp(): React.ReactElement {
   const board = useManager(s => s.board);
@@ -1182,6 +1395,22 @@ export function ManagerApp(): React.ReactElement {
     return () => window.removeEventListener('keydown', onKey);
   }, [setQuery, organize, setOrganize]);
 
+  /* 浏览器后退 / 前进 = 换正在读的这条或回到网格（原型 popstate 同一条规矩）；只同步，不重复推地址 */
+  useEffect(() => {
+    const onPop = (): void => {
+      const id = new URLSearchParams(location.search).get('read');
+      const st = useManager.getState();
+      if (id && st.board.notes[id]) {
+        if (st.readNoteId !== id) { saveReadScroll(); st.openRead(id); revealReadviewHead(); }
+      } else if (st.readNoteId) {
+        st.closeRead();
+        restoreReadScroll();
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const onImport = (file: File | undefined): void => {
     if (!file) return;
     const reader = new FileReader();
@@ -1198,62 +1427,97 @@ export function ManagerApp(): React.ReactElement {
     reader.readAsText(file);
   };
 
+  const [dataMenu, setDataMenu] = useState(false);
+  /* AI 任务包（2026-11-28）：扩展不做 AI，只把「技能模板 + 任务 + 数据快照」打包给用户自己的 AI 工具 */
+  const [aitaskOpen, setAitaskOpen] = useState(false);
+  const [aitaskTask, setAitaskTask] = useState('');
+  useEffect(() => {
+    if (!dataMenu) return;
+    const close = (e: MouseEvent): void => {
+      if (!(e.target as HTMLElement | null)?.closest('.rn-mgr-menu')) setDataMenu(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [dataMenu]);
   const selectedNote = useManager(s => s.selectedNote);
   const selectedNoteView = selectedNote && board.notes[selectedNote] ? selectedNote : null;
   return (
     <div className="rn-app rn-mgr-page">
-      <header className="rn-topbar">
+      {/* 顶栏（v0.7 原型）：左边「在哪」，中间找，右边一个推进动作 +「数据」菜单 + 设置。
+          导入 / 导出 / 恢复栏宽 / 清空这类一个月用一次的动作收进「数据」，清空排最后、标红 */}
+      <header className="rn-topbar rn-mgr-top">
         <p className="rn-wordmark">红笺</p>
-        <span style={{ flex: 1 }} />
-        <div className="rn-search">
-          <input ref={searchRef} type="search" placeholder="搜索账号、笔记或标签（⌘K）" aria-label="搜账号、笔记或批注"
-            value={query} onChange={e => setQuery(e.target.value)} />
+        <div className="rn-seg" role="group" aria-label="视图">
+          <button type="button" className={view === 'work' ? 'is-on' : ''} data-work-tab
+            onClick={() => useManager.getState().setView('work')}>工作台</button>
+          <button type="button" className={view === 'inbox' ? 'is-on' : ''} data-inbox-tab
+            onClick={() => useManager.getState().setView('inbox')}>收纳箱 {inboxCount}</button>
         </div>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-layout-reset
-          title="把三栏宽度恢复成默认比例（也可以双击栏间的分隔条）"
-          onClick={() => { setLayout({ ...DEFAULT_LAYOUT }); setNotice('三栏宽度已回到默认比例。'); }}>默认栏宽</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-settings-open
-          onClick={() => openDialog('settings')}>设置</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-export-json
-          onClick={() => download('红笺-这棵树.json', JSON.stringify(board, null, 2), 'application/json')}>导出 JSON</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-export-md
-          onClick={() => download('红笺-这棵树.md', toMarkdown(board), 'text/markdown')}>导出 Markdown</button>
+        <div className="rn-search rn-mgr-top__search">
+          <input ref={searchRef} type="search" placeholder="搜账号、笔记标题或标签" aria-label="搜账号、笔记或批注"
+            aria-keyshortcuts="Control+K Meta+K" value={query} onChange={e => setQuery(e.target.value)} />
+        </div>
+        <span className="rn-spacer" />
         <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-sweep-tabs
+          title="把现在开着的小红书页面放进收纳箱，逐条决定收不收"
           onClick={() => { void sweepOpenTabs().then(reply => {
             if (!reply) { setNotice('归纳要连上扩展后台：请在扩展里打开这个页面。'); return; }
             setNotice(`已把 ${reply.added} 个打开中的页面放进收纳箱，跳过 ${reply.skipped} 个。去收纳箱逐条处置。`);
             if (reply.added > 0) useManager.getState().setView('inbox');
           }); }}>归纳打开中的页面</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-import-open
-          onClick={() => fileRef.current?.click()}>导入</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-reset-all
-          onClick={() => {
-            const hasData = noteCount(board) > 0 || accountCount(board) > 0 || inboxCount > 0;
-            if (!hasData) { setNotice('现在就是空的：没有笔记、账号或草稿。'); return; }
-            if (!window.confirm('把本机的红笺数据全部清掉？\n\n会一起删：树（笔记 / 账号 / 批注 / 标签）、收纳箱草稿，以及「去掉过」的记录——清完之后归纳打开中的页面会重新把当前页收进来。\n\n只存本机，删了没有备份，建议先导出一份 JSON。')) return;
-            // 树与收纳箱一起清：只清树的话，草稿里记着的 dismissed 会让同一批页面再也归纳不回来
-            apply(emptyBoard());
-            useManager.getState().setInbox(emptyInbox());
-            select(null);
-            setQuery('');
-            setFilters({ domainId: null, directionId: null, accountId: null, annotatedOnly: false, tag: null });
-            setNotice('本机数据已清空。现在点「归纳打开中的页面」就能把当前打开的小红书页重新扫一遍。');
-          }}>清空全部数据</button>
+        <div className="rn-mgr-menu">
+          <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-data-menu aria-haspopup="menu"
+            aria-expanded={dataMenu} onClick={() => setDataMenu(v => !v)}>数据 ▾</button>
+          {dataMenu && (
+            <div className="rn-mgr-menu__list" role="menu" aria-label="数据"
+              onKeyDown={e => { if (e.key === 'Escape') setDataMenu(false); }}>
+              <button className="rn-mgr-menu__item" type="button" role="menuitem" data-import-open
+                onClick={() => { setDataMenu(false); fileRef.current?.click(); }}>导入 JSON…</button>
+              <button className="rn-mgr-menu__item" type="button" role="menuitem" data-export-json
+                onClick={() => { setDataMenu(false); download('红笺-这棵树.json', JSON.stringify(board, null, 2), 'application/json'); }}>导出 JSON</button>
+              <button className="rn-mgr-menu__item" type="button" role="menuitem" data-export-md
+                onClick={() => { setDataMenu(false); download('红笺-这棵树.md', toMarkdown(board), 'text/markdown'); }}>导出 Markdown</button>
+              <button className="rn-mgr-menu__item" type="button" role="menuitem" data-aitask-open
+                onClick={() => { setDataMenu(false); setAitaskOpen(true); }}>生成 AI 任务…</button>
+              <div className="rn-mgr-menu__sep" role="separator" />
+              <button className="rn-mgr-menu__item" type="button" role="menuitem" data-layout-reset
+                title="也可以双击栏间的分隔条"
+                onClick={() => { setDataMenu(false); setLayout({ ...DEFAULT_LAYOUT }); setNotice('三栏宽度已回到默认比例。'); }}>恢复默认栏宽</button>
+              <div className="rn-mgr-menu__sep" role="separator" />
+              <button className="rn-mgr-menu__item rn-mgr-menu__item--danger" type="button" role="menuitem" data-reset-all
+                onClick={() => {
+                  setDataMenu(false);
+                  const hasData = noteCount(board) > 0 || accountCount(board) > 0 || inboxCount > 0;
+                  if (!hasData) { setNotice('现在就是空的：没有笔记、账号或草稿。'); return; }
+                  if (!window.confirm('把本机的红笺数据全部清掉？\n\n会一起删：树（笔记 / 账号 / 批注 / 标签）、收纳箱草稿，以及「去掉过」的记录——清完之后归纳打开中的页面会重新把当前页收进来。\n\n只存本机，删了没有备份，建议先导出一份 JSON。')) return;
+                  // 树与收纳箱一起清：只清树的话，草稿里记着的 dismissed 会让同一批页面再也归纳不回来
+                  apply(emptyBoard());
+                  useManager.getState().setInbox(emptyInbox());
+                  select(null);
+                  setQuery('');
+                  setFilters({ domainId: null, directionId: null, accountId: null, annotatedOnly: false, tag: null });
+                  setNotice('本机数据已清空。现在点「归纳打开中的页面」就能把当前打开的小红书页重新扫一遍。');
+                }}>清空全部数据…</button>
+            </div>
+          )}
+        </div>
+        <button className="rn-btn rn-btn--text rn-btn--tiny rn-mgr-top__icon" type="button" data-settings-open
+          aria-label="设置" title="设置" onClick={() => openDialog('settings')}>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1M12.5 12.5l-1.1-1.1M4.6 4.6L3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
         <input ref={fileRef} type="file" accept="application/json,.json" className="rn-hidden"
           onChange={e => { onImport(e.target.files?.[0]); e.target.value = ''; }} />
       </header>
 
-      <div className="rn-toolbar" style={{ padding: '8px 24px', borderBottom: '1px solid var(--rn-rule)', background: 'var(--rn-paper-3)' }}>
-        <div className="rn-seg" role="group" aria-label="视图">
-          <button type="button" className={view === 'work' ? 'is-on' : ''} data-work-tab
-            onClick={() => useManager.getState().setView('work')}>工作台</button>
-          <button type="button" className={view === 'inbox' ? 'is-on' : ''} data-inbox-tab
-            onClick={() => useManager.getState().setView('inbox')}>收纳箱（{inboxCount}）</button>
-        </div>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
+      {/* 第二行只在有事要说时出现：总数、整理模式提示、清理空账号 */}
+      <div className="rn-toolbar rn-mgr-sub">
+        <button className="rn-btn rn-btn--text rn-btn--tiny" type="button"
           onClick={() => select(null)}>回到全部</button>
         <span className="rn-count" style={{ marginLeft: 'auto' }}>
-          {noteCount(board)} 篇 · {accountCount(board)} 个账号
+          {noteCount(board)} 篇，{accountCount(board)} 个账号
         </span>
         {organize && (
           <span className="rn-chip is-on" data-organize-hint>
@@ -1300,7 +1564,7 @@ export function ManagerApp(): React.ReactElement {
                   <aside className="rn-mgr__account" aria-label="账号详情" data-empty-panel>
                     <p className="rn-scopecard__kicker">还没有选中</p>
                     <h2 className="rn-profile__name">在左边点一个账号；点笔记就直接翻开读</h2>
-                    <p className="rn-profile__meta">这块会显示账号的本地事实、批注与标签；点领域或方向，这里换成分类概览。点树上的笔记、卡片或「阅读」，都按原型那样在插件内打开阅读器。</p>
+                    <p className="rn-profile__meta">这块会显示账号的本地事实、批注与标签；点领域或方向，这里换成分类概览。点树上的笔记或双击卡片，就在中栏原地读。</p>
                     <div className="rn-profile__actions">
                       <button className="rn-btn rn-btn--tiny" type="button"
                         onClick={() => useManager.getState().setView('inbox')}>去收纳箱整理</button>
@@ -1315,6 +1579,60 @@ export function ManagerApp(): React.ReactElement {
       )}
 
       <LruBar />
+      <ManagerToast />
+
+      {/* AI 任务包弹窗（2026-11-28）：技能模板 + 任务 + 数据快照 → 两个文件交给用户的 AI 工具。
+          扩展自己不做 AI、不联网；AI 改完的完整 board 走「数据 → 导入 JSON」回灌（过 validateBoard）。 */}
+      {aitaskOpen && (
+        <div className="rn-modal" role="dialog" aria-modal="true" aria-label="生成 AI 任务"
+          data-aitask-form
+          onClick={e => { if (e.target === e.currentTarget) setAitaskOpen(false); }}>
+          <div className="rn-modal__panel">
+            <div className="rn-modal__head">
+              <div>
+                <p className="rn-modal__title">生成 AI 任务</p>
+                <p className="rn-card__meta">技能模板 + 你写的任务 + 数据快照，打包成两个文件交给你的 AI 工具</p>
+              </div>
+              <button className="rn-modal__close" type="button" aria-label="收起" onClick={() => setAitaskOpen(false)}>✕</button>
+            </div>
+            <div className="rn-modal__body">
+              <div className="rn-field">
+                <span className="rn-field__label">挑一个起点（点一下填进下面，可改）</span>
+                <div className="rn-chips" data-aitask-presets>
+                  {AITASK_PRESETS.map(p => (
+                    <button key={p.label} className="rn-chip" type="button" data-aitask-preset={p.label}
+                      onClick={() => setAitaskTask(p.task)}>{p.label}</button>
+                  ))}
+                </div>
+              </div>
+              <label className="rn-field">
+                <span className="rn-field__label">本次任务（写给 AI 的一句话或几句话）</span>
+                <textarea className="rn-input rn-textarea" rows={5} value={aitaskTask} data-aitask-task
+                  placeholder="比如：把串珠领域里的账号按内容主题重新归到更合适的方向"
+                  aria-label="任务描述"
+                  onChange={e => setAitaskTask(e.target.value)} />
+              </label>
+              <p className="rn-section__hint" data-aitask-note>
+                下载两个文件：技能说明（.md，教 AI 认识红笺的数据与边界）+ 数据快照（.json）。
+                AI 改完会把完整树写成新 JSON，回到「数据 → 导入 JSON」导回来就生效。
+                全程不联网，扩展自己不做 AI。
+              </p>
+            </div>
+            <div className="rn-modal__foot">
+              <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={() => setAitaskOpen(false)}>取消</button>
+              <button className="rn-btn" type="button" data-aitask-download
+                disabled={!aitaskTask.trim()} title={aitaskTask.trim() ? '' : '先写一句任务'}
+                onClick={() => {
+                  const bundle = buildAitaskBundle(board, aitaskTask.trim());
+                  download(bundle.skillName, bundle.skillMd, 'text/markdown');
+                  download(bundle.dataName, bundle.dataJson, 'application/json');
+                  setAitaskOpen(false);
+                  setNotice(`任务包已下载：${bundle.skillName} + ${bundle.dataName}。交给你的 AI 工具，改完在「数据 → 导入 JSON」导回来。`);
+                }}>下载任务包（2 个文件）</button>
+            </div>
+          </div>
+        </div>
+      )}
       <footer className="rn-foot">数据只存本机 · 不向平台发起请求 · 只读你已经打开的页面</footer>
       <ManagerShell />
     </div>

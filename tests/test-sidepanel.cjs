@@ -200,7 +200,7 @@ const seedBoard = {
     /* 职责边界（需求 §5.4 / F1）：侧边栏只「看和归位」，不写批注 ——
        选中卡里必须没有批注输入框，只有一行只读摘要 + 「在管理页打开」。 */
     const boundary = await tree.evaluate(() => {
-      const detail = document.querySelector('.rn-detail');
+      const detail = document.querySelector('[data-selected]');
       const note = document.querySelector('[data-panel-annotation]');
       return {
         inputs: detail ? detail.querySelectorAll('input, textarea').length : -1,
@@ -216,6 +216,25 @@ const seedBoard = {
       boundary.inputs === 0 && boundary.note.length > 0 && boundary.managerBtn && boundary.archiveBtn &&
       boundary.avatar >= 1 && boundary.dirCount >= 1 && boundary.annoTag >= 1,
       JSON.stringify(boundary));
+
+    /* v0.7（2026-11-27）选中条：只有一个实心「打开原页」，「在管理页打开」是文字链；没有换位置下拉；
+       顶栏不再有「全屏工作台」，筛选行不再塞按钮；底栏收成一行，设置进「⋯」 */
+    const v07 = await tree.evaluate(() => {
+      const sel = document.querySelector('[data-selected]');
+      const solid = [...sel.querySelectorAll('button.rn-btn')].filter(b =>
+        !/rn-btn--(quiet|text|danger|danger-text)/.test(b.className)).map(b => b.textContent.trim());
+      return {
+        solid,
+        managerIsText: document.querySelector('[data-panel-open-manager]').className.includes('rn-btn--text'),
+        selects: sel.querySelectorAll('select').length,
+        toolbarButtons: [...document.querySelectorAll('.rn-sp-filters button')].filter(b => !b.hasAttribute('data-view')).length,
+        fullscreen: [...document.querySelectorAll('button')].some(b => b.textContent.trim() === '全屏工作台'),
+        signature: (document.querySelector('[data-title-signature]') || {}).textContent || ''
+      };
+    });
+    record('选中条只有一个实心「打开原页」，管理页是文字链，没有换位置下拉，筛选行只剩三段',
+      v07.solid.length === 1 && v07.solid[0] === '打开原页' && v07.managerIsText && v07.selects === 0
+      && v07.toolbarButtons === 0 && !v07.fullscreen && v07.signature.includes('安静的蓝调色'), JSON.stringify(v07));
 
     /* 视图三段（对齐 prototype/side-panel.html）：全部 / 有批注 / 未归档。
      * 归档是本地动作，侧边栏的「未归档」只列没收起来的；收起来之后选中卡按钮翻成「未归档」。 */
@@ -272,7 +291,7 @@ const seedBoard = {
     }));
     record('侧边栏「归档」落盘，「未归档」在树上把归档的那条变淡（层级与计数都保留）',
       archiveView.archived.join(',') === 'n1' && archiveView.archiveBtn === '未归档' &&
-      archiveView.foot.includes('筛出 0 篇没归档的') && archiveView.treeRows >= 4 &&
+      archiveView.foot.includes('没归档的 0 篇') && archiveView.treeRows >= 4 &&
       archiveView.archivedRow && archiveView.archivedDimmed && archiveView.writes >= 1,
       `${archiveView.foot.trim()} / 行=${archiveView.treeRows} 淡=${archiveView.dimmed} / 已归档=${archiveView.archived.join(',')}`);
     await tree.evaluate(() => { document.querySelector('[data-view="unarchived"]').click(); });

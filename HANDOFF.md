@@ -2,7 +2,7 @@
 
 > **给下一个接手的 AI / 人：先读这一页，再读 `小红书树状管理插件-需求文档.md`（需求与调研全文，716 行）。**
 > 本文件是**状态快照**：做过什么、定了什么、还差什么、怎么继续。
-> 最后更新：2026-11-27（v0.7 原型重做进行中）
+> 最后更新：2026-11-28（阅读并进管理页 + 宽屏 rail + 生成 AI 任务包（AI 不进插件），见 §7.53–§7.56）
 
 ---
 
@@ -1625,4 +1625,153 @@ manifest 8/8、真机装载 19/19、真机闭环 38/38、设计体检 clean。
 （侧边栏、阅读页目前各自补了一份）。
 
 **门禁**：`npm test` 21/21（多屏 88/88、管理页交互 68/68、身份 22/22、阅读器 32/32、运行链路 131/131、真机闭环 42/42、设计体检 0 FAIL）。
+
+### 7.51 2026-11-27 Hallmark 审计六屏 + 管理页改「树 | 笔记 | 检查器」
+
+**记录**：完整审计在 `.hallmark/audit-2026-11-27.md`（before 截图 `prototype/.hallmark/before/`，点串改写清单 `.hallmark/reworded-63.tsv`）；A/B 线框稿在 `design/wireframes/manager-a|b.{html,png}`。要点：
+
+- 机器层 Floor 0 FAIL / 5 WARN，判定深度 **polish**：gate 63 的「 · 」点串改了约 40 处、gate 16 去掉「下一步」的重复 Toast、
+  gate 4 收藏弹窗去卡中卡（识别行改成一行）、gate 54 去眉题「按领域」、F18 `data-slot` 改名 `data-part`（不再被当图片槽渲染）、
+  inject 页补 `?state=loading|unreadable` 两个态。
+- `--kept` 复查：**0 FAIL / 0 REFLEX / 0 WARN / 1 WAIVED**；链接 26/27、字段 53/53、脚本钩子 48/48、标题 66/67（各 1 条记录在案）。
+- 系统层：字号换 1.2 比例（阅读 16 / 界面 14 / 最小 12）、圆角换小红书站点实测值（16/20/8/999）、容器配方按角色分（井无边、纸带接触影、浮层才有边）。
+- **管理页改成「树 | 笔记 | 检查器」三栏**：树卡与笔记栏是纸、检查器同列同骨架（主按钮在标题下、删除阶梯在底部）。
+- 独立 finish review（子代理）：9 条 · 8 解决 · 1 部分（收藏弹窗固定高度是用户要求，第 1 步下方留白缩小未消除）。
+
+**门禁**：`npm test` 21/21（多屏 91/91、管理页交互 68/68、身份 22/22、阅读器 32/32、真机闭环 42/42）。
+
+### 7.52 2026-11-28 阅读并进管理页 + 侧边栏 / 注入层实现同步 + 浮层定位收进 app.css + v0.6.4
+
+**起因**：阅读页作为单独一屏，跳过去再跳回来，人在管理页里核对树的时候是断的。这一轮把「读」并进管理页：
+**中栏原地换这条的原文，左边的树、右边的检查器都不动**。原型已定稿并全绿；扩展侧的并轨还没做（见下）。
+
+**原型**（`prototype/manager.html` / `manage.js` / `screens/manager.css`）
+- 树与网格里所有笔记链接从 `reader.html?note=<id>` 改成 `manager.html?read=<id>`；中栏新增 `readview`
+  （`data-readview`）：返回（「回到 花扑Huapu 的笔记」）/ 序号（第 1 / 4 篇）/ 封面 / 标题 / 作者行 / **整段正文** / 标签 / 数据，
+  底部上一篇·下一篇带标题预告，`←` `→` 翻页、Esc 回网格。这里只放「别人的内容」，我的批注 / 标签 / 归属 / 页签 / 归档删除全在右栏检查器。
+- `reader.html` 降级为**转发桩**（`?note=` → `manager.html?read=`、`?account=` → `manager.html?focus=`）；
+  `prototype/reader.js` 与 `screens/reader.css` 删除，app.css 里整段阅读器样式删除。
+
+**实现同步**（未提交轮，`npm test` 全绿后停在这里）
+- `src/sidepanel/App.tsx`（+456）：侧边栏按重做后的原型同步；`src/content/App.tsx`：注入层补「正在认 / 认不出作者」两态、
+  下一步在没认出作者前禁用；`src/manager/App.tsx`、`src/shared/LruBar.tsx`、`src/styles/sheet.ts` 跟随；`extension/` 五个产物重建。
+- **还没落到实现**：扩展的阅读器还是独立页（`src/reader/` 在、管理页没有 readview）——原型已定稿，**下一步**。
+
+**浮层定位收进 app.css**（7.50 记的最后一条遗留，本轮做完）
+- app.css §27 新增唯一一份定位：`.menu--float`（fixed / z-dropdown）、`.bulkbar--float`（fixed 底部居中 / z-sticky）、
+  `.toasts`（fixed 右下 / z-toast）+ `.toast__action`（含下划线与 hover / focus）。真的浮出的批量条才挂 `--float`
+  （现在只有 manager.html），规格台里的样品留在文档流。
+- 各屏只留自己的 delta：manager.css（批量条不换行、间距略大 + 窄屏贴边）、dialogs.css（样品的 flex / 圆角 delta）、
+  inject.css（Toast 改顶部正中的摆位 delta）、side-panel.css（面板内 absolute 的 Toast 与批量条、`menu--float` 那份副本删掉——
+  注意**侧边栏的批量条是面板内盖在底栏上，不是视口浮层，不挂 `--float`**）。
+- dialogs.js 右键菜单演示文案「在阅读器里打开了这篇的批注栏」→「已打开这篇的批注栏（管理页右栏）」。
+
+**门禁**：`npm test` **21/21**（管理页交互 76/76、多屏 81/81、管理页行为 61/61、侧边栏渲染 18/18、阅读器 32/32、
+身份 22/22、真机闭环 42/42、真机装载 19/19、注入层入口 14/14、源码红线 47/47、设计体检 clean）。
+
+**版本**：v0.6.4（manifest 同步）。
+
+### 7.53 2026-11-28 阅读并进管理页落到实现（reader 入口退场）+ v0.7.0
+
+**起因**：用户确认 §7.52 的原型「优化的挺好的，开工」——把「读」并进扩展管理页，独立阅读器页签退场。
+
+**实现**（`src/`）
+- `src/manager/store.ts`：`readNoteId` + `openRead`（同时把检查器切到这条，原型 `paintRead` 最后一步）/ `closeRead`；
+  `readScrollRef` 记网格滚动位置；新增带「撤销」的 toast（检查器归档 / 删除用，原型 manage.js 同一条规矩）。
+- `src/manager/App.tsx`：新增 **ReadView**（中栏原地读：返回「回到 <当前网格标题>」/ 序号 / 封面或色签 /
+  作者行 / **整段正文** / 标签 / 上一篇·下一篇，`←` `→` 翻页、Esc 回网格，网格壳 `hidden` 切换、
+  DOM 还在，回网格滚动位置还原）；**六个入口同一条路**（树笔记行单击、卡片双击 / Enter / Ctrl 点、
+  卡片「阅读」、检查器「阅读」、最近收藏、账号卡清单）；地址栏 `?read=` pushState / popstate，
+  浏览器后退=回网格、前进=回这条；树上点别的节点先回网格。
+- **NoteInspector 接管原阅读器右栏全部职责**：TabSwap 页签块（三态 + 「写回标签页」）、
+  「打开原页」升级成「页签开着就切过去」（`openOrFocusOriginal`，与侧边栏同一条路）、
+  归档 / 删除带「撤销」回执（删除阶梯 = 立即删 + 可撤销，原型检查器同一条规矩）；
+  「在插件内打开主页」退场（账号详情本来就在这一栏，原型账号卡没有它）。
+- `src/manager/index.tsx`：`?read=<id>` 直链原地读；旧的 `?note=<id>`（侧边栏 / worker 的 goManager）同一条路。
+- `src/sidepanel/App.tsx`：「阅读」不再开 reader 页签，改 `goManager({ noteId })`。
+- `src/styles/sheet.ts`：新增 `rn-readview*` 一段（对齐 `prototype/screens/manager.css` 的 readview）+ Toast 位置。
+
+**并轨（reader 退场）**
+- `src/reader/` 整个删除；`vite.config.mjs` / `scripts/build.mjs` 改四个入口（BUILD_OK 文案同步）；
+  `extension/reader/` 产物删除；`backToManager` 从 `download.ts` 删除（唯一使用者是阅读器）；
+  TabSwap / tabs.ts 头注释里的「reader.html」改指管理页检查器。
+- 不留转发桩：原型留桩是因为原型页之间有真实链接；扩展里 reader.html 的所有生产方（管理页 / 侧边栏）都已改道。
+
+**门禁**：`npm test` **21/21**
+- 新套件 **管理页阅读视图**（`tests/test-readview.cjs`，26/26，替代「阅读器行为」）：直链原地读、
+  翻页计数与边界、色签与缺正文出口、读着时批注自动保存、页签三态 + 写回标签页、
+  「打开原页」切过去、Esc / 浏览器后退前进、归档 / 删除撤销、六入口、零请求、无 chrome 降级。
+- 管理页行为 61/61：Ctrl 点卡 / 树行 / 最近收藏 / 卡片「阅读」改断「中栏原地读」；
+  账号卡断言去掉「在插件内打开主页」；handoff 断言改为「中栏 readview + 右栏检查器」分工。
+- 运行链路 131：构建产物 5 → 4；「阅读器与管理页入口」静态断言改为
+  「管理页承担阅读 + `?read=` 深链 + 侧边栏走 goManager」。
+- 真机闭环 42/42、真机装载 19/19、侧边栏渲染 18/18、设计体检 clean 原样通过（真机闭环本来就没有 reader 步骤）。
+
+**版本**：v0.7.0（功能 minor：产品少一个独立页签，阅读与整理合一）。
+
+### 7.54 2026-11-28 树-pane 固定：点账号与点笔记树的位置一致 + v0.7.1
+
+**起因**（用户截图反馈）：点账号和点开一条笔记时，左侧树的纵向位置不一致。根因：实现把中栏滚动放在了**整页**上
+（原型宽屏是三栏各自内部滚），打开阅读时又无条件 `window.scrollTo(0, 0)` —— 页面一滚，吸顶的树就跟着改变锚定状态。
+
+**改法**（收敛回原型 `prototype/manager.css` 的宽屏架构）
+- sheet.ts 新增 `@media (min-width:87.5rem)` 定高 pane 块：`.rn-mgr-page{height:100vh;overflow:hidden}`（flex 列，
+  顶栏 / 次栏 / 提示条 / LRU / 页脚 `flex:none`），`.rn-mgr{flex:1;align-items:stretch;overflow:hidden}`，
+  树列 / 检查器 / 中栏 / 收纳箱 `position:static;overflow-y:auto;overscroll-behavior:contain`。
+  **页面本身不滚，树-pane 是固定盒子** —— 读哪条、关掉、中栏滚动、翻页，树都不动。窄屏（<87.5rem）维持整页滚动（原型同款分界）。
+- `App.tsx`：滚动读写改为「pane 或页面」双模式（`notesScroller()` 优先 #rn-notes 自滚，回退 window）；
+  `revealReadviewHead()` 只在阅读视图顶端被顶出可视区时**滚最小量**把它露出来，替换原来的无条件 `scrollTo(0,0)`
+  （打开 / `←→` 翻页 / popstate 三处同改）；保存与还原走同一个容器。
+- 门禁：管理页阅读视图 26 → **28/28**，新增「宽屏定高 pane：换一条读 / 关掉 / 中栏滚动，树-pane 一动不动」
+  （1500×900 下树卡 top 四态全等）与宽屏零请求两条。
+
+**版本**：v0.7.1（交互修正 patch）。
+
+### 7.55 2026-11-28 树改吸附左侧的通高 rail，滚轮修回来 + v0.7.2
+
+**起因**（用户截图反馈，两条）：① 树的滚轮不见了，滚不下去；② 树没按原型做——应该吸附在屏幕左侧的固定位置。
+
+**根因**：§7.54 的定高 pane 里，树-pane 仍是 `display:grid`（QuickAdd / NavCard / RecentsCard 三行），
+行高压力把 `.rn-nav{overflow:hidden}` 压成裁剪点（467px 高装着 1327px 内容）——树-pane 的
+`scrollHeight === clientHeight`，滚轮自然消失。
+
+**改法**（全部在 ≥87.5rem 的 pane 块内，窄屏不动）
+- `.rn-mgr{grid-template-rows:minmax(0,1fr);padding:0;gap:0;max-width:none;margin:0}` ——
+  行高锁死、三栏贴边（`margin:0 auto` 忘了归零，第一轮树离左缘 47px，门禁抓回来）。
+- 树-pane 改**块级自身滚**：`display:block;overflow-y:auto;padding:12px 12px 16px;
+  border-right;background:paper-2` —— 内容自然撑出滚动条，不再有可被压缩的 grid 行；
+  子卡间距用兄弟 margin。检查器 `.rn-inspnote` 同改块级（flex gap 换兄弟 margin）。
+- 账号 / 分类卡 `.rn-mgr__account` 去圆角、只留左缘描边，成为右侧 rail；中栏 pane 自带 16/24 内边距。
+- 门禁：管理页阅读视图 28 → **29/29**，宽屏视口压到 520 高让树真溢出，新增
+  「树吸附屏幕左侧、通高 rail，滚轮回来了」（flushLeft / 通高 / scrollH>clientH / scrollTop 生效 四断言）。
+
+**版本**：v0.7.2（交互修正 patch）。
+
+### 7.56 2026-11-28 生成 AI 任务：技能模板进插件（AI 不进插件）+ v0.8.0
+
+**起因**（用户提案）：用插件时想做一些 AI 才好做的事——重新分类账号、归纳领域、起标签……
+方案：**任务 = 技能模板 + 用户写的自然语言 + 数据快照**，打包成文件交给用户自己的 AI 工具去跑；
+AI 只操作导出的 JSON，改完走「数据 → 导入 JSON」回灌（过 validateBoard）。
+**D3「扩展内不做 AI」（M9 先不做）没有被推翻**：扩展自己不调任何 AI 接口、不发任何请求（R5 原样），
+AI 运行在用户自己的工具里、由用户亲手交出文件。
+
+**实现**
+- `src/shared/aitask.ts`（真相源）：`buildAitaskBundle(board, task, now)` 产出两个文件——
+  `红笺-AI任务-<日期>.md`（SKILL 格式：frontmatter + 数据结构文档 + 七条规则 + 输出契约 + 「本次任务」原文）
+  和 `红笺-数据-<日期>.json`（完整 board 快照，与「导出 JSON」同内容）。
+  规则钉住边界：允许改（名字 / 归属 / tags / annotation / starred）、不许改（一切 id / href / title / tabTitle /
+  cover / body / postedAt / savedAt / profile 含 stats 快照）、不许发明、动结构必须同步冗余字段、
+  **删除类动作默认不做**（只出建议清单）、输出完整 board 不是 diff、不需要也不应该访问任何网站。
+  预设起点 4 个：重新分类 / 起账号标签 / 统一命名 / 找重复收藏。
+- 管理页「数据」菜单加「生成 AI 任务…」，弹窗 = 预设 chips + 任务 textarea + 说明 + 「下载任务包（2 个文件）」；
+  没写任务时下载锁着。原型同步（`prototype/manager.html` 菜单项 + `data-dlg-aitask` 弹窗、
+  `prototype/manage.js` 镜像模板与接线）——原型就是规格。
+
+**门禁**：`npm test` **21/21**
+- 运行链路 131 → **136**（+5）：文件名带日期、数据快照 JSON 往返与原树一致、任务原文嵌进「本次任务」、
+  边界与输出契约文案钉住、预设 ≥4 互不相同。
+- 管理页行为 61 → **66/66**（+5）：菜单进来弹窗、预设填充解锁、清空回锁、下载两个文件
+  （Blob 下载桩记文件名与内容，`blob.text()` 异步要等一拍）、快照就是当前树、下载后弹窗收起。
+
+**版本**：v0.8.0（功能 minor：新能力——把树数据安全地交给外部 AI 整理）。
 改过的断言都是「钉了旧文案 / 旧结构」的那种，改成钉行为（如删领域要打出领域名、统计区不出现平台数字、阅读器经 goManager 去管理页）。

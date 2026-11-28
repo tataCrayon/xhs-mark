@@ -1,4 +1,5 @@
 const { createRequire } = require('node:module');
+const path = require('node:path');
 const requireGlobal = createRequire('F:/ProgrammingEnvironment/nvm/v22.17.0/node_modules/');
 const puppeteer = requireGlobal('puppeteer-core');
 
@@ -7,7 +8,8 @@ const puppeteer = requireGlobal('puppeteer-core');
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('file:///F:/Projects/chromeProjects/xsh-mark/prototype/manager.html');
+  const here = path.dirname(__dirname.replace(/\\/g, '/'));
+  await page.goto(`file:///${path.join(here, 'manager.html').replace(/\\/g, '/')}`);
 
   const visibleCount = () => page.$$eval('[data-note-owner]', elements => elements.filter(element => !element.hidden).length);
   const initial = await visibleCount();

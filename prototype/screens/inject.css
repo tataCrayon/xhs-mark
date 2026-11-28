@@ -116,33 +116,17 @@ html.has-js .page--inject .fab:not(.is-shown) {
 .page--inject .fab .fab__icon { color: var(--color-accent); }
 .page--inject .fab:hover { background: var(--color-paper-2); border-color: var(--color-ink-3); }
 
-/* 共享 Toast 的定位只写在 manager.css；这里补一份，放在顶部正中：不压弹窗底栏，也避开右下的浮标 */
+/* Toast 的定位共享部分在 app.css；这里只改摆位：顶部正中，不压弹窗底栏，也避开右下的浮标 */
 .page--inject .toasts {
-  position: fixed;
   left: 50%;
   top: var(--space-md);
-  z-index: var(--z-toast);
-  display: grid;
-  gap: var(--space-xs);
   justify-items: center;
   width: max-content;
   max-width: min(36rem, calc(100vw - var(--space-lg) * 2));
   transform: translateX(-50%);
-  pointer-events: none;
 }
-.page--inject .toasts .toast { pointer-events: auto; box-shadow: var(--shadow-bulk); }
-.page--inject .toast__action {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: 600 var(--text-sm)/1 var(--font-body);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-}
-.page--inject .toast__action:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; border-radius: 4px; }
+.page--inject .toast__action { flex: none; padding: 0; }
+.page--inject .toast__action:focus-visible { border-radius: 4px; }
 
 /* ==========================================================================
    §C 两步弹窗

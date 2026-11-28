@@ -7065,50 +7065,8 @@
   function emptyBoard() {
     return { version: 1, domains: [], notes: {}, lastPath: null };
   }
-  function derivedId(prefix, seed) {
-    let h = 2166136261;
-    for (let i = 0; i < seed.length; i += 1) {
-      h ^= seed.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return `${prefix}-${(h >>> 0).toString(36)}`;
-  }
   function clean(value, fallback = "") {
     return typeof value === "string" ? value.trim() : fallback;
-  }
-  function listPaths(board) {
-    const out = [];
-    for (const domain of board.domains) {
-      for (const direction of domain.directions) {
-        out.push({
-          domainId: domain.id,
-          directionId: direction.id,
-          label: `${domain.name} / ${direction.name}`
-        });
-      }
-    }
-    return out;
-  }
-  function ensurePath(board, domainName, directionName) {
-    const dName = clean(domainName) || "未命名领域";
-    const rName = clean(directionName) || "未命名方向";
-    const domains = board.domains.map((d) => ({
-      ...d,
-      directions: d.directions.map((r) => ({ ...r, accounts: r.accounts.map((a) => ({ ...a, noteIds: [...a.noteIds] })) }))
-    }));
-    let domain = domains.find((d) => d.name === dName);
-    const now = Date.now();
-    if (!domain) {
-      domain = { id: derivedId("domain", dName), name: dName, directions: [], createdAt: now };
-      domains.push(domain);
-    }
-    let direction = domain.directions.find((r) => r.name === rName);
-    if (!direction) {
-      direction = { id: derivedId("direction", `${dName}/${rName}`), name: rName, accounts: [], createdAt: now };
-      domain.directions.push(direction);
-    }
-    const path = { domainId: domain.id, directionId: direction.id, label: `${dName} / ${rName}` };
-    return { board: { ...board, domains }, path };
   }
   function noteCount(board) {
     return Object.keys(board.notes).length;
@@ -7128,33 +7086,22 @@
       (n) => [n.title, n.accountName, n.annotation, n.domainName, n.directionName, ...n.tags].some((v) => v.toLowerCase().includes(q))
     ).sort((a, b) => b.savedAt - a.savedAt);
   }
-  function moveNote(board, noteId, target) {
-    const note = board.notes[noteId];
-    if (!note) return board;
-    const { board: withPath, path } = ensurePath(board, target.label.split(" / ")[0] || "", target.label.split(" / ")[1] || "");
-    const domains = withPath.domains.map((d) => ({
+  function removeNote(board, noteId) {
+    const notes = { ...board.notes };
+    const gone = notes[noteId];
+    delete notes[noteId];
+    if (!gone) return board;
+    const domains = board.domains.map((d) => ({
       ...d,
       directions: d.directions.map((r) => ({
         ...r,
-        accounts: r.accounts.map((a) => ({ ...a, noteIds: a.noteIds.filter((id) => id !== noteId) }))
+        accounts: r.accounts.map((a) => ({
+          ...a,
+          noteIds: a.noteIds.filter((id) => id !== noteId)
+        }))
       }))
     }));
-    const domain = domains.find((d) => d.id === path.domainId);
-    const direction = domain.directions.find((r) => r.id === path.directionId);
-    let account = direction.accounts.find((a) => a.id === note.accountId);
-    if (!account) {
-      account = { id: note.accountId, name: note.accountName, avatar: note.avatar, noteIds: [], createdAt: Date.now() };
-      direction.accounts.push(account);
-    }
-    if (!account.noteIds.includes(noteId)) account.noteIds.push(noteId);
-    const moved = {
-      ...note,
-      domainId: path.domainId,
-      directionId: path.directionId,
-      domainName: domain.name,
-      directionName: direction.name
-    };
-    return { ...withPath, domains, notes: { ...withPath.notes, [noteId]: moved }, lastPath: path };
+    return { ...board, domains, notes };
   }
   function setArchived(board, noteIds, archived, now = Date.now()) {
     const ids = new Set(noteIds);
@@ -7175,9 +7122,6 @@
       }
     }
     return changed ? { ...board, notes } : board;
-  }
-  function starredNotes(board) {
-    return Object.values(board.notes).filter((n) => n.starred === true).sort((a, b) => b.savedAt - a.savedAt);
   }
   function validateBoard(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -7269,10 +7213,11 @@
       return null;
     }
   }
-  function LruBar() {
+  function LruBar({ compact, action } = {}) {
     const [status, setStatus] = reactExports.useState(null);
     const [busy, setBusy] = reactExports.useState(false);
     const [flash, setFlash] = reactExports.useState("");
+    const [menu, setMenu] = reactExports.useState(false);
     reactExports.useEffect(() => {
       void askWorker(MSG.LRU_STATUS).then((next) => {
         if (next) setStatus(next);
@@ -7297,23 +7242,7 @@
     if (!status) return null;
     const ratio = status.threshold > 0 ? Math.min(1, status.active / status.threshold) : 0;
     const over = status.active > status.threshold;
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-lru", "data-lru-bar": true, children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-lru__label", "data-lru-count": true, children: [
-        "活跃标签页 ",
-        status.active,
-        " / 上限 ",
-        status.threshold
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(
-        "span",
-        {
-          className: `rn-lru__meter${over ? " is-full" : ""}`,
-          role: "img",
-          "aria-label": `活跃标签页 ${status.active} 个，上限 ${status.threshold} 个`,
-          children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { style: { width: `${Math.round(ratio * 100)}%` } })
-        }
-      ),
-      flash && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { "data-lru-flash": true, children: flash }),
+    const controls = /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(
         "select",
         {
@@ -7363,19 +7292,127 @@
         }
       )
     ] });
+    if (compact) {
+      return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-lru rn-lru--compact", "data-lru-bar": true, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `rn-lru__line${over ? " is-full" : ""}`, "aria-hidden": "true", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { style: { width: `${Math.round(ratio * 100)}%` } }) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "span",
+          {
+            className: "rn-lru__label",
+            "data-lru-count": true,
+            role: "img",
+            "aria-label": `活跃标签页 ${status.active} 个，上限 ${status.threshold} 个`,
+            children: [
+              "开着 ",
+              status.active,
+              " 页，上限 ",
+              status.threshold
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-spacer" }),
+        action,
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--text rn-btn--tiny",
+            type: "button",
+            "aria-label": "标签页设置",
+            "aria-expanded": menu,
+            "data-lru-more": true,
+            onClick: () => setMenu((v) => !v),
+            children: "⋯"
+          }
+        ),
+        menu && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: "rn-lru__menu",
+            role: "group",
+            "aria-label": "标签页设置",
+            onKeyDown: (e) => {
+              if (e.key === "Escape") setMenu(false);
+            },
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-lru__menu-row", children: controls }),
+              flash && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-lru__menu-note", "data-lru-flash": true, children: flash }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-lru__menu-note", children: "数据只存本机，不向平台发起请求，只读你已经打开的页面。" })
+            ]
+          }
+        )
+      ] });
+    }
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-lru", "data-lru-bar": true, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-lru__label", "data-lru-count": true, children: [
+        "活跃标签页 ",
+        status.active,
+        " / 上限 ",
+        status.threshold
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "span",
+        {
+          className: `rn-lru__meter${over ? " is-full" : ""}`,
+          role: "img",
+          "aria-label": `活跃标签页 ${status.active} 个，上限 ${status.threshold} 个`,
+          children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { style: { width: `${Math.round(ratio * 100)}%` } })
+        }
+      ),
+      flash && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { "data-lru-flash": true, children: flash }),
+      controls
+    ] });
   }
-  function openExtensionPage(path) {
-    const c = globalThis.chrome;
+  function tabsApi() {
+    return globalThis.chrome || null;
+  }
+  function managerQuery(target) {
+    if (!target) return "";
+    const q = new URLSearchParams();
+    if (target.domainId) q.set("domain", target.domainId);
+    if (target.directionId) q.set("direction", target.directionId);
+    if (target.accountId) q.set("account", target.accountId);
+    if (target.noteId) q.set("note", target.noteId);
+    if (target.inbox) q.set("inbox", "1");
+    const text = q.toString();
+    return text ? `?${text}` : "";
+  }
+  async function goManager(target) {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
+    const c = tabsApi();
+    const base = (_b = (_a = c == null ? void 0 : c.runtime) == null ? void 0 : _a.getURL) == null ? void 0 : _b.call(_a, "manager/manager.html");
+    if (!(c == null ? void 0 : c.tabs) || !base) return "none";
+    const url = base + managerQuery(target);
     try {
-      if ((c == null ? void 0 : c.tabs) && c.runtime) c.tabs.create({ url: c.runtime.getURL(path) });
+      const tabs = await ((_d = (_c = c.tabs).query) == null ? void 0 : _d.call(_c, {})) || [];
+      const open = tabs.find((t) => typeof t.id === "number" && (t.url || "").startsWith(base));
+      if (open && typeof open.id === "number" && c.tabs.update) {
+        await c.tabs.update(open.id, target ? { active: true, url } : { active: true });
+        if (typeof open.windowId === "number") await ((_f = (_e = c.windows) == null ? void 0 : _e.update) == null ? void 0 : _f.call(_e, open.windowId, { focused: true }));
+        return "focused";
+      }
+      (_h = (_g = c.tabs).create) == null ? void 0 : _h.call(_g, { url });
+      return "created";
     } catch {
+      return "none";
     }
   }
-  function openOriginalPage(href) {
-    const c = globalThis.chrome;
+  async function openOrFocusOriginal(href, tabId) {
+    var _a, _b, _c, _d, _e, _f;
+    const c = tabsApi();
+    if (!(c == null ? void 0 : c.tabs)) return "none";
     try {
-      if ((c == null ? void 0 : c.tabs) && href) c.tabs.create({ url: href });
+      if (tabId !== null && c.tabs.update) {
+        await c.tabs.update(tabId, { active: true });
+        const tabs = await ((_b = (_a = c.tabs).query) == null ? void 0 : _b.call(_a, {})) || [];
+        const t = tabs.find((x) => x.id === tabId);
+        if (t && typeof t.windowId === "number") await ((_d = (_c = c.windows) == null ? void 0 : _c.update) == null ? void 0 : _d.call(_c, t.windowId, { focused: true }));
+        return "focused";
+      }
+      if (!href) return "none";
+      (_f = (_e = c.tabs).create) == null ? void 0 : _f.call(_e, { url: href });
+      return "created";
     } catch {
+      return "none";
     }
   }
   function chromeApi() {
@@ -7403,22 +7440,6 @@
       return null;
     }
     return null;
-  }
-  async function focusTab(tabId) {
-    var _a;
-    const api = chromeApi();
-    if (!(api == null ? void 0 : api.tabs) || typeof api.tabs.update !== "function") return false;
-    try {
-      await api.tabs.update(tabId, { active: true });
-      const tabs = await api.tabs.query({});
-      const target = tabs.find((t) => t.id === tabId);
-      if (target && typeof target.windowId === "number" && ((_a = api.windows) == null ? void 0 : _a.update)) {
-        await api.windows.update(target.windowId, { focused: true });
-      }
-      return true;
-    } catch {
-      return false;
-    }
   }
   async function writeTabTitle(tabId, title) {
     var _a;
@@ -7448,63 +7469,6 @@
       };
     }, [href, matchId, nonce]);
     return { tab, checked };
-  }
-  function TabSwap({ tab, checked, after, closedHint, idleHint, writeTitle, onWritten }) {
-    const [busy, setBusy] = reactExports.useState(false);
-    const [flash, setFlash] = reactExports.useState("");
-    const doFocus = async () => {
-      if (!tab) return;
-      setBusy(true);
-      const ok = await focusTab(tab.id);
-      setBusy(false);
-      setFlash(ok ? "已经切到那个标签页" : "没切过去，那个页签可能刚被关掉");
-    };
-    const doWrite = async () => {
-      if (!tab || !writeTitle) return;
-      setBusy(true);
-      const ok = await writeTabTitle(tab.id, writeTitle);
-      setBusy(false);
-      setFlash(ok ? `标签页标题已改写「${writeTitle}」` : "没写进去，那个页签可能刚被关掉");
-      if (ok) onWritten == null ? void 0 : onWritten();
-    };
-    const closed = checked && !tab;
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("dl", { className: "rn-titleswap", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("dt", { children: "现在显示" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("dd", { "data-tab-now": true, children: !checked ? "正在看浏览器里有没有这个页签…" : tab ? tab.title || "（页签还没报出标题）" : closedHint || "这个页签已经关掉了" })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("dt", { children: "写入之后" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("dd", { className: "is-write", "data-tab-title": true, "data-title-signature": true, children: after })
-        ] })
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-profile__actions", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            className: "rn-btn rn-btn--quiet rn-btn--tiny",
-            type: "button",
-            "data-focus-tab": true,
-            disabled: !tab || busy,
-            onClick: () => void doFocus(),
-            children: "聚焦这个标签页"
-          }
-        ),
-        writeTitle !== void 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            className: "rn-btn rn-btn--quiet rn-btn--tiny",
-            type: "button",
-            "data-write-title": true,
-            disabled: !tab || busy,
-            onClick: () => void doWrite(),
-            children: "写回标签页"
-          }
-        )
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", role: "status", "data-tab-flash": true, children: flash || (closed ? closedHint ? `${closedHint}，写不回去` : "写不回去：这个页签已经关掉了" : idleHint || "只改标签页标题，页面不刷新") })
-    ] });
   }
   const INBOX_KEY = "rednote.inbox.v1";
   function localArea() {
@@ -7545,15 +7509,6 @@
       return emptyInbox();
     }
   }
-  function sendOpenManagerWith(deeplink) {
-    var _a;
-    const c = globalThis.chrome;
-    try {
-      const message = deeplink ? { type: MSG.OPEN_MANAGER, inbox: deeplink } : { type: MSG.OPEN_MANAGER };
-      if ((_a = c == null ? void 0 : c.runtime) == null ? void 0 : _a.sendMessage) void c.runtime.sendMessage(message);
-    } catch {
-    }
-  }
   async function sweepOpenTabs() {
     var _a;
     const c = globalThis.chrome;
@@ -7565,28 +7520,82 @@
       return null;
     }
   }
-  function sendOpenManager() {
-    var _a;
-    const c = globalThis.chrome;
-    try {
-      if ((_a = c == null ? void 0 : c.runtime) == null ? void 0 : _a.sendMessage) void c.runtime.sendMessage({ type: MSG.OPEN_MANAGER });
-    } catch {
-    }
+  function useTabMarks(board) {
+    const [marks, setMarks] = reactExports.useState({});
+    reactExports.useEffect(() => {
+      var _a;
+      const tabs = (_a = globalThis.chrome) == null ? void 0 : _a.tabs;
+      if (!(tabs == null ? void 0 : tabs.query)) return;
+      let alive = true;
+      const refresh = () => {
+        void tabs.query({}).then((list) => {
+          if (!alive) return;
+          const next = {};
+          for (const note of Object.values(board.notes)) {
+            const hit = list.find((t) => tabMatches(t.url, note.href, note.id));
+            if (hit) next[note.id] = hit.discarded ? "asleep" : "open";
+          }
+          setMarks(next);
+        }).catch(() => {
+        });
+      };
+      refresh();
+      const events = [tabs.onUpdated, tabs.onRemoved, tabs.onCreated].filter(Boolean);
+      events.forEach((e) => e.addListener(refresh));
+      return () => {
+        alive = false;
+        events.forEach((e) => e.removeListener(refresh));
+      };
+    }, [board]);
+    return marks;
   }
-  function DomainTree({ board, onSelect }) {
+  function hitSet(board, query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    const ids = new Set(search(board, query).map((n) => n.id));
+    for (const d of board.domains) {
+      const dHit = d.name.toLowerCase().includes(q);
+      for (const r of d.directions) {
+        const rHit = dHit || r.name.toLowerCase().includes(q);
+        for (const a of r.accounts) {
+          if (rHit || a.name.toLowerCase().includes(q)) a.noteIds.forEach((id) => ids.add(id));
+        }
+      }
+    }
+    return ids;
+  }
+  function Mark({ text, query }) {
+    const q = query.trim();
+    if (!q) return /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: text });
+    const i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: text });
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+      text.slice(0, i),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("mark", { className: "rn-hit", children: text.slice(i, i + q.length) }),
+      text.slice(i + q.length)
+    ] });
+  }
+  function DomainTree({ board, marks, hits }) {
     const expanded = usePanel((s) => s.expanded);
     const toggle = usePanel((s) => s.toggle);
     const selectedId = usePanel((s) => s.selectedId);
+    const select = usePanel((s) => s.select);
     const view = usePanel((s) => s.view);
-    const noteVisible = (note) => {
+    const query = usePanel((s) => s.query);
+    const shown = (note) => {
+      if (hits && !hits.has(note.id)) return false;
       if (view === "annotated") return !!note.annotation;
       if (view === "unarchived") return !note.archived;
       return true;
     };
+    const dimOnly = !hits;
+    const countOf = (ids) => ids.map((id) => board.notes[id]).filter((n) => n && shown(n)).length;
     return /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "rn-tree", role: "tree", "aria-label": "红笺的树", children: board.domains.map((domain) => {
+      const dIds = domain.directions.flatMap((r) => r.accounts.flatMap((a) => a.noteIds));
+      const dCount = countOf(dIds);
+      if (hits && dCount === 0) return null;
       const dKey = `d:${domain.id}`;
-      const dOpen = expanded[dKey] !== false;
-      const domainCount = domain.directions.reduce((n, r) => n + r.accounts.reduce((m, a) => m + a.noteIds.length, 0), 0);
+      const dOpen = hits ? true : expanded[dKey] !== false;
       return /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { role: "treeitem", "aria-expanded": dOpen, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-node rn-node--domain", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -7600,16 +7609,18 @@
               children: dOpen ? "▾" : "▸"
             }
           ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: domain.name }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Mark, { text: domain.name, query }) }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__count", children: [
-            domainCount,
+            dCount,
             " 篇"
           ] })
         ] }),
         dOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: domain.directions.map((direction) => {
+          const rIds = direction.accounts.flatMap((a) => a.noteIds);
+          const rCount = countOf(rIds);
+          if (hits && rCount === 0) return null;
           const rKey = `r:${direction.id}`;
-          const rOpen = expanded[rKey] !== false;
-          const dirCount = direction.accounts.reduce((m, a) => m + a.noteIds.length, 0);
+          const rOpen = hits ? true : expanded[rKey] !== false;
           return /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { role: "treeitem", "aria-expanded": rOpen, children: [
             /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-node rn-node--direction", children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -7623,49 +7634,67 @@
                   children: rOpen ? "▾" : "▸"
                 }
               ),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: direction.name }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Mark, { text: direction.name, query }) }),
               /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__count", children: [
-                dirCount,
+                rCount,
                 " 篇"
               ] })
             ] }),
             rOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: direction.accounts.map((account) => {
+              const aCount = countOf(account.noteIds);
+              if (hits && aCount === 0) return null;
               const aKey = `a:${account.id}`;
-              const aOpen = expanded[aKey] !== false;
-              const hits = account.noteIds.map((id) => board.notes[id]).filter(Boolean).filter(noteVisible).length;
+              const aOpen = hits ? true : expanded[aKey] !== false;
               return /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { role: "treeitem", "aria-expanded": aOpen, children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `rn-node rn-node--account${view !== "all" && hits === 0 ? " is-dimmed" : ""}`, children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(
-                    "button",
-                    {
-                      className: "rn-node__twisty",
-                      type: "button",
-                      "aria-label": aOpen ? "折叠" : "展开",
-                      "aria-expanded": aOpen,
-                      onClick: () => toggle(aKey),
-                      children: aOpen ? "▾" : "▸"
-                    }
-                  ),
-                  account.avatar ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { className: "rn-node__avatar", src: account.avatar, alt: "", width: 18, height: 18, loading: "lazy" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__avatar rn-node__avatar--empty", "aria-hidden": "true", children: account.name.slice(0, 1) }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: account.name }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__count", children: view === "all" ? `${account.noteIds.length} 篇` : `${hits}/${account.noteIds.length} 篇` })
-                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "div",
+                  {
+                    className: `rn-node rn-node--account${dimOnly && view !== "all" && aCount === 0 ? " is-dimmed" : ""}`,
+                    title: account.name,
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "button",
+                        {
+                          className: "rn-node__twisty",
+                          type: "button",
+                          "aria-label": aOpen ? "折叠" : "展开",
+                          "aria-expanded": aOpen,
+                          onClick: () => toggle(aKey),
+                          children: aOpen ? "▾" : "▸"
+                        }
+                      ),
+                      account.avatar ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { className: "rn-node__avatar", src: account.avatar, alt: "", width: 18, height: 18, loading: "lazy" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__avatar rn-node__avatar--empty", "aria-hidden": "true", children: account.name.slice(0, 1) }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Mark, { text: account.name, query }) }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__count", children: [
+                        aCount,
+                        " 篇"
+                      ] })
+                    ]
+                  }
+                ),
                 aOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: account.noteIds.map((id) => {
                   const note = board.notes[id];
                   if (!note) return null;
-                  const hit = noteVisible(note);
+                  const hit = shown(note);
+                  if (hits && !hit) return null;
+                  const mark = marks[id];
                   return /* @__PURE__ */ jsxRuntimeExports.jsx("li", { role: "treeitem", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
                     "button",
                     {
-                      className: `rn-node rn-node--note${selectedId === id ? " is-selected" : ""}${hit ? "" : " is-dimmed"}`,
+                      className: `rn-node rn-node--note rn-sp-note${selectedId === id ? " is-selected" : ""}${hit ? "" : " is-dimmed"}`,
                       type: "button",
-                      onClick: () => onSelect(id),
+                      "data-tab": mark || void 0,
+                      title: note.title,
+                      "aria-label": `${note.title}${mark === "open" ? "，原页签开着" : mark === "asleep" ? "，原页签休眠中" : ""}`,
+                      onClick: () => select(id),
                       children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-sp-note__dot", "aria-hidden": "true" }),
                         /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__name", children: [
                           note.starred ? "★ " : "",
-                          note.title
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(Mark, { text: note.title, query })
                         ] }),
-                        note.annotation && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__tag rn-node__tag--live", children: "有批注" })
+                        note.annotation && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__tag rn-node__tag--live rn-sp-note__annot", "aria-label": "有批注", title: "有批注", children: "✎" }),
+                        mark === "open" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-sp-note__sig", children: note.tabTitle })
                       ]
                     }
                   ) }, id);
@@ -7677,64 +7706,63 @@
       ] }, domain.id);
     }) });
   }
-  function NoteCard({ note, compact }) {
-    const select = usePanel((s) => s.select);
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "rn-node rn-node--note", type: "button", onClick: () => select(note.id), children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__name", children: [
-        note.starred ? "★ " : "",
-        note.title
-      ] }),
-      !compact && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__count", children: note.accountName })
-    ] });
-  }
-  function Selected({ note }) {
+  function Selected({ note, onToast }) {
     const apply = usePanel((s) => s.apply);
     const board = usePanel((s) => s.board);
-    const [tabNonce, setTabNonce] = reactExports.useState(0);
-    const liveTab = useLiveTab((note == null ? void 0 : note.href) || "", (note == null ? void 0 : note.id) || "", tabNonce);
-    if (!note) return null;
-    const paths = listPaths(board);
-    const move = (label) => {
-      const target = paths.find((p) => p.label === label);
-      if (target) apply(moveNote(board, note.id, target));
-    };
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-detail", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-detail__title", children: note.title }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-detail__meta", children: [
-        note.domainName,
-        " / ",
-        note.directionName,
-        " / ",
-        note.accountName,
-        " · ",
-        new Date(note.savedAt).toLocaleDateString("zh-CN"),
-        " 收进"
+    const select = usePanel((s) => s.select);
+    const [nonce, setNonce] = reactExports.useState(0);
+    const live = useLiveTab(note.href, note.id, nonce);
+    const state = !live.checked ? "checking" : !live.tab ? "closed" : live.tab.title === note.tabTitle ? "open" : "drifted";
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "rn-sp-sel", "aria-label": "选中的笔记", "data-selected": true, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-sp-sel__head", children: [
+        note.cover ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { className: "rn-sp-sel__cover", src: note.cover, alt: "" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-sp-sel__cover rn-sp-sel__cover--blank", "aria-hidden": "true", children: note.title.slice(0, 1) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-sp-sel__id", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-sp-sel__title", children: note.title }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-sp-sel__meta", children: [
+            note.directionName,
+            " / ",
+            note.accountName,
+            "，",
+            new Date(note.savedAt).toLocaleDateString("zh-CN"),
+            " 收进"
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--text rn-btn--tiny", type: "button", "aria-label": "收起选中条", onClick: () => select(null), children: "×" })
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-tabswap", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-signature__label", children: "这条笔记所在的标签页" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          TabSwap,
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: `rn-sp-sel__note${note.annotation ? "" : " is-empty"}`, "data-panel-annotation": true, children: note.annotation || "还没写批注，去阅读器里写" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-sp-sel__tab", "data-tab-state": state, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-sp-sel__tab-label", children: "标签页标题" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-sp-sel__tab-dot", "aria-hidden": "true" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("b", { "data-title-signature": true, "data-tab-title": true, children: note.tabTitle }),
+        state === "drifted" && live.tab && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
           {
-            tab: liveTab.tab,
-            checked: liveTab.checked,
-            after: note.tabTitle,
-            writeTitle: note.tabTitle,
-            closedHint: "这条笔记的页签没开着",
-            idleHint: "只在页签已经开着时才能写回，页面不刷新",
-            onWritten: () => setTabNonce((n) => n + 1)
+            className: "rn-btn rn-btn--text rn-btn--tiny",
+            type: "button",
+            "data-write-title": true,
+            title: `现在显示「${live.tab.title}」`,
+            onClick: () => {
+              void writeTabTitle(live.tab.id, note.tabTitle).then((ok) => {
+                onToast(ok ? "标签页标题已改回红笺标题" : "没写进去，那个页签可能刚被关掉");
+                setNonce((n) => n + 1);
+              });
+            },
+            children: "改回"
           }
         )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-detail__note", "data-panel-annotation": true, children: note.annotation ? note.annotation : "还没写批注 · 去管理页或阅读器里补" }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-detail__row", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "visually-hidden", "data-tab-now": true, children: state === "closed" ? "这条笔记的页签没开着" : live.tab ? live.tab.title : "" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-sp-sel__acts", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
           {
             className: "rn-btn rn-btn--tiny",
             type: "button",
-            "data-panel-open-manager": true,
-            onClick: sendOpenManager,
-            children: "在管理页打开"
+            "data-panel-open-original": true,
+            onClick: () => {
+              void openOrFocusOriginal(note.href, live.tab ? live.tab.id : null).then(() => setNonce((n) => n + 1));
+            },
+            children: "打开原页"
           }
         ),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -7742,26 +7770,42 @@
           {
             className: "rn-btn rn-btn--quiet rn-btn--tiny",
             type: "button",
-            onClick: () => openExtensionPage(`reader/reader.html?note=${encodeURIComponent(note.id)}`),
+            "data-panel-read": true,
+            title: "阅读并进管理页：复用已开的管理页，定位到这一条原地读",
+            onClick: () => {
+              void goManager({ noteId: note.id });
+            },
             children: "阅读"
           }
         ),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: () => openOriginalPage(note.href), children: "原页" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-spacer" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
           {
-            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            className: "rn-btn rn-btn--text rn-btn--tiny",
             type: "button",
             "data-panel-archive": true,
-            onClick: () => apply(setArchived(board, [note.id], !note.archived)),
+            onClick: () => {
+              const before = board;
+              apply(setArchived(board, [note.id], !note.archived));
+              onToast(note.archived ? `「${note.title}」已恢复` : `已归档「${note.title}」`, () => apply(before));
+            },
             children: note.archived ? "未归档" : "归档"
           }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--text rn-btn--tiny",
+            type: "button",
+            "data-panel-open-manager": true,
+            onClick: () => {
+              void goManager({ noteId: note.id });
+            },
+            children: "在管理页打开"
+          }
         )
-      ] }),
-      paths.length > 1 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-detail__row", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("select", { className: "rn-input", style: { flex: 1 }, defaultValue: "", onChange: (e) => move(e.target.value), children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "", disabled: true, children: "换到别的位置…" }),
-        paths.filter((p) => p.label !== `${note.domainName} / ${note.directionName}`).map((p) => /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: p.label, children: p.label }, p.label))
-      ] }) })
+      ] })
     ] });
   }
   function App() {
@@ -7772,15 +7816,16 @@
     const setQuery = usePanel((s) => s.setQuery);
     const setView = usePanel((s) => s.setView);
     const select = usePanel((s) => s.select);
-    usePanel((s) => s.setBoard);
-    usePanel((s) => s.apply);
-    reactExports.useRef(null);
-    const [notice, setNotice] = reactExports.useState("");
+    const apply = usePanel((s) => s.apply);
+    const expanded = usePanel((s) => s.expanded);
+    const toggle = usePanel((s) => s.toggle);
+    const [toast, setToast] = reactExports.useState(null);
+    const [recentOpen, setRecentOpen] = reactExports.useState(() => typeof window !== "undefined" ? window.innerHeight >= 720 : true);
     const count = noteCount(board);
     const selected = selectedId ? board.notes[selectedId] || null : null;
-    const matches = reactExports.useMemo(() => query.trim() ? search(board, query) : [], [board, query]);
-    const recent = reactExports.useMemo(() => recentNotes(board), [board]);
-    const starred = reactExports.useMemo(() => starredNotes(board), [board]);
+    const recent = reactExports.useMemo(() => recentNotes(board, 3), [board]);
+    const hits = reactExports.useMemo(() => hitSet(board, query), [board, query]);
+    const marks = useTabMarks(board);
     const [inbox, setInboxState] = reactExports.useState(null);
     const inboxCount = inbox ? inbox.items.length : 0;
     reactExports.useEffect(() => {
@@ -7793,8 +7838,13 @@
       } catch {
       }
     }, []);
-    const annotated = Object.values(board.notes).filter((n) => n.annotation && !n.archived).sort((a, b) => b.savedAt - a.savedAt);
-    const unarchived = Object.values(board.notes).filter((n) => !n.archived).sort((a, b) => b.savedAt - a.savedAt);
+    reactExports.useEffect(() => {
+      if (!toast) return;
+      const id = window.setTimeout(() => setToast(null), toast.undo || toast.action ? 6e3 : 4e3);
+      return () => window.clearTimeout(id);
+    }, [toast]);
+    const visibleCount = Object.values(board.notes).filter((n) => (!hits || hits.has(n.id)) && (view !== "annotated" || !!n.annotation) && (view !== "unarchived" || !n.archived)).length;
+    const totalLine = query.trim() ? `找到 ${visibleCount} 篇` : view === "annotated" ? `有批注的 ${visibleCount} 篇` : view === "unarchived" ? `没归档的 ${visibleCount} 篇` : `${count} 篇，${accountCount(board)} 个账号`;
     reactExports.useEffect(() => {
       const onKey = (event) => {
         const el = event.target;
@@ -7810,32 +7860,74 @@
           setQuery("");
           event.target.blur();
         }
+        if (event.key === "Delete" && !typing && selectedId && board.notes[selectedId]) {
+          const before = board;
+          const title = board.notes[selectedId].title;
+          apply(removeNote(board, selectedId));
+          select(null);
+          setToast({ text: `已删除「${title}」`, undo: () => apply(before) });
+        }
       };
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
-    }, [setQuery]);
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-app", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "rn-topbar", children: [
+    }, [setQuery, selectedId, board, apply, select]);
+    const sweepButton = /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "button",
+      {
+        className: "rn-btn rn-btn--quiet rn-btn--tiny",
+        type: "button",
+        "data-sweep-tabs": true,
+        onClick: () => {
+          void sweepOpenTabs().then((reply) => {
+            if (!reply) return;
+            setToast({
+              text: reply.added > 0 ? `已把 ${reply.added} 个开着的页面放进收纳箱` : "开着的页面都已经收过了",
+              action: reply.added > 0 ? { label: "去归类", run: () => {
+                void goManager({ inbox: true });
+              } } : void 0
+            });
+          });
+        },
+        children: "归纳开着的页面"
+      }
+    );
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-app rn-sp", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "rn-topbar rn-sp-top", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-wordmark", children: "红笺" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-search", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "input",
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-search rn-sp-search", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "search",
+              placeholder: "搜笔记、账号或批注",
+              "aria-label": "搜笔记、账号或批注",
+              "aria-keyshortcuts": "Control+K Meta+K",
+              value: query,
+              onChange: (e) => setQuery(e.target.value)
+            }
+          ),
+          !query && /* @__PURE__ */ jsxRuntimeExports.jsx("kbd", { className: "rn-sp-search__kbd", "aria-hidden": "true", children: "Ctrl K" })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
           {
-            type: "search",
-            placeholder: "搜账号、笔记或批注",
-            "aria-label": "搜账号、笔记或批注",
-            value: query,
-            onChange: (e) => setQuery(e.target.value)
+            className: "rn-btn rn-btn--text rn-btn--tiny rn-sp-top__mgr",
+            type: "button",
+            "aria-label": "在管理页打开（复用已开的页签）",
+            title: "在管理页打开",
+            "data-open-manager": true,
+            onClick: () => {
+              void goManager();
+            },
+            children: /* @__PURE__ */ jsxRuntimeExports.jsxs("svg", { viewBox: "0 0 16 16", width: "16", height: "16", "aria-hidden": "true", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "2", y: "3", width: "12", height: "10", rx: "2", fill: "none", stroke: "currentColor", strokeWidth: "1.4" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("path", { d: "M6 3v10", stroke: "currentColor", strokeWidth: "1.4" })
+            ] })
           }
-        ) }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-count", children: [
-          count,
-          " 篇 · ",
-          accountCount(board),
-          " 个账号"
-        ] })
+        )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-toolbar", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-seg", role: "group", "aria-label": "视图", children: [["all", "全部"], ["annotated", "有批注"], ["unarchived", "未归档"]].map(([key, label]) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-toolbar rn-sp-filters", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-seg", role: "group", "aria-label": "只看", children: [["all", "全部"], ["annotated", "有批注"], ["unarchived", "未归档"]].map(([key, label]) => /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
           {
             type: "button",
@@ -7847,82 +7939,128 @@
           },
           key
         )) }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: sendOpenManager, children: "全屏工作台" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-count", "data-panel-filter-count": true, "aria-live": "polite", children: totalLine })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("main", { className: "rn-body rn-sp-scroll", children: count === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty__glyph", "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", {}),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", {}),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", {})
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__title", children: "这棵树还空着" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", children: "在小红书笔记页作者旁边点「收进红笺」；已经开着一堆页面的话，先把它们放进收纳箱。" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
           {
-            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            className: "rn-btn",
             type: "button",
-            "data-sweep-tabs": true,
+            "data-fullscreen-open": true,
+            style: { marginTop: 12 },
             onClick: () => {
-              void sweepOpenTabs().then((reply) => {
-                if (!reply) return;
-                setNotice(`已把 ${reply.added} 个打开中的页面放进收纳箱，跳过 ${reply.skipped} 个。`);
-                if (reply.added > 0) sendOpenManagerWith("inbox");
+              void sweepOpenTabs().then(() => {
+                void goManager({ inbox: true });
               });
             },
-            children: "归纳打开中的页面"
+            children: "把开着的页面先放进收纳箱"
           }
         ),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", style: { marginTop: 12 }, children: "数据只存本机，不向平台发起请求，只读你已经打开的页面。" })
+      ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+        !query.trim() && inboxCount > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "rn-sp-inbox", type: "button", "data-inbox-open": true, onClick: () => {
+          void goManager({ inbox: true });
+        }, children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "收纳箱" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-sp-inbox__meta", children: [
+            inboxCount,
+            " 条待归类"
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { "aria-hidden": "true", children: "›" })
+        ] }),
+        !query.trim() && view === "all" && recent.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "rn-sp-recent", "aria-label": "最近收进来的", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              className: "rn-sp-recent__fold",
+              type: "button",
+              "aria-expanded": recentOpen,
+              onClick: () => setRecentOpen((v) => !v),
+              children: [
+                "最近收进来的 ",
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__count", children: recent.length }),
+                " ",
+                recentOpen ? "▾" : "▸"
+              ]
+            }
+          ),
+          recentOpen && recent.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-node rn-sp-recent__row", type: "button", onClick: () => select(n.id), children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: n.title }) }, n.id))
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-sp-treehead", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: query.trim() ? "搜到的" : "全部" }),
+          !query.trim() && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--text rn-btn--tiny",
+              type: "button",
+              "data-collapse-all": true,
+              onClick: () => {
+                const keys = board.domains.map((d) => `d:${d.id}`);
+                const anyOpen = keys.some((k) => expanded[k] !== false);
+                keys.forEach((k) => {
+                  if (expanded[k] !== false === anyOpen) toggle(k);
+                });
+              },
+              children: "全部收起"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(DomainTree, { board, marks, hits }),
+        hits && visibleCount === 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty rn-empty--inline", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-empty__title", children: [
+            "没找到「",
+            query.trim(),
+            "」"
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", children: "搜的是标题、账号、批注和标签。" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: () => setQuery(""), children: "清空搜索" })
+        ] })
+      ] }) }),
+      selected && /* @__PURE__ */ jsxRuntimeExports.jsx(
+        Selected,
+        {
+          note: selected,
+          onToast: (text, undo) => setToast({ text, undo })
+        },
+        selected.id
+      ),
+      toast && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-toast rn-sp-toast", role: "status", "data-panel-toast": true, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-toast__dot", "aria-hidden": "true" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: toast.text }),
+        toast.undo && /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
           {
             className: "rn-btn rn-btn--quiet rn-btn--tiny",
             type: "button",
-            "data-inbox-open": true,
-            onClick: () => sendOpenManagerWith("inbox"),
-            children: [
-              "收纳箱",
-              inboxCount > 0 ? `（${inboxCount}）` : ""
-            ]
+            onClick: () => {
+              toast.undo();
+              setToast(null);
+            },
+            children: "撤销"
+          }
+        ),
+        toast.action && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            type: "button",
+            onClick: () => {
+              toast.action.run();
+              setToast(null);
+            },
+            children: toast.action.label
           }
         )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("main", { className: "rn-body", children: [
-        notice && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-notice", role: "status", children: notice }),
-        query.trim() ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-result", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-section-title", children: [
-            "搜到 ",
-            matches.length,
-            " 条"
-          ] }),
-          matches.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsx(NoteCard, { note: n }, n.id)),
-          matches.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", children: "没找到，换个词试试。" })
-        ] }) : count === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty__glyph", "aria-hidden": "true", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", {}),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", {}),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", {})
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__title", children: "这棵树还空着" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", children: "在小红书笔记详情页点右下角「收藏到红笺」，选一条位置，这条笔记就会连着标签页标题一起收进来。" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "button",
-            {
-              className: "rn-btn",
-              type: "button",
-              "data-fullscreen-open": true,
-              style: { marginTop: 12 },
-              onClick: sendOpenManager,
-              children: "全屏打开工作台"
-            }
-          )
-        ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(DomainTree, { board, onSelect: select }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-tree__foot", "data-panel-filter-count": true, children: view === "annotated" ? `筛出 ${annotated.length} 篇有批注的，其余变淡` : view === "unarchived" ? `筛出 ${unarchived.length} 篇没归档的，其余变淡` : `${recent.length} 篇待看` }),
-          view === "all" && starred.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section-title", children: "星标 · 以后一定要回来" }),
-            starred.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsx(NoteCard, { note: n }, n.id))
-          ] }),
-          view === "all" && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section-title", children: "最近收进来的" }),
-            recent.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsx(NoteCard, { note: n, compact: true }, n.id))
-          ] })
-        ] }),
-        selected && /* @__PURE__ */ jsxRuntimeExports.jsx(Selected, { note: selected }, selected.id)
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(LruBar, {}),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("footer", { className: "rn-foot", children: "数据只存本机 · 不向平台发起请求 · 只读你已经打开的页面" })
+      /* @__PURE__ */ jsxRuntimeExports.jsx(LruBar, { compact: true, action: sweepButton })
     ] });
   }
   const SHEET = `
@@ -8013,6 +8151,10 @@
 .rn-inline-slot button{font:inherit;color:inherit;cursor:pointer}
 .rn-inline-slot :focus-visible{outline:2px solid var(--rn-focus);outline-offset:2px}
 .rn-inline--flow{position:static;z-index:auto;flex:none;margin:0}
+/* 浮层兜底的那一行：整行定位，两颗按钮在里面排；贴「关注」的那颗永远是主入口 */
+.rn-inline-float{position:fixed;z-index:2;display:inline-flex;align-items:center;gap:8px;pointer-events:auto}
+.rn-inline-float--right{flex-direction:row-reverse}
+.rn-inline-float .rn-inline{position:static;z-index:auto;flex:none;margin:0}
 /* 嵌入态：与平台「关注」同高同宽高比，排在同一排时不显高不显矮；
    高度用 --rn-inline-h（由内容层按平台按钮实测后写进来；量不到就用 32px 的稳妥值）。
    字号仍然跟着平台走，两颗药丸之间的间距由槽位的 gap 给。 */
@@ -8098,7 +8240,8 @@
 .rn-chips__input{width:120px;min-height:32px}
 .rn-step__done{display:grid;gap:var(--rn-space-xs);padding-top:var(--rn-space-md);border-top:1px solid var(--rn-rule)}
 .rn-step__done .rn-btn{width:100%}
-.rn-pick__list--short{max-height:220px}
+/* 方向列表是第 1 步的主体：撑到能看全，长了在里面滚（两步同高，下面不留一大块空） */
+.rn-pick__list--short{max-height:min(360px,40vh)}
 .rn-notedetail{min-width:0;padding:var(--rn-space-md);border-radius:var(--rn-radius-card);background:var(--rn-paper-2)}
 .rn-notedetail__top{display:grid;grid-template-columns:168px minmax(0,1fr);gap:var(--rn-space-md);align-items:start}
 .rn-notedetail__cover{width:168px;height:224px;object-fit:cover;border-radius:var(--rn-radius-input);
@@ -8120,6 +8263,10 @@
 .rn-lockpath__back{padding:0;border:0;background:none;color:var(--rn-accent);font:inherit;
   text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .rn-capture--steps .rn-signature{margin:0}
+.rn-capture__foot--steps{align-items:center}
+.rn-capture__dest{min-width:0;overflow:hidden;color:var(--rn-muted);font-size:var(--rn-text-xs);
+  text-overflow:ellipsis;white-space:nowrap}
+.rn-capture__dest b{color:var(--rn-ink-2);font-weight:600}
 @media (max-width:760px){
   .rn-capture--steps{height:100%}
   .rn-steps{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -8191,7 +8338,8 @@
 .rn-skeleton__line:nth-child(3){width:48%}
 
 /* ---- Toast ---- */
-.rn-toast{position:fixed;right:24px;bottom:24px;z-index:4;pointer-events:auto;
+/* 提示条落在右下角浮标的上方，不盖住「已收进红笺」 */
+.rn-toast{position:fixed;right:24px;bottom:144px;z-index:4;pointer-events:auto;
   width:360px;max-width:calc(100vw - 48px);
   display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--rn-radius-input);
   border:1px solid var(--rn-rule);background:var(--rn-paper);box-shadow:var(--rn-shadow-float);
@@ -8199,7 +8347,78 @@
 .rn-toast__dot{width:8px;height:8px;border-radius:50%;background:var(--rn-success);flex:none}
 .rn-toast > span:nth-child(2){flex:1;min-width:0}
 
+/* 一行里把后面的东西推到右边（侧边栏选中条、底栏、收藏弹窗底栏共用） */
+.rn-spacer{flex:1 1 auto}
 /* ---- 侧边栏主界面 ---- */
+/* v0.7 侧边栏（.rn-sp）：五段，只有中间一段滚。和原型 prototype/side-panel.html + screens/side-panel.css 对齐 */
+.rn-sp{height:100vh;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;background:var(--rn-paper)}
+.rn-sp-top{gap:var(--rn-space-xs);padding:var(--rn-space-sm) var(--rn-space-md)}
+.rn-sp-search input{padding-right:64px;border-radius:var(--rn-radius-pill)}
+.rn-sp-search__kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:1px 6px;
+  border:1px solid var(--rn-rule-strong);border-radius:4px;color:var(--rn-muted);font:500 var(--rn-text-xs)/1.4 var(--rn-font);pointer-events:none}
+.rn-sp-top__mgr{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
+.rn-sp-filters{justify-content:space-between;border-bottom:0;padding:0 var(--rn-space-md) var(--rn-space-sm)}
+.rn-sp-filters .rn-count{margin-left:0}
+.rn-sp-scroll{overflow-y:auto;overscroll-behavior:contain;padding:var(--rn-space-xs) var(--rn-space-sm) var(--rn-space-md);
+  border-top:1px solid var(--rn-rule)}
+.rn-sp-inbox{display:flex;align-items:center;gap:var(--rn-space-xs);width:100%;min-height:40px;margin:0 0 var(--rn-space-sm);
+  padding:0 var(--rn-space-md);border:1px solid var(--rn-rule);border-radius:var(--rn-radius-input);background:var(--rn-paper-2);
+  font-size:var(--rn-text-sm);font-weight:500;cursor:pointer;text-align:left}
+.rn-sp-inbox:hover{background:var(--rn-paper-3)}
+.rn-sp-inbox__meta{margin-left:auto;color:var(--rn-accent);font-size:var(--rn-text-xs);font-weight:500}
+.rn-sp-recent{margin:0 0 var(--rn-space-sm)}
+.rn-sp-recent__fold{display:inline-flex;align-items:center;gap:var(--rn-space-2xs);min-height:32px;padding:0 var(--rn-space-xs);
+  border:0;background:none;color:var(--rn-muted);font-size:var(--rn-text-xs);cursor:pointer}
+.rn-sp-recent__row{padding-left:var(--rn-space-lg)}
+.rn-sp-treehead{display:flex;align-items:center;justify-content:space-between;min-height:32px;padding:0 var(--rn-space-xs);
+  color:var(--rn-muted);font-size:var(--rn-text-xs)}
+/* 笔记行：一个 24 宽的状态点槽位（灰 = 收着，红 = 原页签开着，空心 = 休眠），开着的那行下面写出标签页标题 */
+.rn-sp .rn-sp-note{display:grid;grid-template-columns:var(--rn-space-lg) minmax(0,1fr) auto;align-items:center;column-gap:0;
+  padding-left:44px}
+.rn-sp-note__dot{width:var(--rn-space-lg);height:var(--rn-space-lg);
+  background:radial-gradient(circle,var(--rn-rule-strong) 0 2.5px,transparent 3px)}
+.rn-sp-note[data-tab="open"] .rn-sp-note__dot{background:radial-gradient(circle,var(--rn-brand) 0 3px,transparent 3.5px)}
+.rn-sp-note[data-tab="asleep"] .rn-sp-note__dot{background:radial-gradient(circle,transparent 0 1.8px,var(--rn-ink-3) 2.2px 3.2px,transparent 3.6px)}
+.rn-sp-note__annot{background:none;padding:0 0 0 var(--rn-space-2xs);color:var(--rn-muted)}
+.rn-sp-note__sig{grid-column:2 / -1;min-width:0;overflow:hidden;color:var(--rn-muted);font-size:var(--rn-text-xs);
+  font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.rn-sp .rn-sp-note.is-selected{box-shadow:inset 2px 0 0 var(--rn-brand)}
+.rn-hit{background:var(--rn-accent-soft);color:inherit;border-radius:2px}
+.rn-empty--inline{padding:var(--rn-space-lg) var(--rn-space-md)}
+/* 选中条：钉在底部，不随树滚 */
+.rn-sp-sel{display:grid;gap:var(--rn-space-xs);padding:var(--rn-space-sm) var(--rn-space-md) var(--rn-space-md);
+  border-top:1px solid var(--rn-rule);background:var(--rn-paper-2)}
+.rn-sp-sel__head{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:var(--rn-space-sm);align-items:start}
+.rn-sp-sel__cover{width:48px;height:64px;object-fit:cover;border-radius:var(--rn-radius-row);background:var(--rn-paper-3)}
+.rn-sp-sel__cover--blank{display:grid;place-items:center;color:var(--rn-accent);font-weight:600;background:var(--rn-accent-soft)}
+.rn-sp-sel__id{min-width:0}
+.rn-sp-sel__title{margin:0;font-size:var(--rn-text-md);font-weight:600;line-height:1.4;overflow:hidden;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.rn-sp-sel__meta{margin:var(--rn-space-2xs) 0 0;color:var(--rn-muted);font-size:var(--rn-text-xs);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.rn-sp-sel__note{margin:0;font-size:var(--rn-text-sm);color:var(--rn-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rn-sp-sel__note.is-empty{color:var(--rn-muted)}
+.rn-sp-sel__tab{display:flex;align-items:center;gap:var(--rn-space-xs);margin:0;min-width:0;padding:var(--rn-space-2xs) var(--rn-space-sm);
+  border-radius:var(--rn-radius-row);background:var(--rn-accent-soft);font-size:var(--rn-text-xs)}
+.rn-sp-sel__tab-label{flex:none;color:var(--rn-accent)}
+.rn-sp-sel__tab-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--rn-muted)}
+.rn-sp-sel__tab[data-tab-state="open"] .rn-sp-sel__tab-dot{background:var(--rn-success)}
+.rn-sp-sel__tab[data-tab-state="drifted"] .rn-sp-sel__tab-dot{background:var(--rn-brand)}
+.rn-sp-sel__tab b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rn-sp-sel__tab .rn-btn{margin-left:auto;flex:none}
+.rn-sp-sel__acts{display:flex;align-items:center;gap:var(--rn-space-xs)}
+.rn-sp-toast{right:var(--rn-space-md);left:var(--rn-space-md);bottom:72px;width:auto}
+/* 底栏：顶边一条细线是用量，文字 + 一个推进动作 + ⋯ */
+.rn-lru--compact{position:relative;gap:var(--rn-space-xs);padding:var(--rn-space-xs) var(--rn-space-md);font-size:var(--rn-text-xs)}
+.rn-lru__line{position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--rn-rule);overflow:hidden}
+.rn-lru__line span{display:block;height:100%;background:var(--rn-brand)}
+.rn-lru__line.is-full span{background:var(--rn-error)}
+.rn-lru__menu{position:absolute;right:var(--rn-space-md);bottom:calc(100% + 6px);z-index:5;display:grid;gap:var(--rn-space-xs);
+  width:min(320px,calc(100vw - 32px));padding:var(--rn-space-sm);border:1px solid var(--rn-rule);border-radius:var(--rn-radius-input);
+  background:var(--rn-paper);box-shadow:var(--rn-shadow-menu)}
+.rn-lru__menu-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rn-space-xs)}
+.rn-lru__menu-note{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs);line-height:1.5}
+.rn-sp .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .rn-app{display:flex;flex-direction:column;min-height:100vh;background:var(--rn-paper);color:var(--rn-ink);
   font-family:var(--rn-font);font-size:var(--rn-text-md)}
 .rn-topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--rn-rule)}
@@ -8306,6 +8525,21 @@
 .rn-mgr-page{min-height:100vh;background:var(--rn-canvas)}
 .rn-mgr-page .rn-topbar{background:var(--rn-paper-3);min-height:56px;padding:8px 24px;gap:16px}
 .rn-mgr-page .rn-wordmark{font-size:var(--rn-text-lg);letter-spacing:-.02em}
+/* 管理页顶栏（v0.7）：字标、视图、搜索在左，一个推进动作 + 数据菜单 + 设置在右 */
+.rn-mgr-top{gap:var(--rn-space-sm);background:var(--rn-paper)}
+.rn-mgr-top__search{flex:0 1 30rem}
+.rn-mgr-top__search input{border-radius:var(--rn-radius-pill)}
+.rn-mgr-top__icon{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
+.rn-mgr-menu{position:relative}
+.rn-mgr-menu__list{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;min-width:200px;padding:var(--rn-space-2xs);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-input);background:var(--rn-paper);box-shadow:var(--rn-shadow-menu)}
+.rn-mgr-menu__item{display:flex;align-items:center;min-height:32px;padding:0 var(--rn-space-sm);border:0;border-radius:var(--rn-radius-row);
+  background:transparent;color:var(--rn-ink-2);font-size:var(--rn-text-sm);text-align:left;cursor:pointer}
+.rn-mgr-menu__item:hover,.rn-mgr-menu__item:focus-visible{background:var(--rn-paper-2);color:var(--rn-ink)}
+.rn-mgr-menu__item--danger{color:var(--rn-error)}
+.rn-mgr-menu__item--danger:hover{background:var(--rn-error-soft);color:var(--rn-error)}
+.rn-mgr-menu__sep{height:1px;margin:var(--rn-space-2xs) var(--rn-space-xs);background:var(--rn-rule)}
+.rn-mgr-sub{padding:var(--rn-space-2xs) var(--rn-space-lg);border-bottom:1px solid var(--rn-rule);background:var(--rn-paper-2)}
 /* 方案 B（2026-11-27）：树 | 笔记网格（主角）| 右侧检查器（账号 / 分类 / 这条笔记） */
 .rn-mgr{display:grid;grid-template-columns:minmax(280px,320px) minmax(440px,1fr) minmax(300px,360px);
   gap:24px;align-items:start;max-width:2400px;margin:0 auto;padding:20px 24px 40px;
@@ -8347,6 +8581,77 @@
 .rn-inspnote__foot{display:flex;align-items:center;margin-top:auto;padding-top:var(--rn-space-md);border-top:1px solid var(--rn-rule)}
 .rn-profile__actions-gap{flex:1}
 .rn-notecard.is-selected{outline:2px solid var(--rn-accent);outline-offset:2px}
+/* 中栏原地读（2026-11-28 阅读并轨，prototype/screens/manager.css 的 readview）：
+   这一条的原文坐在一张纸上；左边的树、右边的检查器都不动。 */
+.rn-readview{display:grid;gap:var(--rn-space-md);min-width:0}
+.rn-readview__bar{display:flex;align-items:center;justify-content:space-between;gap:var(--rn-space-sm)}
+.rn-readview__back{margin-left:calc(var(--rn-space-xs) * -1)}
+.rn-readview__index{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs);font-variant-numeric:tabular-nums}
+.rn-readview__sheet{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--rn-space-lg);align-items:start;
+  padding:var(--rn-space-lg);border-radius:var(--rn-radius-panel);background:var(--rn-paper);box-shadow:var(--rn-shadow-card)}
+.rn-readview__sheet--nocover{grid-template-columns:minmax(0,1fr)}
+.rn-readview__media{position:sticky;top:var(--rn-space-lg)}
+.rn-readview__cover{display:block;width:100%;aspect-ratio:3/4;max-height:calc(100vh - 220px);object-fit:cover;
+  border-radius:var(--rn-radius-card);background:var(--rn-paper-3)}
+.rn-readview__text{min-width:0;max-width:34em}
+.rn-readview__head{display:flex;align-items:center;gap:var(--rn-space-md)}
+.rn-readview__tile{display:grid;flex-shrink:0;place-items:center;width:3.5rem;aspect-ratio:1;border-radius:var(--rn-radius-row);
+  background:var(--rn-accent-soft);color:var(--rn-accent);font-size:var(--rn-text-lg);font-weight:600;line-height:1}
+.rn-readview__title{margin:0;font-size:1.4375rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.rn-readview__title:focus{outline:none}
+.rn-readview__byline{display:flex;align-items:center;flex-wrap:wrap;gap:var(--rn-space-xs);margin:var(--rn-space-sm) 0 0}
+.rn-readview__owner{color:var(--rn-ink);font-size:var(--rn-text-sm);font-weight:500}
+.rn-readview__meta{color:var(--rn-muted);font-size:var(--rn-text-xs)}
+.rn-readview__body{margin:var(--rn-space-lg) 0 0;color:var(--rn-ink);font-size:var(--rn-text-md);line-height:1.85;
+  white-space:pre-line;overflow-wrap:anywhere}
+.rn-readview__body--missing{padding:var(--rn-space-sm) var(--rn-space-md);border-radius:var(--rn-radius-row);
+  background:var(--rn-paper-2);color:var(--rn-muted)}
+.rn-readview__tags{margin-top:var(--rn-space-md)}
+.rn-readview__pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--rn-space-md)}
+.rn-readview__page{justify-self:start;max-width:100%;min-width:0}
+.rn-readview__page--next{justify-self:end}
+.rn-readview__page:disabled{opacity:1;border-style:dashed;color:var(--rn-muted);background:var(--rn-paper-2);cursor:not-allowed}
+.rn-readview__pagelabel{flex-shrink:0;color:var(--rn-muted)}
+.rn-readview__pagetitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rn-readview__keys{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs);white-space:nowrap}
+.rn-readview__keys kbd{padding:0 var(--rn-space-2xs);border:1px solid var(--rn-rule-strong);border-radius:var(--rn-space-2xs);font:inherit}
+@media (max-width:87.5rem){
+  .rn-readview__sheet{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--rn-space-md);padding:var(--rn-space-md)}
+}
+@media (max-width:68.75rem){
+  .rn-readview__sheet{grid-template-columns:minmax(0,1fr)}
+  .rn-readview__media{position:static;max-width:20rem}
+}
+@media (max-width:47.5rem){
+  .rn-readview__pager{grid-template-columns:minmax(0,1fr)}
+  .rn-readview__keys{display:none}
+  .rn-readview__page,.rn-readview__page--next{justify-self:stretch}
+}
+/* 检查器归档 / 删除的「撤销」回执：右下角，不盖住刚点过的按钮 */
+.rn-mgr-page .rn-toast{bottom:24px}
+/* 宽屏工作台 = 定高 pane（原型 manager.css 同款架构，2026-11-28 收敛）：
+   页面本身不滚；三栏是贴边 rail（树吸附在屏幕左侧、通高），各自内部滚。
+   行高锁 minmax(0,1fr)，pane 本体用块级布局 —— 内容永远自然撑开滚动条，
+   不会被 grid 高度压力压进卡片里（第一版树滚轮消失的根因）。
+   「点账号」「点笔记」「读着翻页」之间树的位置永远一致（用户反馈的树跳动根治在这里）。 */
+@media (min-width:87.5rem){
+  .rn-mgr-page{height:100vh;overflow:hidden}
+  .rn-mgr-page > .rn-topbar,.rn-mgr-page > .rn-toolbar,.rn-mgr-page > .rn-notice,
+  .rn-mgr-page > .rn-lru,.rn-mgr-page > .rn-foot{flex:none}
+  .rn-mgr-page .rn-mgr{flex:1;min-height:0;align-items:stretch;overflow:hidden;
+    grid-template-rows:minmax(0,1fr);padding:0;gap:0;max-width:none;margin:0}
+  .rn-mgr-page .rn-inbox{flex:1;min-height:0;overflow-y:auto}
+  .rn-mgr-page .rn-mgr__tree{position:static;max-height:none;display:block;overflow-y:auto;overscroll-behavior:contain;
+    padding:12px 12px 16px;border-right:1px solid var(--rn-rule);border-radius:0;background:var(--rn-paper-2)}
+  .rn-mgr-page .rn-mgr__tree > * + *{margin-top:16px}
+  .rn-mgr-page .rn-mgr__notes{position:static;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    padding:16px 24px 24px}
+  .rn-mgr-page .rn-mgr__account{position:static;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    border:0;border-left:1px solid var(--rn-rule);border-radius:0}
+  .rn-mgr-page .rn-mgr > .rn-inspnote{position:static;max-height:none;min-height:0;display:block;overflow-y:auto;overscroll-behavior:contain;
+    border:0;border-left:1px solid var(--rn-rule);border-radius:0}
+  .rn-mgr-page .rn-mgr > .rn-inspnote > * + *{margin-top:var(--rn-space-md)}
+}
 .rn-mgr__head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
   margin:0 0 8px;padding:0 4px}
 .rn-mgr__head h2{margin:0;font-size:var(--rn-text-sm);font-weight:600}
@@ -8848,7 +9153,8 @@
 .rn-btn--danger-text{min-height:32px;padding:0 var(--rn-space-xs);background:transparent;border-color:transparent;
   color:var(--rn-error);font-weight:500;font-size:var(--rn-text-sm)}
 .rn-btn--danger-text:hover{background:var(--rn-error-soft);filter:none}
-.rn-toast--left{right:auto;left:24px}
+/* 阅读器没有右下角浮标：提示条回到底边，放左下，不盖住右栏的归档 / 删除 */
+.rn-toast--left{right:auto;left:24px;bottom:24px}
 .rn-avatar--md{width:28px;height:28px}
 .rn-avatar--xl{width:88px;height:88px}
 .rn-avatar-fallback--xl{width:88px;height:88px;font-size:2rem}

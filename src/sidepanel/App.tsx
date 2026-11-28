@@ -1,35 +1,27 @@
 /* 红笺 · 侧边栏主界面（React）
  *
- * 与已验收原型 prototype/side-panel.html 同构：树 + 最近收进来的 + 选中笔记的
- * 「标签页标题」signature（招牌动作，别的收藏管理器不会把标题写在树里）。
- * 另有整理视图与导入导出，把 M2 / M6 / M8 的闭环补上。
+ * v0.7（2026-11-27）按 prototype/side-panel.html 重做，五段从上到下：
+ *   顶栏（字标 + 搜索 + 去管理页图标）/ 筛选行（三段 + 计数）/ 唯一的滚动区（收纳箱一行 → 最近 →
+ *   树）/ 选中条（只有一个实心「打开原页」）/ 底栏（页签用量 + 「归纳开着的页面」+ ⋯）。
+ * 树行前的圆点表示原页签此刻的状态（开着 / 休眠 / 没开），开着的那行下面写出它的标签页标题。
+ * 页签状态是一次 chrome.tabs.query + 标签页事件触发重查，不轮询。
  *
  * 全程只读写本地：导出走 Blob + a[download]，导入走 FileReader，都不发请求。
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { usePanel } from './store';
-import {
-  listPaths, noteCount, accountCount, recentNotes, search,
-  renameNode, removeNote, moveNote, toMarkdown, validateBoard, starredNotes, setArchived
-} from '../shared/board';
+import { noteCount, accountCount, recentNotes, search, setArchived, removeNote } from '../shared/board';
 import { LruBar } from '../shared/LruBar';
-import { openExtensionPage, openOriginalPage } from '../shared/download';
+import { goManager, openOrFocusOriginal } from '../shared/download';
 import { MSG } from '../shared/messages';
-import { TabSwap, useLiveTab } from '../shared/TabSwap';
+import { useLiveTab } from '../shared/TabSwap';
+import { tabMatches, writeTabTitle } from '../shared/tabs';
 import { readInbox, INBOX_KEY } from '../shared/inbox';
 import type { Inbox } from '../shared/inbox';
+import type { Board, SavedNote } from '../shared/types';
 
 type SweepReply = { ok: boolean; total: number; added: number; skipped: number };
-
-function sendOpenManagerWith(deeplink?: string): void {
-  const c = (globalThis as unknown as {
-    chrome?: { runtime?: { sendMessage?: (message: unknown) => Promise<unknown> } };
-  }).chrome;
-  try {
-    const message = deeplink ? { type: MSG.OPEN_MANAGER, inbox: deeplink } : { type: MSG.OPEN_MANAGER };
-    if (c?.runtime?.sendMessage) void c.runtime.sendMessage(message);
-  } catch { /* 没有扩展通道时按钮自然无效 */ }
-}
+type TabMark = 'open' | 'asleep';
 
 async function sweepOpenTabs(): Promise<SweepReply | null> {
   const c = (globalThis as unknown as {
@@ -43,105 +35,155 @@ async function sweepOpenTabs(): Promise<SweepReply | null> {
     return null;
   }
 }
-import type { Board, SavedNote } from '../shared/types';
 
-/** 「去整理」走 worker 的 OPEN_MANAGER，与本页其它跨页动作同一条通道 */
-function sendOpenManager(): void {
-  const c = (globalThis as unknown as {
-    chrome?: { runtime?: { sendMessage?: (message: unknown) => Promise<unknown> } };
-  }).chrome;
-  try {
-    if (c?.runtime?.sendMessage) void c.runtime.sendMessage({ type: MSG.OPEN_MANAGER });
-  } catch { /* 没有扩展通道时按钮自然无效 */ }
+/** 每条笔记的原页签此刻在不在：一次查询，标签页事件来了再查一次（不轮询） */
+function useTabMarks(board: Board): Record<string, TabMark> {
+  const [marks, setMarks] = useState<Record<string, TabMark>>({});
+  useEffect(() => {
+    type TabsApi = {
+      query?: (q: {}) => Promise<Array<{ url?: string; discarded?: boolean }>>;
+      onUpdated?: { addListener: (f: () => void) => void; removeListener: (f: () => void) => void };
+      onRemoved?: { addListener: (f: () => void) => void; removeListener: (f: () => void) => void };
+      onCreated?: { addListener: (f: () => void) => void; removeListener: (f: () => void) => void };
+    };
+    const tabs = (globalThis as unknown as { chrome?: { tabs?: TabsApi } }).chrome?.tabs;
+    if (!tabs?.query) return;
+    let alive = true;
+    const refresh = (): void => {
+      void tabs.query!({}).then(list => {
+        if (!alive) return;
+        const next: Record<string, TabMark> = {};
+        for (const note of Object.values(board.notes)) {
+          const hit = list.find(t => tabMatches(t.url, note.href, note.id));
+          if (hit) next[note.id] = hit.discarded ? 'asleep' : 'open';
+        }
+        setMarks(next);
+      }).catch(() => { /* 没有页签权限时就当都没开 */ });
+    };
+    refresh();
+    const events = [tabs.onUpdated, tabs.onRemoved, tabs.onCreated].filter(Boolean);
+    events.forEach(e => e!.addListener(refresh));
+    return () => { alive = false; events.forEach(e => e!.removeListener(refresh)); };
+  }, [board]);
+  return marks;
 }
 
-function download(name: string, text: string, mime: string): void {
-  const blob = new Blob([text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  requestAnimationFrame(() => URL.revokeObjectURL(url));
+/** 搜索命中：分支名命中时整支都算命中（原型同一条规矩），否则按笔记标题 / 账号 / 批注 / 标签 */
+function hitSet(board: Board, query: string): Set<string> | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return null;
+  const ids = new Set(search(board, query).map(n => n.id));
+  for (const d of board.domains) {
+    const dHit = d.name.toLowerCase().includes(q);
+    for (const r of d.directions) {
+      const rHit = dHit || r.name.toLowerCase().includes(q);
+      for (const a of r.accounts) {
+        if (rHit || a.name.toLowerCase().includes(q)) a.noteIds.forEach(id => ids.add(id));
+      }
+    }
+  }
+  return ids;
 }
 
-function DomainTree({ board, onSelect }: { board: Board; onSelect: (id: string) => void }): React.ReactElement {
+function Mark({ text, query }: { text: string; query: string }): React.ReactElement {
+  const q = query.trim();
+  if (!q) return <>{text}</>;
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return <>{text}</>;
+  return <>{text.slice(0, i)}<mark className="rn-hit">{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
+}
+
+function DomainTree({ board, marks, hits }: {
+  board: Board; marks: Record<string, TabMark>; hits: Set<string> | null;
+}): React.ReactElement {
   const expanded = usePanel(s => s.expanded);
   const toggle = usePanel(s => s.toggle);
   const selectedId = usePanel(s => s.selectedId);
+  const select = usePanel(s => s.select);
   const view = usePanel(s => s.view);
+  const query = usePanel(s => s.query);
 
-  /* 三段与搜索不是「换一页」，是给树上色：命中段的行正常显示，其余行变淡
-     （原型 side-panel.js 同一条规矩 —— 层级、计数、折叠状态都留着） */
-  const noteVisible = (note: SavedNote): boolean => {
+  /* 三段与搜索不是「换一页」，是在树上收窄：命中的显示，计数按命中的重算；层级与折叠都留着 */
+  const shown = (note: SavedNote): boolean => {
+    if (hits && !hits.has(note.id)) return false;
     if (view === 'annotated') return !!note.annotation;
     if (view === 'unarchived') return !note.archived;
     return true;
   };
+  const dimOnly = !hits; // 不搜索时筛选只把不相干的变淡；搜索时直接收起不相干的
+  const countOf = (ids: string[]): number => ids.map(id => board.notes[id]).filter(n => n && shown(n)).length;
 
   return (
     <ul className="rn-tree" role="tree" aria-label="红笺的树">
       {board.domains.map(domain => {
+        const dIds = domain.directions.flatMap(r => r.accounts.flatMap(a => a.noteIds));
+        const dCount = countOf(dIds);
+        if (hits && dCount === 0) return null;
         const dKey = `d:${domain.id}`;
-        const dOpen = expanded[dKey] !== false;
-        const domainCount = domain.directions.reduce((n, r) => n + r.accounts.reduce((m, a) => m + a.noteIds.length, 0), 0);
+        const dOpen = hits ? true : expanded[dKey] !== false;
         return (
           <li key={domain.id} role="treeitem" aria-expanded={dOpen}>
             <div className="rn-node rn-node--domain">
               <button className="rn-node__twisty" type="button" aria-label={dOpen ? '折叠' : '展开'}
                 aria-expanded={dOpen} onClick={() => toggle(dKey)}>{dOpen ? '▾' : '▸'}</button>
-              <span className="rn-node__name">{domain.name}</span>
-              <span className="rn-node__count">{domainCount} 篇</span>
+              <span className="rn-node__name"><Mark text={domain.name} query={query} /></span>
+              <span className="rn-node__count">{dCount} 篇</span>
             </div>
             {dOpen && (
               <ul role="group">
                 {domain.directions.map(direction => {
+                  const rIds = direction.accounts.flatMap(a => a.noteIds);
+                  const rCount = countOf(rIds);
+                  if (hits && rCount === 0) return null;
                   const rKey = `r:${direction.id}`;
-                  const rOpen = expanded[rKey] !== false;
-                  const dirCount = direction.accounts.reduce((m, a) => m + a.noteIds.length, 0);
+                  const rOpen = hits ? true : expanded[rKey] !== false;
                   return (
                     <li key={direction.id} role="treeitem" aria-expanded={rOpen}>
                       <div className="rn-node rn-node--direction">
                         <button className="rn-node__twisty" type="button" aria-label={rOpen ? '折叠' : '展开'}
                           aria-expanded={rOpen} onClick={() => toggle(rKey)}>{rOpen ? '▾' : '▸'}</button>
-                        <span className="rn-node__name">{direction.name}</span>
-                        <span className="rn-node__count">{dirCount} 篇</span>
+                        <span className="rn-node__name"><Mark text={direction.name} query={query} /></span>
+                        <span className="rn-node__count">{rCount} 篇</span>
                       </div>
                       {rOpen && (
                         <ul role="group">
                           {direction.accounts.map(account => {
+                            const aCount = countOf(account.noteIds);
+                            if (hits && aCount === 0) return null;
                             const aKey = `a:${account.id}`;
-                            const aOpen = expanded[aKey] !== false;
-                            const hits = account.noteIds.map(id => board.notes[id]).filter(Boolean).filter(noteVisible).length;
+                            const aOpen = hits ? true : expanded[aKey] !== false;
                             return (
                               <li key={account.id} role="treeitem" aria-expanded={aOpen}>
-                                <div className={`rn-node rn-node--account${view !== 'all' && hits === 0 ? ' is-dimmed' : ''}`}>
+                                <div className={`rn-node rn-node--account${dimOnly && view !== 'all' && aCount === 0 ? ' is-dimmed' : ''}`}
+                                  title={account.name}>
                                   <button className="rn-node__twisty" type="button" aria-label={aOpen ? '折叠' : '展开'}
                                     aria-expanded={aOpen} onClick={() => toggle(aKey)}>{aOpen ? '▾' : '▸'}</button>
                                   {account.avatar
                                     ? <img className="rn-node__avatar" src={account.avatar} alt="" width={18} height={18} loading="lazy" />
                                     : <span className="rn-node__avatar rn-node__avatar--empty" aria-hidden="true">{account.name.slice(0, 1)}</span>}
-                                  <span className="rn-node__name">{account.name}</span>
-                                  <span className="rn-node__count">
-                                    {view === 'all' ? `${account.noteIds.length} 篇` : `${hits}/${account.noteIds.length} 篇`}
-                                  </span>
+                                  <span className="rn-node__name"><Mark text={account.name} query={query} /></span>
+                                  <span className="rn-node__count">{aCount} 篇</span>
                                 </div>
                                 {aOpen && (
                                   <ul role="group">
                                     {account.noteIds.map(id => {
                                       const note = board.notes[id];
                                       if (!note) return null;
-                                      const hit = noteVisible(note);
+                                      const hit = shown(note);
+                                      if (hits && !hit) return null;
+                                      const mark = marks[id];
                                       return (
                                         <li key={id} role="treeitem">
                                           <button
-                                            className={`rn-node rn-node--note${selectedId === id ? ' is-selected' : ''}${hit ? '' : ' is-dimmed'}`}
-                                            type="button" onClick={() => onSelect(id)}
+                                            className={`rn-node rn-node--note rn-sp-note${selectedId === id ? ' is-selected' : ''}${hit ? '' : ' is-dimmed'}`}
+                                            type="button" data-tab={mark || undefined} title={note.title}
+                                            aria-label={`${note.title}${mark === 'open' ? '，原页签开着' : mark === 'asleep' ? '，原页签休眠中' : ''}`}
+                                            onClick={() => select(id)}
                                           >
-                                            <span className="rn-node__name">{note.starred ? '★ ' : ''}{note.title}</span>
-                                            {note.annotation && <span className="rn-node__tag rn-node__tag--live">有批注</span>}
+                                            <span className="rn-sp-note__dot" aria-hidden="true" />
+                                            <span className="rn-node__name">{note.starred ? '★ ' : ''}<Mark text={note.title} query={query} /></span>
+                                            {note.annotation && <span className="rn-node__tag rn-node__tag--live rn-sp-note__annot" aria-label="有批注" title="有批注">✎</span>}
+                                            {mark === 'open' && <span className="rn-sp-note__sig">{note.tabTitle}</span>}
                                           </button>
                                         </li>
                                       );
@@ -165,63 +207,67 @@ function DomainTree({ board, onSelect }: { board: Board; onSelect: (id: string) 
   );
 }
 
-function NoteCard({ note, compact }: { note: SavedNote; compact?: boolean }): React.ReactElement {
-  const select = usePanel(s => s.select);
-  return (
-    <button className="rn-node rn-node--note" type="button" onClick={() => select(note.id)}>
-      <span className="rn-node__name">{note.starred ? '★ ' : ''}{note.title}</span>
-      {!compact && <span className="rn-node__count">{note.accountName}</span>}
-    </button>
-  );
-}
-
-function Selected({ note }: { note: SavedNote | null }): React.ReactElement | null {
+/** 选中条：标题 + 位置 → 批注一行 → 标签页标题一行（带状态点）→ 「打开原页」唯一实心，「阅读」次要，管理页是文字链 */
+function Selected({ note, onToast }: { note: SavedNote; onToast: (text: string, undo?: () => void) => void }): React.ReactElement {
   const apply = usePanel(s => s.apply);
   const board = usePanel(s => s.board);
-  const [tabNonce, setTabNonce] = useState(0);
-  /* 选中这条笔记现在开着的那个页签：hooks 必须在条件 return 之前 */
-  const liveTab = useLiveTab(note?.href || '', note?.id || '', tabNonce);
-  if (!note) return null;
-  const paths = listPaths(board);
-  const move = (label: string): void => {
-    const target = paths.find(p => p.label === label);
-    if (target) apply(moveNote(board, note.id, target));
-  };
+  const select = usePanel(s => s.select);
+  const [nonce, setNonce] = useState(0);
+  const live = useLiveTab(note.href, note.id, nonce);
+  const state = !live.checked ? 'checking' : !live.tab ? 'closed' : live.tab.title === note.tabTitle ? 'open' : 'drifted';
+
   return (
-    <div className="rn-detail">
-      <p className="rn-detail__title">{note.title}</p>
-      <p className="rn-detail__meta">{note.domainName} / {note.directionName} / {note.accountName} · {new Date(note.savedAt).toLocaleDateString('zh-CN')} 收进</p>
-      <div className="rn-tabswap">
-        <p className="rn-signature__label">这条笔记所在的标签页</p>
-        <TabSwap tab={liveTab.tab} checked={liveTab.checked} after={note.tabTitle} writeTitle={note.tabTitle}
-          closedHint="这条笔记的页签没开着" idleHint="只在页签已经开着时才能写回，页面不刷新"
-          onWritten={() => setTabNonce(n => n + 1)} />
-      </div>
-      {/* 职责边界（需求 §5.4 / F1）：侧边栏只做「看和归位」，批注只读一行摘要，
-          改写批注去管理页或阅读器 —— 400px 里塞不进编辑区，两边同时写还会打架 */}
-      <p className="rn-detail__note" data-panel-annotation>
-        {note.annotation ? note.annotation : '还没写批注 · 去管理页或阅读器里补'}
-      </p>
-      <div className="rn-detail__row">
-        <button className="rn-btn rn-btn--tiny" type="button" data-panel-open-manager
-          onClick={sendOpenManager}>在管理页打开</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
-          onClick={() => openExtensionPage(`reader/reader.html?note=${encodeURIComponent(note.id)}`)}>阅读</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={() => openOriginalPage(note.href)}>原页</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-panel-archive
-          onClick={() => apply(setArchived(board, [note.id], !note.archived))}>{note.archived ? '未归档' : '归档'}</button>
-      </div>
-      {paths.length > 1 && (
-        <div className="rn-detail__row">
-          <select className="rn-input" style={{ flex: 1 }} defaultValue="" onChange={e => move(e.target.value)}>
-            <option value="" disabled>换到别的位置…</option>
-            {paths.filter(p => p.label !== `${note.domainName} / ${note.directionName}`).map(p => (
-              <option key={p.label} value={p.label}>{p.label}</option>
-            ))}
-          </select>
+    <section className="rn-sp-sel" aria-label="选中的笔记" data-selected>
+      <div className="rn-sp-sel__head">
+        {note.cover
+          ? <img className="rn-sp-sel__cover" src={note.cover} alt="" />
+          : <span className="rn-sp-sel__cover rn-sp-sel__cover--blank" aria-hidden="true">{note.title.slice(0, 1)}</span>}
+        <div className="rn-sp-sel__id">
+          <p className="rn-sp-sel__title">{note.title}</p>
+          <p className="rn-sp-sel__meta">{note.directionName} / {note.accountName}，{new Date(note.savedAt).toLocaleDateString('zh-CN')} 收进</p>
         </div>
-      )}
-    </div>
+        <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" aria-label="收起选中条" onClick={() => select(null)}>×</button>
+      </div>
+
+      {/* 职责边界（需求 §5.4 / F1）：侧边栏只看和归位，批注只读一行，写批注去管理页或阅读器 */}
+      <p className={`rn-sp-sel__note${note.annotation ? '' : ' is-empty'}`} data-panel-annotation>
+        {note.annotation || '还没写批注，去阅读器里写'}
+      </p>
+
+      <p className="rn-sp-sel__tab" data-tab-state={state}>
+        <span className="rn-sp-sel__tab-label">标签页标题</span>
+        <span className="rn-sp-sel__tab-dot" aria-hidden="true" />
+        <b data-title-signature data-tab-title>{note.tabTitle}</b>
+        {state === 'drifted' && live.tab && (
+          <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-write-title
+            title={`现在显示「${live.tab.title}」`}
+            onClick={() => { void writeTabTitle(live.tab!.id, note.tabTitle).then(ok => {
+              onToast(ok ? '标签页标题已改回红笺标题' : '没写进去，那个页签可能刚被关掉');
+              setNonce(n => n + 1);
+            }); }}>改回</button>
+        )}
+      </p>
+      <p className="visually-hidden" data-tab-now>
+        {state === 'closed' ? '这条笔记的页签没开着' : live.tab ? live.tab.title : ''}
+      </p>
+
+      <div className="rn-sp-sel__acts">
+        <button className="rn-btn rn-btn--tiny" type="button" data-panel-open-original
+          onClick={() => { void openOrFocusOriginal(note.href, live.tab ? live.tab.id : null).then(() => setNonce(n => n + 1)); }}>打开原页</button>
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-panel-read
+          title="阅读并进管理页：复用已开的管理页，定位到这一条原地读"
+          onClick={() => { void goManager({ noteId: note.id }); }}>阅读</button>
+        <span className="rn-spacer" />
+        <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-panel-archive
+          onClick={() => {
+            const before = board;
+            apply(setArchived(board, [note.id], !note.archived));
+            onToast(note.archived ? `「${note.title}」已恢复` : `已归档「${note.title}」`, () => apply(before));
+          }}>{note.archived ? '未归档' : '归档'}</button>
+        <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-panel-open-manager
+          onClick={() => { void goManager({ noteId: note.id }); }}>在管理页打开</button>
+      </div>
+    </section>
   );
 }
 
@@ -233,17 +279,19 @@ export function App(): React.ReactElement {
   const setQuery = usePanel(s => s.setQuery);
   const setView = usePanel(s => s.setView);
   const select = usePanel(s => s.select);
-  const setBoard = usePanel(s => s.setBoard);
   const apply = usePanel(s => s.apply);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [notice, setNotice] = useState('');
+  const expanded = usePanel(s => s.expanded);
+  const toggle = usePanel(s => s.toggle);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void; action?: { label: string; run: () => void } } | null>(null);
+  const [recentOpen, setRecentOpen] = useState(() => (typeof window !== 'undefined' ? window.innerHeight >= 720 : true));
   const count = noteCount(board);
   const selected = selectedId ? board.notes[selectedId] || null : null;
-  const matches = useMemo(() => (query.trim() ? search(board, query) : []), [board, query]);
-  const recent = useMemo(() => recentNotes(board), [board]);
-  const starred = useMemo(() => starredNotes(board), [board]);
+  const recent = useMemo(() => recentNotes(board, 3), [board]);
+  const hits = useMemo(() => hitSet(board, query), [board, query]);
+  const marks = useTabMarks(board);
   const [inbox, setInboxState] = useState<Inbox | null>(null);
   const inboxCount = inbox ? inbox.items.length : 0;
+
   useEffect(() => {
     void readInbox().then(setInboxState);
     try {
@@ -254,27 +302,20 @@ export function App(): React.ReactElement {
     } catch { /* 忽略 */ }
   }, []);
 
-  const onImport = (file: File | undefined): void => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const verdict = validateBoard(JSON.parse(String(reader.result)));
-        if (!verdict.ok) { setNotice(`这份文件读不进来：${verdict.error}`); return; }
-        apply(verdict.board);
-        setNotice('这棵树已经换成本地文件里的内容');
-      } catch {
-        setNotice('这份文件读不进来：不是完整的树');
-      }
-    };
-    reader.readAsText(file);
-  };
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), toast.undo || toast.action ? 6000 : 4000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
-  const annotated = Object.values(board.notes).filter(n => n.annotation && !n.archived).sort((a, b) => b.savedAt - a.savedAt);
-  const unarchived = Object.values(board.notes).filter(n => !n.archived).sort((a, b) => b.savedAt - a.savedAt);
+  const visibleCount = Object.values(board.notes).filter(n =>
+    (!hits || hits.has(n.id)) && (view !== 'annotated' || !!n.annotation) && (view !== 'unarchived' || !n.archived)).length;
+  const totalLine = query.trim() ? `找到 ${visibleCount} 篇`
+    : view === 'annotated' ? `有批注的 ${visibleCount} 篇`
+      : view === 'unarchived' ? `没归档的 ${visibleCount} 篇`
+        : `${count} 篇，${accountCount(board)} 个账号`;
 
-  /* ⌘K 聚焦搜索、Esc 清搜索（原型 side-panel.js 的键盘路径，实现这边一条都没有）。
-     只在没有对话框 / 输入焦点时抢键，免得把用户正在打字的键吞掉。 */
+  /* ⌘K 聚焦搜索；Esc 依次：清搜索 → 收起选中条 */
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const el = event.target as HTMLElement | null;
@@ -290,90 +331,122 @@ export function App(): React.ReactElement {
         setQuery('');
         (event.target as HTMLElement).blur();
       }
+      if ((event.key === 'Delete') && !typing && selectedId && board.notes[selectedId]) {
+        const before = board;
+        const title = board.notes[selectedId].title;
+        apply(removeNote(board, selectedId));
+        select(null);
+        setToast({ text: `已删除「${title}」`, undo: () => apply(before) });
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setQuery]);
+  }, [setQuery, selectedId, board, apply, select]);
+
+  const sweepButton = (
+    <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-sweep-tabs
+      onClick={() => { void sweepOpenTabs().then(reply => {
+        if (!reply) return;
+        setToast({
+          text: reply.added > 0 ? `已把 ${reply.added} 个开着的页面放进收纳箱` : '开着的页面都已经收过了',
+          action: reply.added > 0 ? { label: '去归类', run: () => { void goManager({ inbox: true }); } } : undefined
+        });
+      }); }}>归纳开着的页面</button>
+  );
 
   return (
-    <div className="rn-app">
-      <header className="rn-topbar">
+    <div className="rn-app rn-sp">
+      <header className="rn-topbar rn-sp-top">
         <p className="rn-wordmark">红笺</p>
-        <div className="rn-search">
-          <input type="search" placeholder="搜账号、笔记或批注" aria-label="搜账号、笔记或批注"
+        <div className="rn-search rn-sp-search">
+          <input type="search" placeholder="搜笔记、账号或批注" aria-label="搜笔记、账号或批注" aria-keyshortcuts="Control+K Meta+K"
             value={query} onChange={e => setQuery(e.target.value)} />
+          {!query && <kbd className="rn-sp-search__kbd" aria-hidden="true">Ctrl K</kbd>}
         </div>
-        <span className="rn-count">{count} 篇 · {accountCount(board)} 个账号</span>
+        <button className="rn-btn rn-btn--text rn-btn--tiny rn-sp-top__mgr" type="button" aria-label="在管理页打开（复用已开的页签）"
+          title="在管理页打开" data-open-manager onClick={() => { void goManager(); }}>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 3v10" stroke="currentColor" strokeWidth="1.4" /></svg>
+        </button>
       </header>
 
-      <div className="rn-toolbar">
-        <div className="rn-seg" role="group" aria-label="视图">
+      <div className="rn-toolbar rn-sp-filters">
+        <div className="rn-seg" role="group" aria-label="只看">
           {([['all', '全部'], ['annotated', '有批注'], ['unarchived', '未归档']] as const).map(([key, label]) => (
             <button key={key} type="button" className={view === key ? 'is-on' : ''} data-view={key}
               aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{label}</button>
           ))}
         </div>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={sendOpenManager}>全屏工作台</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-sweep-tabs
-          onClick={() => { void sweepOpenTabs().then(reply => {
-            if (!reply) return;
-            setNotice(`已把 ${reply.added} 个打开中的页面放进收纳箱，跳过 ${reply.skipped} 个。`);
-            if (reply.added > 0) sendOpenManagerWith('inbox');
-          }); }}>归纳打开中的页面</button>
-        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-inbox-open
-          onClick={() => sendOpenManagerWith('inbox')}>收纳箱{inboxCount > 0 ? `（${inboxCount}）` : ''}</button>
-
+        <span className="rn-count" data-panel-filter-count aria-live="polite">{totalLine}</span>
       </div>
 
-      <main className="rn-body">
-        {notice && <p className="rn-notice" role="status">{notice}</p>}
-
-        {query.trim() ? (
-          <div className="rn-result">
-            <p className="rn-section-title">搜到 {matches.length} 条</p>
-            {matches.map(n => <NoteCard key={n.id} note={n} />)}
-            {matches.length === 0 && <p className="rn-empty__lead">没找到，换个词试试。</p>}
-          </div>
-        ) : count === 0 ? (
+      <main className="rn-body rn-sp-scroll">
+        {count === 0 ? (
           <div className="rn-empty">
             <div className="rn-empty__glyph" aria-hidden="true"><span /><span /><span /></div>
             <p className="rn-empty__title">这棵树还空着</p>
-            <p className="rn-empty__lead">在小红书笔记详情页点右下角「收藏到红笺」，选一条位置，这条笔记就会连着标签页标题一起收进来。</p>
+            <p className="rn-empty__lead">在小红书笔记页作者旁边点「收进红笺」；已经开着一堆页面的话，先把它们放进收纳箱。</p>
             <button className="rn-btn" type="button" data-fullscreen-open style={{ marginTop: 12 }}
-              onClick={sendOpenManager}>全屏打开工作台</button>
+              onClick={() => { void sweepOpenTabs().then(() => { void goManager({ inbox: true }); }); }}>把开着的页面先放进收纳箱</button>
+            <p className="rn-section__hint" style={{ marginTop: 12 }}>数据只存本机，不向平台发起请求，只读你已经打开的页面。</p>
           </div>
         ) : (
           <>
-            {/* 三段与搜索都是在树上收窄/上色，不把树换成另一份扁平列表：
-                层级、计数、现在收起哪一支都保留（原型 side-panel.js 同一条规矩） */}
-            <DomainTree board={board} onSelect={select} />
-            <p className="rn-tree__foot" data-panel-filter-count>
-              {view === 'annotated'
-                ? `筛出 ${annotated.length} 篇有批注的，其余变淡`
-                : view === 'unarchived'
-                  ? `筛出 ${unarchived.length} 篇没归档的，其余变淡`
-                  : `${recent.length} 篇待看`}
-            </p>
-            {view === 'all' && starred.length > 0 && (
-              <>
-                <p className="rn-section-title">星标 · 以后一定要回来</p>
-                {starred.map(n => <NoteCard key={n.id} note={n} />)}
-              </>
+            {!query.trim() && inboxCount > 0 && (
+              <button className="rn-sp-inbox" type="button" data-inbox-open onClick={() => { void goManager({ inbox: true }); }}>
+                <span>收纳箱</span><span className="rn-sp-inbox__meta">{inboxCount} 条待归类</span><span aria-hidden="true">›</span>
+              </button>
             )}
-            {view === 'all' && (
-              <>
-                <p className="rn-section-title">最近收进来的</p>
-                {recent.map(n => <NoteCard key={n.id} note={n} compact />)}
-              </>
+
+            {!query.trim() && view === 'all' && recent.length > 0 && (
+              <section className="rn-sp-recent" aria-label="最近收进来的">
+                <button className="rn-sp-recent__fold" type="button" aria-expanded={recentOpen}
+                  onClick={() => setRecentOpen(v => !v)}>最近收进来的 <span className="rn-node__count">{recent.length}</span> {recentOpen ? '▾' : '▸'}</button>
+                {recentOpen && recent.map(n => (
+                  <button key={n.id} className="rn-node rn-sp-recent__row" type="button" onClick={() => select(n.id)}>
+                    <span className="rn-node__name">{n.title}</span>
+                  </button>
+                ))}
+              </section>
+            )}
+
+            <div className="rn-sp-treehead">
+              <span>{query.trim() ? '搜到的' : '全部'}</span>
+              {!query.trim() && (
+                <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-collapse-all
+                  onClick={() => {
+                    const keys = board.domains.map(d => `d:${d.id}`);
+                    const anyOpen = keys.some(k => expanded[k] !== false);
+                    keys.forEach(k => { if ((expanded[k] !== false) === anyOpen) toggle(k); });
+                  }}>全部收起</button>
+              )}
+            </div>
+            <DomainTree board={board} marks={marks} hits={hits} />
+            {hits && visibleCount === 0 && (
+              <div className="rn-empty rn-empty--inline">
+                <p className="rn-empty__title">没找到「{query.trim()}」</p>
+                <p className="rn-empty__lead">搜的是标题、账号、批注和标签。</p>
+                <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={() => setQuery('')}>清空搜索</button>
+              </div>
             )}
           </>
         )}
-
-        {selected && <Selected key={selected.id} note={selected} />}
       </main>
 
-      <LruBar />
-      <footer className="rn-foot">数据只存本机 · 不向平台发起请求 · 只读你已经打开的页面</footer>
+      {selected && <Selected key={selected.id} note={selected}
+        onToast={(text, undo) => setToast({ text, undo })} />}
+
+      {toast && (
+        <div className="rn-toast rn-sp-toast" role="status" data-panel-toast>
+          <span className="rn-toast__dot" aria-hidden="true" />
+          <span>{toast.text}</span>
+          {toast.undo && <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
+            onClick={() => { toast.undo!(); setToast(null); }}>撤销</button>}
+          {toast.action && <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
+            onClick={() => { toast.action!.run(); setToast(null); }}>{toast.action.label}</button>}
+        </div>
+      )}
+
+      <LruBar compact action={sweepButton} />
     </div>
   );
 }

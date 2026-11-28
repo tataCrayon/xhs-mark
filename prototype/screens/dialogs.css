@@ -407,36 +407,11 @@ dialog.dlg[open] { margin: auto; }
 .bulkbar .icon-btn svg { width: 14px; height: 14px; }
 .bulkbar :focus-visible { outline-color: var(--color-paper); }
 
-/* ---------- 提示条 ---------- */
+/* ---------- 提示条 ----------
+   定位与基样收在 app.css（.toasts / .toast__action）；规格台的样品只留自己的几处 delta。 */
 
-.toasts {
-  position: fixed;
-  right: var(--space-lg);
-  bottom: var(--space-lg);
-  z-index: var(--z-toast);
-  display: grid;
-  gap: var(--space-xs);
-  justify-items: end;
-  max-width: min(420px, calc(100vw - var(--space-lg) * 2));
-  pointer-events: none;
-}
-
-.toasts .toast { pointer-events: auto; box-shadow: var(--shadow-bulk); }
-
-.toast__action {
-  flex: none;
-  margin-left: var(--space-xs);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: 600 var(--text-sm)/1 var(--font-body);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-}
-
-.toast__action:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; border-radius: 4px; }
+.toast__action { flex: none; margin-left: var(--space-xs); padding: 0; }
+.toast__action:focus-visible { border-radius: 4px; }
 
 .toast { min-height: 40px; }
 

@@ -127,3 +127,67 @@
   .inspnote { padding: var(--space-md); }
 }
 
+/* ---------- 阅读视图（2026-11-28）：中间栏原地读，不是单独一页 ----------
+ * 白纸只放别人的内容（封面 | 正文），我的东西都在右栏检查器里；正文一行约 32 个汉字。 */
+.manager-page.is-reading .notes__head,
+.manager-page.is-reading [data-note-grid],
+.manager-page.is-reading [data-notes-foot] { display: none; }
+.readview { display: grid; gap: var(--space-md); }
+.readview__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.readview__back { margin-left: calc(var(--space-xs) * -1); }
+.readview__index { margin: 0; color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); font-variant-numeric: tabular-nums; }
+.readview__sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-xl);
+  align-items: start;
+  padding: var(--space-lg);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+.readview__sheet--nocover { grid-template-columns: minmax(0, 1fr); }
+.readview__sheet--nocover .readview__media { display: none; }
+.readview__media { position: sticky; top: var(--space-lg); }
+.readview__cover { display: block; width: 100%; aspect-ratio: 3 / 4; max-height: calc(100vh - 220px); object-fit: cover; border-radius: var(--radius-card); background: var(--color-paper-3); }
+.readview__text { min-width: 0; max-width: 34em; }
+.readview__head { display: flex; align-items: center; gap: var(--space-md); }
+.readview__tile { display: grid; flex-shrink: 0; place-items: center; width: 3.5rem; aspect-ratio: 1; border-radius: var(--radius-row); background: var(--color-accent-soft); color: var(--color-accent); font: 600 var(--text-lg)/1 var(--font-display); }
+.readview__title { margin: 0; color: var(--color-ink); font: 600 var(--text-2xl)/1.3 var(--font-display); overflow-wrap: anywhere; }
+.readview__title:focus { outline: none; }
+.readview__byline { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-sm) 0 0; }
+.readview__owner { color: var(--color-ink); font: 500 var(--text-sm)/1.4 var(--font-body); }
+.readview__meta { color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); }
+.readview__body { margin: var(--space-lg) 0 0; color: var(--color-ink); font: 400 var(--text-md)/1.85 var(--font-body); white-space: pre-line; overflow-wrap: anywhere; }
+.readview__body--missing { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-row); background: var(--color-paper-2); color: var(--color-muted); }
+.readview__tags { margin-top: var(--space-md); }
+.readview__stats { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); margin: var(--space-xs) 0 0; color: var(--color-muted); font: 400 var(--text-xs)/1.5 var(--font-body); font-variant-numeric: tabular-nums; }
+.readview__pager { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-md); }
+.readview__page { justify-self: start; max-width: 100%; gap: var(--space-xs); }
+.readview__page--next { justify-self: end; }
+.readview__page:disabled { opacity: 1; border-style: dashed; color: var(--color-muted); background: var(--color-paper-2); cursor: not-allowed; }
+.readview__pagelabel { flex-shrink: 0; color: var(--color-muted); }
+.readview__pagetitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.readview__keys { margin: 0; color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-body); white-space: nowrap; }
+.readview__keys kbd { padding: 0 var(--space-2xs); border: 1px solid var(--color-rule-strong); border-radius: var(--space-2xs); font: inherit; }
+/* 1280 一档：封面变窄但仍在左边，正文留在首屏；中间栏再窄才上下叠 */
+@media (max-width: 85rem) {
+  .readview__sheet { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-lg); padding: var(--space-md); }
+  .readview__title { font-size: var(--text-xl); }
+}
+@media (max-width: 68.75rem) {
+  .readview__sheet { grid-template-columns: minmax(0, 1fr); }
+  .readview__media { position: static; max-width: 20rem; }
+}
+@media (max-width: 47.5rem) {
+  .readview__pager { grid-template-columns: minmax(0, 1fr); }
+  .readview__keys { display: none; }
+  .readview__page, .readview__page--next { justify-self: stretch; }
+}
+
+/* 正在读的时候，检查器里的「阅读」没有意义：藏起来，「打开原页」独占那一行 */
+.manager-page.is-reading [data-insp-read] { display: none; }
+/* 树头：标题不折行，计数在它后面换行 */
+.manager-page .navigator__head { flex-wrap: wrap; }
+.manager-page .navigator__title { white-space: nowrap; }
+

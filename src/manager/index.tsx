@@ -48,6 +48,9 @@ if (isExtension) {
         else if (directionId) store.getState().select({ kind: 'direction', id: directionId });
         else if (domainId) store.getState().select({ kind: 'domain', id: domainId });
       }
+      /* 直链打开就原地读（2026-11-28 阅读并轨）：?read=<id>，或侧边栏 / 归纳带来的旧 ?note=<id> —— 同一条路 */
+      const readParam = params.get('read') || noteParam;
+      if (readParam && board.notes[readParam]) store.getState().openRead(readParam);
       if (params.get('inbox') === '1') store.getState().setView('inbox');
     });
 

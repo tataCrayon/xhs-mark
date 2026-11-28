@@ -175,6 +175,20 @@ const lastBoard = (page) => page.evaluate(() => {
       window.__opened = opened;
       window.__activated = [];
       window.__windowFocused = [];
+      /* AI 任务包（2026-11-28）：拦下 Blob 下载，记下文件名与内容供断言 */
+      window.__downloads = [];
+      window.__downloadNames = [];
+      const origCreate = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (blob) => {
+        const url = origCreate(blob);
+        try { blob.text().then(text => window.__downloads.push(text)).catch(() => {}); } catch { /* 旧内核没有 blob.text */ }
+        return url;
+      };
+      const origClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) window.__downloadNames.push(this.download);
+        return origClick.call(this);
+      };
       window.__titleWrites = [];
       window.__liveTabs = [
         { id: 11, title: '小红书 - 你的生活兴趣社区', url: 'https://www.xiaohongshu.com/explore/n1', windowId: 3 },
@@ -373,37 +387,45 @@ const lastBoard = (page) => page.evaluate(() => {
     record('检查器批注自动保存进 chrome.storage.local',
       !!afterInsp && afterInsp.notes.n1.annotation.includes('检查器里记一笔'), afterInsp ? afterInsp.notes.n1.annotation : 'no write');
 
-    const beforeClick = await page.evaluate(() => (window.__opened || []).length);
+    /* 2026-11-28 阅读并轨：Ctrl 点笔记卡不再开新页签，就在中栏原地读这一条 */
     await page.evaluate(() => {
       const card = document.querySelector('[data-note-grid] .rn-notecard[data-note-id="n1"]');
       card.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
     });
-    await page.waitForFunction(n => (window.__opened || []).length > n, { timeout: 5000 }, beforeClick);
-    const openedFromCard = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
-    record('Ctrl 点笔记卡 → 在插件内打开阅读器（reader.html?note=n1）',
-      /reader\/reader\.html\?note=n1$/.test(openedFromCard), openedFromCard);
+    await page.waitForFunction(() =>
+      ((document.querySelector('[data-read-title]') || {}).textContent || '').includes('安静的蓝调色'), { timeout: 5000 });
+    record('Ctrl 点笔记卡 → 中栏原地读这一条（地址栏 ?read=n1，不新开页签）',
+      await page.evaluate(() => location.search.includes('read=n1') && (window.__opened || []).length === 0), '');
 
     /* 点树上的账号 → 检查器回到账号卡 */
     await page.evaluate(() => document.querySelector('[data-insp-delete]') && document.querySelector('.rn-inspnote__back').click());
     await page.waitForFunction(() => !document.querySelector('[data-note-inspector]') && !!document.querySelector('[data-account-panel]'), { timeout: 5000 });
     record('「回到账号」让检查器回到账号卡', true);
 
-    /* 树里的笔记行、最近收藏、账号卡下的清单走同一条路 */
-    const beforeTree = await page.evaluate(() => (window.__opened || []).length);
+    /* 2026-11-28 阅读并轨：树里的笔记行、最近收藏、账号卡下的清单走同一条路 —— 中栏原地读 */
     await page.evaluate(() => { document.querySelector('.rn-tree [data-note-id="n2"]').click(); });
-    await page.waitForFunction(n => (window.__opened || []).length > n, { timeout: 5000 }, beforeTree);
-    const openedFromTree = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
-    const beforeRecents = await page.evaluate(() => (window.__opened || []).length);
+    await page.waitForFunction(() =>
+      ((document.querySelector('[data-read-title]') || {}).textContent || '').includes('素银叠戴'), { timeout: 5000 });
+    const fromTree = await page.evaluate(() => ({
+      title: (document.querySelector('[data-read-title]') || {}).textContent || '',
+      insp: (document.querySelector('[data-insp-title]') || {}).textContent || '',
+      url: location.search
+    }));
     await page.evaluate(() => { document.querySelector('.rn-recents [data-open-note]').click(); });
-    await page.waitForFunction(n => (window.__opened || []).length > n, { timeout: 5000 }, beforeRecents);
-    const openedFromRecents = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
-    record('树里的笔记行 / 最近收藏也直接翻开阅读器',
-      /reader\/reader\.html\?note=n2$/.test(openedFromTree) &&
-      /reader\/reader\.html\?note=/.test(openedFromRecents),
-      `${openedFromTree} | ${openedFromRecents}`);
-    /* 点笔记不会把中栏换成「笔记详情」：账号卡留在原位 */
-    record('点笔记不会把账号卡挤掉（阅读器另开一页，管理页原样留着）',
-      await page.evaluate(() => !!document.querySelector('[data-account-panel]')), '');
+    await page.waitForFunction(() =>
+      ((document.querySelector('[data-read-title]') || {}).textContent || '').length > 0, { timeout: 5000 });
+    const fromRecents = await page.evaluate(() => ({
+      title: (document.querySelector('[data-read-title]') || {}).textContent || '',
+      url: location.search
+    }));
+    record('树里的笔记行 / 最近收藏都在中栏原地读，右栏检查器跟着切',
+      fromTree.title.includes('素银叠戴') && fromTree.insp.includes('素银叠戴') &&
+      fromTree.url.includes('read=n2') && fromRecents.title.length > 0 && fromRecents.url.includes('read='),
+      `${fromTree.title} | ${fromRecents.title}`);
+    /* 原地读换掉了中栏的网格；检查器切到这一条（批注 / 标签 / 页签 / 归档删除都在那边） */
+    record('读着的时候：中栏是原文，检查器是这一条的整理面',
+      await page.evaluate(() => !!document.querySelector('[data-note-inspector]') &&
+        !!document.querySelector('[data-readview]')), '');
 
     /* 搜索收窄 */
     /* 2026-11-23：headless 里 page.type 会把中文倒序打成「玉白」（测试环境问题，不是界面问题）。
@@ -449,16 +471,18 @@ const lastBoard = (page) => page.evaluate(() => {
       const card = document.querySelector('[data-note-grid] .rn-notecard[data-note-id="n2"]');
       card.querySelector('[data-card-reader]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    await page.waitForFunction(() => (window.__opened || []).length > 0, { timeout: 5000 });
-    const openedReader = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
+    await page.waitForFunction(() =>
+      ((document.querySelector('[data-read-title]') || {}).textContent || '').includes('素银叠戴'), { timeout: 5000 });
+    const openedReader = await page.evaluate(() =>
+      (document.querySelector('[data-read-title]') || {}).textContent || '');
     await page.evaluate(() => {
       const card = document.querySelector('[data-note-grid] .rn-notecard[data-note-id="n3"]');
       card.querySelector('[data-card-original]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    await page.waitForFunction(() => (window.__opened || []).length > 1, { timeout: 5000 });
+    await page.waitForFunction(() => (window.__opened || []).length > 0, { timeout: 5000 });
     const openedOriginal = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
-    record('卡片「阅读」进插件内阅读器、「原页」开原地址（且不触发表层选中）',
-      /reader\/reader\.html\?note=n2$/.test(openedReader) &&
+    record('卡片「阅读」原地读这一条、「原页」开原地址（且不触发表层选中）',
+      openedReader.includes('素银叠戴') &&
       openedOriginal === 'https://www.xiaohongshu.com/explore/n3' &&
       !(await page.evaluate(() => document.querySelectorAll('.rn-tree .rn-node--note.is-selected').length > 1)) &&
       (await page.evaluate(() => document.querySelectorAll('[data-note-grid] .rn-notecard').length)) === 4,
@@ -514,31 +538,84 @@ const lastBoard = (page) => page.evaluate(() => {
       media.gridCovers >= 2 && media.treeThumbs >= 2 && media.recentsThumbs >= 1,
       JSON.stringify(media));
 
-    /* 账号卡：主页资料 + 「在插件内打开主页」真的开 reader.html?account=<id> */
+    /* 账号卡：主页资料 + 真实头像。2026-11-28 阅读并轨后账号详情就在这一栏，
+       原型账号卡没有的「在插件内打开主页」随之退场，只留「原主页」。 */
     await page.evaluate(() => { document.querySelector('[data-select="account"]').click(); });
-    await page.waitForFunction(() => document.querySelector('[data-account-profile]'), { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector('[data-account-profile-meta]'), { timeout: 5000 });
     const profileBits = await page.evaluate(() => ({
       meta: (document.querySelector('[data-account-profile-meta]') || {}).textContent || '',
       bio: (document.querySelector('[data-account-bio]') || {}).textContent || '',
-      avatar: !!document.querySelector('[data-account-panel] img.rn-avatar')
+      avatar: !!document.querySelector('[data-account-panel] img.rn-avatar'),
+      profileBtn: !!document.querySelector('[data-account-profile]'),
+      originalBtn: (document.querySelector('[data-account-profile-original]') || {}).textContent || ''
     }));
-    const beforeProfile = await page.evaluate(() => (window.__opened || []).length);
-    await page.click('[data-account-profile]');
-    await page.waitForFunction(n => (window.__opened || []).length > n, { timeout: 5000 }, beforeProfile);
-    const openedProfile = await page.evaluate(() => window.__opened[window.__opened.length - 1]);
-    record('账号卡用真实头像 + 显示主页资料，并能「在插件内打开主页」',
+    record('账号卡用真实头像 + 显示主页资料；没有「在插件内打开主页」，原主页按钮还在',
       profileBits.avatar && profileBits.meta.includes('huapu0826') && profileBits.bio.includes('天然石') &&
-      /reader\/reader\.html\?account=a1$/.test(openedProfile),
-      `${profileBits.meta.trim()} | ${openedProfile}`);
+      !profileBits.profileBtn && profileBits.originalBtn.includes('原主页'),
+      JSON.stringify(profileBits));
 
-    /* 阅读器才是「笔记详情」：管理页不再有独立详情面板，点笔记直接翻到那边 */
+    /* 2026-11-28 并轨后的分工：原文在中栏 readview，我的东西在右栏检查器，data-open-note 留在各入口 */
     const readerHandoff = await page.evaluate(() => ({
       openNoteHooks: document.querySelectorAll('[data-open-note]').length,
-      panels: document.querySelectorAll('[data-note-panel]').length
+      panels: document.querySelectorAll('[data-note-panel]').length,
+      readviewOpen: !!document.querySelector('[data-readview]') &&
+        document.querySelector('[data-readview]').offsetParent !== null
     }));
-    record('管理页把「笔记详情」整块交给阅读器（data-open-note 留在各入口）',
-      readerHandoff.openNoteHooks >= 4 && readerHandoff.panels === 0,
+    record('笔记的详情分两半：中栏 readview 读原文，检查器改批注 / 标签 / 归档删除',
+      readerHandoff.openNoteHooks >= 4 && readerHandoff.panels === 0 && !readerHandoff.readviewOpen,
       JSON.stringify(readerHandoff));
+
+    /* ---- AI 任务包（2026-11-28）：数据菜单 → 弹窗 → 预设 → 下载两个文件交给用户的 AI 工具 ---- */
+    await page.evaluate(() => { document.querySelector('[data-data-menu]').click(); });
+    await page.waitForFunction(() => !!document.querySelector('[data-aitask-open]'), { timeout: 5000 });
+    await page.click('[data-aitask-open]');
+    await page.waitForFunction(() => !!document.querySelector('[data-aitask-form]'), { timeout: 5000 });
+    const aitaskDlg = await page.evaluate(() => ({
+      presets: document.querySelectorAll('[data-aitask-presets] .rn-chip').length,
+      disabled: document.querySelector('[data-aitask-download]').disabled,
+      note: (document.querySelector('[data-aitask-note]') || {}).textContent || ''
+    }));
+    record('AI 任务弹窗：数据菜单进来，4 个预设起点，没写任务时下载锁着，说明里写明扩展自己不做 AI',
+      aitaskDlg.presets === 4 && aitaskDlg.disabled && aitaskDlg.note.includes('不做 AI'), JSON.stringify(aitaskDlg));
+    await page.evaluate(() => { document.querySelector('[data-aitask-preset="重新分类"]').click(); });
+    const aitaskPreset = await page.evaluate(() => ({
+      task: document.querySelector('[data-aitask-task]').value,
+      enabled: !document.querySelector('[data-aitask-download]').disabled
+    }));
+    record('预设点一下填进任务框并解锁下载',
+      aitaskPreset.task.includes('重新分到更合适的领域') && aitaskPreset.enabled, aitaskPreset.task.slice(0, 20));
+    await page.evaluate(() => {
+      const ta = document.querySelector('[data-aitask-task]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, '');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const aitaskLocked = await page.evaluate(() => document.querySelector('[data-aitask-download]').disabled);
+    await page.evaluate(() => {
+      const ta = document.querySelector('[data-aitask-task]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, '给常看的账号起标签');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.click('[data-aitask-download]');
+    await page.waitForFunction(() => (window.__downloadNames || []).length >= 2, { timeout: 5000 });
+    /* blob.text() 是异步的：内容进 __downloads 会比文件名晚一拍 */
+    await page.waitForFunction(() => (window.__downloads || []).length >= 2, { timeout: 5000 });
+    const aitaskDl = await page.evaluate(() => ({
+      names: window.__downloadNames,
+      md: window.__downloads.find(t => t.includes('## 本次任务')) || '',
+      json: window.__downloads.find(t => t.trim().startsWith('{')) || ''
+    }));
+    record('下载任务包：技能 .md + 数据 .json 两个文件，任务原文嵌进「本次任务」',
+      /红笺-AI任务-\d{4}-\d{2}-\d{2}\.md/.test(aitaskDl.names[0]) &&
+      /红笺-数据-\d{4}-\d{2}-\d{2}\.json/.test(aitaskDl.names[1]) &&
+      aitaskDl.md.includes('给常看的账号起标签') && aitaskDl.md.includes('## 本次任务') &&
+      aitaskDl.md.includes('不应该去访问任何网站'), JSON.stringify(aitaskDl.names));
+    const aitaskBoard = JSON.parse(aitaskDl.json);
+    record('数据快照就是当前树（version 1、4 篇笔记、17 个挂载点不丢）',
+      aitaskBoard.version === 1 && Object.keys(aitaskBoard.notes).length === 4 &&
+      aitaskBoard.domains[0].directions[0].accounts[0].noteIds.length === 3, '');
+    record('下载后弹窗收起', await page.evaluate(() => !document.querySelector('[data-aitask-form]')), '');
 
     /* LRU 底栏 */
     const lru = await page.evaluate(() => {
@@ -1055,6 +1132,15 @@ const lastBoard = (page) => page.evaluate(() => {
       window.__confirmMessages = [];
       window.confirm = (msg) => { window.__confirmMessages.push(msg); return true; };
     });
+    /* v0.7：清空收在「数据」菜单最后一项（标红），先打开菜单再点 */
+    await page.evaluate(() => { document.querySelector('[data-data-menu]').click(); });
+    await page.waitForFunction(() => !!document.querySelector('[data-reset-all]'), { timeout: 5000 });
+    const menuOrder = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('.rn-mgr-menu__item')];
+      return { last: items[items.length - 1].hasAttribute('data-reset-all'), danger: items[items.length - 1].className.includes('--danger'),
+        topbarDanger: [...document.querySelectorAll('.rn-mgr-top > button')].some(b => /清空/.test(b.textContent)) };
+    });
+    record('数据菜单：清空排最后且标红，顶栏不再直接摆清空', menuOrder.last && menuOrder.danger && !menuOrder.topbarDanger, JSON.stringify(menuOrder));
     await page.evaluate(() => { document.querySelector('[data-reset-all]').click(); });
     await page.waitForFunction(() => {
       const count = document.querySelector('.rn-count');

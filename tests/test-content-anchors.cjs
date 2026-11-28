@@ -494,7 +494,8 @@ async function openPage(browser, html, fields, urlPath, title) {
       return {
         text: inline.textContent.trim(), iTop: Math.round(i.top),
         tTop: Math.round(t.top), tBottom: Math.round(t.bottom),
-        position: getComputedStyle(inline).position,
+        // 浮层兜底时整行（.rn-inline-float）是 fixed，按钮在行里排：看按钮本身或它所在那一行
+        position: getComputedStyle(inline.closest('.rn-inline-float') || inline).position,
         embedHost: !!document.getElementById('rednote-inline-root')
       };
     })()`);

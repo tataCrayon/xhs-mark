@@ -1,4 +1,4 @@
-/* 红笺 · 本地下载与页面打开的小工具（管理页 / 阅读器共用）
+/* 红笺 · 本地下载与页面打开的小工具（管理页 / 侧边栏共用）
  * 导出走 Blob + a[download]，导入走 FileReader —— 都不发请求（R5）。
  */
 
@@ -110,28 +110,5 @@ export async function openOrFocusOriginal(href: string, tabId: number | null): P
     return 'created';
   } catch {
     return 'none';
-  }
-}
-
-/** 原型阅读器左上角那个「返回」：阅读器是管理页另开的一个页签，关掉它就是回到管理页。
- *  自己关不掉（file:// 预览、测试桩里没有 getCurrent）就退回管理页，不装作关过。 */
-export function backToManager(): void {
-  const c = (globalThis as unknown as {
-    chrome?: {
-      tabs?: { getCurrent?: () => Promise<{ id?: number } | undefined>; remove?: (tabId: number) => Promise<void> };
-      runtime?: { getURL: (path: string) => string };
-    };
-  }).chrome;
-  const fallback = (): void => { void goManager(); };
-  const getCurrent = c?.tabs?.getCurrent;
-  const remove = c?.tabs?.remove;
-  if (!getCurrent || !remove) { fallback(); return; }
-  try {
-    void getCurrent().then(tab => {
-      if (tab && typeof tab.id === 'number') return remove(tab.id);
-      fallback();
-    }).catch(fallback);
-  } catch {
-    fallback();
   }
 }

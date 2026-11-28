@@ -870,7 +870,6 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
   .topbar { flex-wrap: wrap; padding: var(--space-xs) var(--space-sm); gap: var(--space-xs); }
   .search { order: -1; flex: 1 1 100%; }
   .crumb { order: 3; flex: 1 1 100%; }
-  .reader__pager { flex-direction: column; align-items: stretch; }
   .rail { flex-wrap: wrap; }
   .rail__meter { flex-basis: 100%; order: 3; }
 }
@@ -1063,101 +1062,7 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 
 .notecard:hover .notecard__cover { box-shadow: inset 0 0 0 1px var(--color-ink-3); }
 
-/* ==========================================================================
-   22. Reader, the in-plugin page
-   ========================================================================== */
-
-.crumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs);
-  color: var(--color-muted);
-  font: 400 var(--text-sm)/1.5 var(--font-body);
-}
-.crumb a { color: var(--color-muted); text-decoration: none; }
-.crumb a:hover { color: var(--color-ink); text-decoration: underline; }
-.crumb__sep { color: var(--color-rule-strong); }
-
-.reader {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--gap-columns);
-  align-items: start;
-  max-width: var(--container);
-  margin-inline: auto;
-  padding: var(--space-lg) var(--gutter) var(--space-2xl);
-}
-
-.reader__note {
-  display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
-  gap: var(--gap-columns);
-  align-items: start;
-  min-width: 0;
-  padding: var(--space-lg);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-panel);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-card);
-}
-.reader__cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-card); background: var(--color-paper-3); }
-.reader__text { min-width: 0; }
-.reader__title {
-  margin: 0;
-  font: 600 var(--text-3xl)/1.25 var(--font-display);
-  color: var(--color-ink);
-  letter-spacing: var(--tracking-display);
-  text-wrap: balance;
-}
-.reader__byline { display: flex; align-items: center; gap: var(--space-xs); margin-top: var(--space-md); }
-.reader__byline b { font: 500 var(--text-md)/1 var(--font-body); color: var(--color-ink); }
-.reader__body {
-  margin-top: var(--space-md);
-  max-width: 45ch;
-  color: var(--color-ink-2);
-  font: 400 var(--text-lg)/1.85 var(--font-body);
-  white-space: pre-line;
-}
-.reader__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-lg);
-  margin-top: var(--space-lg);
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--color-rule);
-}
-.reader__action { color: var(--color-ink-2); font: 500 var(--text-md)/1 var(--font-body); font-variant-numeric: tabular-nums; }
-.reader__pager {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-md);
-  margin-top: var(--space-lg);
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--color-rule);
-}
-.reader__side h2 + * { margin-top: 0; }
-.reader__side .block__head { margin-top: var(--space-lg); }
-.reader__side {
-  position: sticky;
-  top: var(--space-lg);
-  min-width: 0;
-  padding: var(--space-lg);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-panel);
-  background: var(--color-paper-2);
-}
-
-@media (max-width: 60rem) {
-  .reader { grid-template-columns: minmax(0, 1fr); }
-  .reader__side { position: static; }
-}
-
-@media (max-width: 60rem) {
-  .reader__note { grid-template-columns: minmax(0, 1fr); }
-  .reader__cover { max-width: 420px; }
-}
+/* 22. 阅读视图已并进管理页中间栏（screens/manager.css「阅读视图」），独立阅读页的样式已删除 */
 
 /* ==========================================================================
    23. Three-column workbench
@@ -1816,6 +1721,47 @@ select.input { min-height: 36px; padding: 0 var(--space-sm); border-radius: var(
 }
 
 .toast--done { background: var(--color-success); color: var(--color-on-success); }
+
+/* 浮层的定位只有这一份（2026-11-28 收尾）：真的浮出的批量条挂 .bulkbar--float，
+   规格台里的样品不挂，留在文档流里；菜单浮出用 .menu--float；Toast 宿主按类名定位。 */
+.menu--float { position: fixed; z-index: var(--z-dropdown); }
+
+.bulkbar--float {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-lg);
+  z-index: var(--z-sticky);
+  transform: translateX(-50%);
+  max-width: calc(100vw - var(--space-lg) * 2);
+}
+
+.toasts {
+  position: fixed;
+  right: var(--space-lg);
+  bottom: var(--space-lg);
+  z-index: var(--z-toast);
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: end;
+  max-width: min(440px, calc(100vw - var(--space-lg) * 2));
+  pointer-events: none;
+}
+.toasts .toast { pointer-events: auto; box-shadow: var(--shadow-bulk); }
+
+.toast__action {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--space-2xs);
+  background: transparent;
+  color: inherit;
+  font: 600 var(--text-sm)/1 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.toast__action:hover { background: var(--color-on-ink-soft); }
+.toast__action:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; }
 
 /* ==========================================================================
    28. Sheet layout for the component pages

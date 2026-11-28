@@ -304,7 +304,6 @@ export function App(props: AppProps): React.ReactElement {
       className={`rn-inline${inlineFlow ? ' rn-inline--flow' : ''}${saved ? ' rn-inline--done' : ''}`}
       type="button"
       data-inline-anchor={isProfile ? 'profile' : 'note'}
-      style={inlineAnchorStyle(0)}
       aria-label={saved ? '已收进红笺' : isProfile ? '把这个账号收进红笺' : '把这条笔记收进红笺'}
       onClick={() => { if (saved) { setToast(isProfile ? '这个账号已经在红笺里了' : '这条已经在红笺里了'); return; } setMode('note'); setStep(accountSaved ? 'note' : 'account'); setOpen(true); }}
     >
@@ -320,7 +319,6 @@ export function App(props: AppProps): React.ReactElement {
       className={`rn-inline rn-inline--account${inlineFlow ? ' rn-inline--flow' : ''}${accountSaved ? ' rn-inline--done' : ''}`}
       type="button"
       data-inline-anchor="account"
-      style={inlineAnchorStyle(112)}
       aria-label={accountSaved ? '这个账号已收进红笺' : `把「${identity.nickname}」这个账号收进红笺`}
       onClick={() => {
         if (accountSaved) { setToast('这个账号已经在红笺里了'); return; }
@@ -347,7 +345,13 @@ export function App(props: AppProps): React.ReactElement {
       {inlineFlow && props.inlineTarget && ReactDOM.createPortal(
         <span className="rn-inline-slot">{inlineEntries}</span>, props.inlineTarget)}
       {/* 浮层兜底：那一行放不下 / 压根没有平台按钮时，按坐标贴在「关注」旁边 */}
-      {!inlineFlow && inlineRect && inlineEntries}
+      {/* 浮层兜底：两颗按钮放进同一行定位，间距由排版给，不再按猜的按钮宽度（112px）各自定位 ——
+          「已收进红笺」比「收进红笺」宽，猜宽度会让两颗药丸贴在一起 */}
+      {!inlineFlow && inlineRect && (
+        <span className={`rn-inline-float rn-inline-float--${inlineRect.side}`} style={inlineAnchorStyle(0)}>
+          {inlineEntries}
+        </span>
+      )}
 
       <button
         className={`rn-fab${saved ? ' rn-fab--done' : ''}`}
@@ -551,14 +555,6 @@ export function App(props: AppProps): React.ReactElement {
                           </div>
                           <p className="rn-section__hint">标签挂在这个号上，它以后的每条笔记都带着。</p>
                         </div>
-                        <div className="rn-step__done">
-                          <button className="rn-btn rn-btn--quiet" type="button" data-account-only
-                            disabled={busy || accountSaved || !accountName.trim()}
-                            onClick={() => { void saveAccountOnly(); }}>
-                            {accountSaved ? '这个号已收好' : '只收这个号'}
-                          </button>
-                          <p className="rn-section__hint">按这个，第 2 步就不填了，只把这个号收进领域。</p>
-                        </div>
                       </>
                     )}
                   </div>
@@ -619,12 +615,6 @@ export function App(props: AppProps): React.ReactElement {
                           onChange={e => setTagDraft(e.target.value)}
                           onKeyDown={e => { if (e.key === 'Enter' && tagDraft.trim()) { e.preventDefault(); addNoteTag(); } }} />
                       </div>
-                    </div>
-                    <div className="rn-lockpath">
-                      <p className="rn-lockpath__label">归到</p>
-                      <p className="rn-lockpath__path" data-note-path>{notePath}</p>
-                      <p className="rn-section__hint">只能归在这个号下面。号或方向不对，
-                        <button className="rn-lockpath__back" type="button" onClick={() => goStep('account')}>回第 1 步改</button></p>
                     </div>
                     <div className="rn-signature">
                       <p className="rn-signature__label">收藏后这个标签页显示</p>
@@ -799,14 +789,34 @@ export function App(props: AppProps): React.ReactElement {
           )}
           {error && <div className="rn-capture__alert"><p className="rn-notice" role="alert">{error}</p></div>}
           {twoStep ? (
-            <div className="rn-capture__foot">
-              <button className="rn-btn rn-btn--quiet" type="button" data-step-prev
-                disabled={step === 'account'} onClick={() => goStep('account')}>上一步</button>
-              <button className="rn-btn rn-btn--quiet" type="button" data-step-next
-                disabled={step === 'note' || !ready || !accountName.trim()} onClick={() => goStep('note')}>下一步</button>
-              <button className="rn-btn" type="button" data-capture-confirm disabled={!canSave} onClick={submit}>
-                {busy ? '正在收…' : '归纳收藏'}
-              </button>
+            /* 每一步只有一个实心主按钮，固定在右下；次要在左（DESIGN-SYSTEM §2）
+               第 1 步  [只收这个号]                         [下一步 ›]
+               第 2 步  [‹ 上一步]  归到 方向 / 这个号        [收进红笺] */
+            <div className="rn-capture__foot rn-capture__foot--steps">
+              {step === 'account' ? (
+                <>
+                  <button className="rn-btn rn-btn--quiet" type="button" data-account-only
+                    title="第 2 步就不填了，只把这个号收进方向"
+                    disabled={busy || accountSaved || !accountName.trim()}
+                    onClick={() => { void saveAccountOnly(); }}>
+                    {accountSaved ? '这个号已收好' : '只收这个号'}
+                  </button>
+                  <span className="rn-spacer" />
+                  <button className="rn-btn" type="button" data-step-next
+                    title={!ready ? '认出作者之后才能继续' : !accountName.trim() ? '先填上账号名' : ''}
+                    disabled={!ready || !accountName.trim()} onClick={() => goStep('note')}>下一步 ›</button>
+                </>
+              ) : (
+                <>
+                  <button className="rn-btn rn-btn--text" type="button" data-step-prev
+                    onClick={() => goStep('account')}>‹ 上一步</button>
+                  <span className="rn-capture__dest" data-capture-dest title="笔记只能归在这个号下面；要换方向或换号，点「上一步」">归到 <b data-note-path>{notePath}</b></span>
+                  <span className="rn-spacer" />
+                  <button className="rn-btn" type="button" data-capture-confirm disabled={!canSave} onClick={submit}>
+                    {busy ? '正在收…' : '收进红笺'}
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <div className="rn-capture__foot">

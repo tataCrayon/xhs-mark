@@ -528,11 +528,9 @@
 .panel .toast__action:hover { background: var(--color-on-ink-soft); }
 .panel .toast__action:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 1px; }
 
-/* ---------- 9. 浮层菜单与对话框（本屏用到的部分） ---------- */
+/* ---------- 9. 浮层菜单与对话框（本屏用到的部分） ----------
+   .menu--float 的定位在 app.css；[hidden] 由 base.css 全局兜底。 */
 
-.page--panel .menu--float { position: fixed; z-index: var(--z-dropdown); min-width: 196px; }
-.page--panel .menu--float[hidden] { display: none; }
-.page--panel .menu__item[hidden], .page--panel .menu__sep[hidden] { display: none; }
 .page--panel .menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
 .page--panel .menu__label { margin: 0; padding: var(--space-2xs) var(--space-sm) 0; color: var(--color-muted); font: 400 var(--text-xs)/1.8 var(--font-body); }
 .page--panel .menu__item[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--color-accent); }

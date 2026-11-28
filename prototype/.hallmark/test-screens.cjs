@@ -142,137 +142,70 @@ function check(name, ok, detail) {
   }));
   check('侧边栏：选中笔记时底部条跟着换', editor.title === editor.row && Boolean(editor.row), editor);
 
-  /* ================= 阅读器 ================= */
-  { // 块作用域：阅读器的局部变量不和其他屏的同名变量打架
-  await go('reader.html');
-  const firstTitle = await text('.reader__title');
-  await click('[data-reader-next]');
-  const next = await page.evaluate(() => ({
-    title: document.querySelector('.reader__title').textContent,
-    prev: document.querySelector('[data-reader-prev]').textContent,
-    crumb: document.querySelector('.crumb').textContent
+  /* ================= 阅读（2026-11-28 起在管理页中间栏原地读，不再是单独一页） ================= */
+  { // 块作用域：阅读的局部变量不和其他屏的同名变量打架
+  await go('manager.html');
+  await click('.node--note[data-note-id="n1"]');
+  const opened = await page.evaluate(() => ({
+    reading: document.body.classList.contains('is-reading'),
+    gridHidden: getComputedStyle(document.querySelector('[data-note-grid]')).display === 'none',
+    title: document.querySelector('[data-read-title]').textContent,
+    body: document.querySelector('[data-read-body]').textContent,
+    index: document.querySelector('[data-read-index]').textContent,
+    url: location.search,
+    treeStays: document.querySelector('.workbench__tree').getBoundingClientRect().width > 200,
+    inspNote: !document.querySelector('[data-note-inspector]').hidden,
+    inspTitle: document.querySelector('[data-insp-title]').textContent,
+    readBtnHidden: getComputedStyle(document.querySelector('[data-insp-read]')).display === 'none'
   }));
-  check('阅读器：下一篇真的换了内容', next.title !== firstTitle && next.title.length > 0 && next.crumb.includes(next.title), { firstTitle, next });
-  check('阅读器：翻到最后一篇，下一篇说清楚为什么点不了', await page.evaluate(() => {
-    const button = document.querySelector('[data-reader-next]');
-    return button.disabled && button.textContent.includes('已是最后一篇');
+  check('阅读：点树上的笔记，中间栏原地换成原文，树和右栏都还在',
+    opened.reading && opened.gridHidden && opened.title.includes('安静的蓝调色') && opened.body.includes('雾蓝色')
+    && opened.treeStays && opened.url === '?read=n1', opened);
+  check('阅读：右栏同时切到这条笔记（批注 / 标签在那里改），「阅读」按钮藏起来',
+    opened.inspNote && opened.inspTitle.includes('安静的蓝调色') && opened.readBtnHidden, opened);
+  const solidWhileReading = await page.evaluate(() => [...document.querySelectorAll('.btn')]
+    .filter(n => n.offsetParent && !/btn--(quiet|text|danger|danger-text)/.test(n.className)).map(n => n.textContent.trim()));
+  check('阅读：整屏只有一个实心按钮（右栏的「打开原页」）', solidWhileReading.length === 1 && solidWhileReading[0] === '打开原页', solidWhileReading);
+  check('阅读：第一篇时「上一篇」说清楚为什么点不了', await page.evaluate(() => {
+    const button = document.querySelector('[data-read-prev]');
+    return button.disabled && button.textContent.includes('已是第一篇');
   }), '');
-  await page.keyboard.press('ArrowLeft');
-  check('阅读器：← 回到上一篇', (await text('.reader__title')) === firstTitle, await text('.reader__title'));
 
-  // DESIGN-SYSTEM §2/§7：一屏只有一个实心主按钮；只有一个返回；没有「换到别的位置」和第二个「去管理页」
-  const chrome = await page.evaluate(() => {
-    const visible = node => node.offsetParent !== null;
-    const solid = [...document.querySelectorAll('.btn')].filter(visible)
-      .filter(node => !/btn--(quiet|text|danger|danger-text|done|brand)/.test(node.className));
-    const buttons = [...document.querySelectorAll('button, a')].filter(visible).map(node => node.textContent.trim());
-    return {
-      solid: solid.map(node => node.textContent.trim()),
-      selects: document.querySelectorAll('select').length,
-      back: buttons.filter(label => /返回/.test(label)).length,
-      manager: buttons.filter(label => /^(去)?管理页$/.test(label)).length,
-      move: document.body.textContent.includes('换到别的位置'),
-      save: buttons.filter(label => /存批注|写回标签页|聚焦这个标签页/.test(label)).length,
-      crumbLinks: [...document.querySelectorAll('[data-crumb] [data-go]')].map(node => node.dataset.go)
-    };
-  });
-  check('阅读器：只有一个实心按钮「打开原页」', chrome.solid.length === 1 && chrome.solid[0] === '打开原页', chrome.solid);
-  check('阅读器：一个返回、没有移动下拉、没有第二个管理页出口', chrome.back === 1 && chrome.selects === 0 && chrome.manager === 0 && !chrome.move && chrome.save === 0, chrome);
-  check('阅读器：面包屑三级都能点并带定位目标', chrome.crumbLinks.length === 3 && chrome.crumbLinks.every(Boolean), chrome.crumbLinks);
-
-  // 批注自动保存：停手 600ms 就存，状态一行「已存在本机」，翻走再翻回来还在
-  await page.focus('#reader-note');
-  await page.evaluate(() => { document.querySelector('#reader-note').value = ''; });
-  await page.keyboard.type('新写的批注');
-  const typing = await text('[data-note-state]');
-  await new Promise(resolve => setTimeout(resolve, 900));
-  const autosaved = await text('[data-note-state]');
-  check('阅读器：批注停手后自动保存', /正在存/.test(typing) && autosaved === '已存在本机', { typing, autosaved });
-  await page.evaluate(() => document.body.focus());
-  await click('[data-reader-next]');
-  await click('[data-reader-prev]');
-  check('阅读器：翻走再翻回来批注还在', await page.$eval('#reader-note', node => node.value) === '新写的批注', await page.$eval('#reader-note', node => node.value));
-
-  await page.evaluate(() => [...document.querySelectorAll('[data-note-chips] .chip')].find(node => node.dataset.chip === '配色参考').click());
-  const tagToggled = await page.evaluate(() => [...document.querySelectorAll('[data-note-chips] .chip')]
-    .find(node => node.dataset.chip === '配色参考').getAttribute('aria-pressed'));
-  check('阅读器：标签可取消', tagToggled === 'false', tagToggled);
-  const tagInput = await page.$eval('[data-tag-input]', node => ({ cls: node.className, h: node.getBoundingClientRect().height }));
-  await page.focus('[data-tag-input]');
-  await page.keyboard.type('耳环');
-  await page.keyboard.press('Enter');
-  const added = await page.evaluate(() => document.querySelector('[data-chip="耳环"]')?.getAttribute('aria-pressed'));
-  check('阅读器：标签用 32px 胶囊输入，回车加上', /chip-input/.test(tagInput.cls) && Math.round(tagInput.h) === 32 && added === 'true', { tagInput, added });
-
-  // 标签页：一行状态；标题被换掉时才出「改回红笺标题」
-  await click('[data-write-title]');
-  const fixed = await page.evaluate(() => ({
-    status: document.querySelector('[data-tab-status]').textContent,
-    button: document.querySelector('[data-write-title]').hidden
+  await page.keyboard.press('ArrowRight');
+  const paged = await page.evaluate(() => ({
+    title: document.querySelector('[data-read-title]').textContent,
+    index: document.querySelector('[data-read-index]').textContent,
+    inspTitle: document.querySelector('[data-insp-title]').textContent,
+    url: location.search
   }));
-  check('阅读器：改回红笺标题有回执，按钮随即收起', (await toasts()).includes('标签页') && fixed.button && /已是红笺标题/.test(fixed.status), fixed);
-  await go('reader.html?tab=closed');
-  const closed = await page.evaluate(() => ({
-    status: document.querySelector('[data-tab-status]').textContent,
-    button: document.querySelector('[data-write-title]').hidden
-  }));
-  check('阅读器：?tab=closed 显示「页签已关」且不给改标题', closed.status === '页签已关' && closed.button, closed);
-  await click('[data-open-original]');
-  check('阅读器：「打开原页」在页签关着时新开', (await toasts()).includes('新标签页'), await toasts());
+  check('阅读：→ 翻到下一篇，计数、右栏、地址一起跟着变',
+    paged.title.includes('素银叠戴') && paged.index.includes('第 2 /') && paged.inspTitle.includes('素银叠戴') && paged.url === '?read=n2', paged);
 
-  // 归档：可撤销，自动翻到下一条
-  await go('reader.html');
-  const beforeArchive = await text('.reader__title');
-  await click('[data-reader-archive]');
-  const archived = await page.evaluate(() => ({
-    title: document.querySelector('.reader__title').textContent,
-    toast: document.querySelector('[data-toasts]')?.textContent || ''
+  await page.keyboard.press('Escape');
+  const back = await page.evaluate(() => ({
+    reading: document.body.classList.contains('is-reading'),
+    gridShown: getComputedStyle(document.querySelector('[data-note-grid]')).display !== 'none',
+    focused: document.activeElement?.closest?.('.notecard')?.dataset.noteId || ''
   }));
-  check('阅读器：归档后自动到下一条并给「撤销」', archived.title !== beforeArchive && archived.toast.includes('已归档') && archived.toast.includes('撤销'), archived);
-  await page.evaluate(() => [...document.querySelectorAll('[data-toasts] .toast__action')].pop().click());
-  check('阅读器：撤销把归档的那条放回来', (await text('.reader__title')) === beforeArchive, await text('.reader__title'));
+  check('阅读：Esc 回到网格，焦点落回刚读的那张卡', !back.reading && back.gridShown && back.focused === 'n2', back);
 
-  // 删除：在最底下，先确认；取消什么都不发生
-  const order = await page.evaluate(() => {
-    const side = [...document.querySelectorAll('[data-reader-side] button:not([hidden])')].filter(node => node.offsetParent !== null);
-    return side[side.length - 1]?.dataset.readerDelete !== undefined;
-  });
-  check('阅读器：「删除这条」是侧栏最后一个控件', order, order);
-  await click('[data-reader-delete]');
-  const asking = await page.evaluate(() => ({
-    open: !document.querySelector('[data-delete-confirm]').hidden,
-    title: document.querySelector('.reader__title').textContent
-  }));
-  await click('[data-delete-cancel]');
-  const cancelled = await page.evaluate(() => document.querySelector('[data-delete-confirm]').hidden);
-  check('阅读器：删除先确认，取消不删', asking.open && asking.title === beforeArchive && cancelled, { asking, cancelled });
-  await click('[data-reader-delete]');
-  await click('[data-delete-confirm-go]');
-  const deleted = await page.evaluate(() => ({
-    title: document.querySelector('.reader__title').textContent,
-    toast: document.querySelector('[data-toasts]')?.textContent || ''
-  }));
-  check('阅读器：确认后删除并可撤销', deleted.title !== beforeArchive && deleted.toast.includes('已删除') && deleted.toast.includes('撤销'), deleted);
+  await page.evaluate(() => document.querySelector('.notecard[data-note-id="n3"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  check('阅读：双击卡片也进阅读', await page.evaluate(() => document.querySelector('[data-read-title]').textContent.includes('和田白玉')), '');
+  await click('[data-read-back]');
+  check('阅读：「回到 …」按钮回网格', await page.evaluate(() => !document.body.classList.contains('is-reading')), '');
 
-  // 一条不剩：不是死胡同
-  await go('reader.html');
-  for (let i = 0; i < 3; i += 1) await click('[data-reader-archive]');
-  const empty = await page.evaluate(() => ({
-    empty: !document.querySelector('[data-reader-empty]').hidden,
-    side: document.querySelector('[data-reader-side]').hidden,
-    back: document.querySelector('[data-empty-back]').textContent
+  await go('manager.html?read=n4');
+  const deep = await page.evaluate(() => ({
+    reading: document.body.classList.contains('is-reading'),
+    title: document.querySelector('[data-read-title]').textContent,
+    missing: document.querySelector('[data-read-body]').classList.contains('readview__body--missing') || document.querySelector('[data-read-body]').textContent.length > 0
   }));
-  check('阅读器：最后一条也归档后落到空状态并给回账号的路', empty.empty && empty.side && empty.back.includes('回到'), empty);
+  check('阅读：?read=<id> 深链直接打开那一条', deep.reading && deep.title.includes('蓝晶原矿') && deep.missing, deep);
 
-  // 没有封面：缩成色签，正文拿走宽度
-  await go('reader.html?cover=0');
-  const nocover = await page.evaluate(() => ({
-    tile: !document.querySelector('[data-note-tile]').hidden,
-    media: document.querySelector('.reader__media').offsetParent === null,
-    tileBox: Math.round(document.querySelector('[data-note-tile]').getBoundingClientRect().width)
-  }));
-  check('阅读器：?cover=0 时封面缩成小色签', nocover.tile && nocover.media && nocover.tileBox <= 64, nocover);
-  } // 阅读器块作用域结束
+  await go('reader.html?note=n2');
+  await page.waitForFunction(() => location.pathname.endsWith('manager.html'), { timeout: 4000 });
+  check('阅读：旧的 reader.html 链接转到管理页里读', await page.evaluate(() => location.search === '?read=n2' && document.body.classList.contains('is-reading')), '');
+  } // 阅读块作用域结束
 
   /* ================= 注入层 ================= */
   await go('inject.html');
