@@ -71,6 +71,9 @@ export interface SavedNote {
   domainName: string;
   directionName: string;
   annotation: string;
+  /** 划选的原文引用（「记个笔记」气泡的引文字段）：与批注分开存，
+   *  落库后还认得哪段是原文、哪段是我写的（原型 inject.html 是两个独立字段） */
+  quote?: string;
   tags: string[];
   starred?: boolean;       // 标识：星标 =「以后一定要回来」（可选；旧数据没有）
   /** 归档（原型右上角「归档」/ 多选条「归档」）：只是收起来，不是删除。
@@ -110,6 +113,8 @@ export interface CapturePayload {
   avatar: string;
   path: PathRef;
   annotation: string;
+  /** 划选的原文引用（「记个笔记」气泡）：与批注分开写进 SavedNote.quote */
+  quote?: string;
   tags: string[];
   starred?: boolean;       // 标识：星标（笔记收藏时可选带上）
   cover?: string;          // 封面图地址（页面当时已渲染的那张）

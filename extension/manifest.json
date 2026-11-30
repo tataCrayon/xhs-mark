@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "红笺",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA09udRLOl9bf1GsNrGvKpY+9MJuwXyzEfD3Yjnf7JBUnhlYbLADLZnaDPakdAgxDSvnowcyMFJv94Z1d3w2swIUDwkx4e6mY9Zqk/sXrhjwnZ1BH4DjqMrxra6RM15vvc+28BzWUr1PCX2aQJANLqhElxadd+M9MbFxazL75suiT9v9Nv+My/r3Q1KQy91loLU+IyYy2RJCsFOLFORRlagoL2dpQ/SRxBLpS/VkTPNOT4Cru4dywtpWrDZwJbmLitCgGPqgCDJD1apBiVj02uvQLwEczJ22z/NkUdMR9PJPgZ6equm/CRbuw8Sv/qPuz1BPL++CLtNhkZx6qD6oFSXwIDAQAB",
   "description": "把已经打开的小红书页面收进本机的一棵树，收藏时改写标签页标题。数据只存本机。",
   "minimum_chrome_version": "116",

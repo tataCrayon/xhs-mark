@@ -24,7 +24,19 @@ import {
   noteTitle, cleanHref, currentPage, noteCover, noteBody, notePostedAt, profileFacts,
   noteAnchorFor, profileAnchor, placeBeside, inlineRowCandidates, rowChildOf
 } from './dom';
-import type { CapturePayload, Board, AccountProfile } from '../shared/types';
+import type { CapturePayload, Board, AccountProfile, PathRef } from '../shared/types';
+
+/** 账号挂在哪个方向下（网格角标把笔记归到主页主人那里时用；没收进树就返回 undefined） */
+function accountPathOf(board: Board, accountId: string): PathRef | undefined {
+  if (!accountId) return undefined;
+  for (const d of board.domains) {
+    for (const r of d.directions) {
+      const hit = r.accounts.some(a => a.id === accountId);
+      if (hit) return { domainId: d.id, directionId: r.id, label: `${d.name} / ${r.name}` };
+    }
+  }
+  return undefined;
+}
 
 type Runtime = {
   sendMessage?: (message: unknown) => Promise<unknown>;
@@ -512,13 +524,17 @@ async function refresh(): Promise<void> {
     gridChips: [] as GridChip[],
     onGridChip: (chip: GridChip) => {
       notebookSeq += 1;
+      /* 主页网格角标：落点恒为「主页主人所在方向 / 主页主人」，面板里不给改归属
+         （原型 cardPath()）。主人还没收进树就落到默认路径。 */
       notebookReq = {
         quote: '',
         noteId: chip.id,
         title: chip.title,
         author: chip.author,
         accountId: chip.accountId,
-        href: cleanHref()
+        href: cleanHref(),
+        viaCard: true,
+        cardPath: accountPathOf(boardCache, chip.accountId)
       };
       scheduleRefresh();
     },

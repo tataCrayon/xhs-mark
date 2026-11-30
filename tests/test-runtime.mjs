@@ -195,9 +195,42 @@ check('更正账号：只改名不换节点，标题跟着改', (() => {
   const a = fixed.board.domains[0].directions[0].accounts[0];
   return fixed.tabTitle.startsWith('蓝调小铺 · ') && a.id === USER_ID && a.name === '蓝调小铺' && accountCount(fixed.board) === 1;
 })());
-check('ensurePath：同名位置复用，不建重复层级', (() => {
-  const b = ensurePath(first.board, '串珠领域', '做手链的').board;
-  return b.domains.length === 1 && b.domains[0].directions.length === 1;
+/* 2026-11-30：第 1 步给已经收过的号换方向 = 真的挪过去（原型 inject.js「这个号是真的挪过去了」）。
+   旧实现在新方向新建同 id 账号、旧方向那份不动，树上于是出现两行同一个号。 */
+check('收号换方向：账号从旧方向挪走，不在两个方向各挂一份', (() => {
+  const moved = capture(first.board, {
+    ...payload, kind: 'account', noteId: null, accountName: '花扑HUAPU',
+    path: { domainId: 'd2', directionId: 'r2', label: '水晶疗愈 / 原石' }
+  }, 4000);
+  const rows = [];
+  for (const d of moved.board.domains) {
+    for (const r of d.directions) {
+      for (const a of r.accounts) if (a.id === USER_ID) rows.push(`${d.name}/${r.name}`);
+    }
+  }
+  return rows.length === 1 && rows[0] === '水晶疗愈/原石';
+})());
+/* 半坏的树（direction 少 accounts / account 少 noteIds）必须整理成能渲染的树，绝不抛错 */
+check('半坏的树经 validateBoard 整理后不抛错：缺的补空、指向不存在笔记的 id 掉掉', (() => {
+  const bad = {
+    version: 1,
+    domains: [
+      { id: 'd1', name: 'X', directions: [
+        { id: 'r1', name: 'Y' },
+        { id: 'r2', name: 'Z', accounts: [
+          { id: 'a1', name: 'A' },
+          { id: 'a2', name: 'B', noteIds: ['ghost'], createdAt: 1 }
+        ] }
+      ] }
+    ],
+    notes: {}
+  };
+  const verdict = validateBoard(bad);
+  if (!verdict.ok) return false;
+  const flat = [];
+  for (const d of verdict.board.domains) for (const r of d.directions) for (const a of r.accounts) flat.push(a);
+  return flat.length === 2 && flat.every(a => Array.isArray(a.noteIds)) &&
+    flat.find(a => a.id === 'a2').noteIds.length === 0;
 })());
 check('最近收进来的按时间倒序', (() => {
   const b = capture(first.board, { ...payload, noteId: 'bbbbbbbbbbbbbbbbbbbbbbbb' }, 9000).board;

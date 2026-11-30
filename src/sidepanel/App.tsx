@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { usePanel } from './store';
 import { noteCount, accountCount, recentNotes, search, setArchived, removeNote } from '../shared/board';
+import { formatSavedAt } from '../shared/views';
 import { LruBar } from '../shared/LruBar';
 import { goManager, openOrFocusOriginal } from '../shared/download';
 import { MSG } from '../shared/messages';
@@ -110,7 +111,9 @@ function DomainTree({ board, marks, hits }: {
     if (view === 'unarchived') return !note.archived;
     return true;
   };
-  const dimOnly = !hits; // 不搜索时筛选只把不相干的变淡；搜索时直接收起不相干的
+  /* 筛选就是「往里看」（原型：不符合筛选的行 hidden = true，计数永远等于看得见的行数）：
+     搜索和筛选都把不相干的行收起来，不是变淡留一排灰行。 */
+  const filtered = () => !!hits || view !== 'all';
   const countOf = (ids: string[]): number => ids.map(id => board.notes[id]).filter(n => n && shown(n)).length;
 
   return (
@@ -118,7 +121,7 @@ function DomainTree({ board, marks, hits }: {
       {board.domains.map(domain => {
         const dIds = domain.directions.flatMap(r => r.accounts.flatMap(a => a.noteIds));
         const dCount = countOf(dIds);
-        if (hits && dCount === 0) return null;
+        if (filtered() && dCount === 0) return null;
         const dKey = `d:${domain.id}`;
         const dOpen = hits ? true : expanded[dKey] !== false;
         return (
@@ -134,7 +137,7 @@ function DomainTree({ board, marks, hits }: {
                 {domain.directions.map(direction => {
                   const rIds = direction.accounts.flatMap(a => a.noteIds);
                   const rCount = countOf(rIds);
-                  if (hits && rCount === 0) return null;
+                  if (filtered() && rCount === 0) return null;
                   const rKey = `r:${direction.id}`;
                   const rOpen = hits ? true : expanded[rKey] !== false;
                   return (
@@ -149,12 +152,12 @@ function DomainTree({ board, marks, hits }: {
                         <ul role="group">
                           {direction.accounts.map(account => {
                             const aCount = countOf(account.noteIds);
-                            if (hits && aCount === 0) return null;
+                            if (filtered() && aCount === 0) return null;
                             const aKey = `a:${account.id}`;
                             const aOpen = hits ? true : expanded[aKey] !== false;
                             return (
                               <li key={account.id} role="treeitem" aria-expanded={aOpen}>
-                                <div className={`rn-node rn-node--account${dimOnly && view !== 'all' && aCount === 0 ? ' is-dimmed' : ''}`}
+                                <div className="rn-node rn-node--account"
                                   title={account.name}>
                                   <button className="rn-node__twisty" type="button" aria-label={aOpen ? '折叠' : '展开'}
                                     aria-expanded={aOpen} onClick={() => toggle(aKey)}>{aOpen ? '▾' : '▸'}</button>
@@ -170,12 +173,12 @@ function DomainTree({ board, marks, hits }: {
                                       const note = board.notes[id];
                                       if (!note) return null;
                                       const hit = shown(note);
-                                      if (hits && !hit) return null;
+                                      if (filtered() && !hit) return null;
                                       const mark = marks[id];
                                       return (
                                         <li key={id} role="treeitem">
                                           <button
-                                            className={`rn-node rn-node--note rn-sp-note${selectedId === id ? ' is-selected' : ''}${hit ? '' : ' is-dimmed'}`}
+                                            className={`rn-node rn-node--note rn-sp-note${selectedId === id ? ' is-selected' : ''}`}
                                             type="button" data-tab={mark || undefined} title={note.title}
                                             aria-label={`${note.title}${mark === 'open' ? '，原页签开着' : mark === 'asleep' ? '，原页签休眠中' : ''}`}
                                             onClick={() => select(id)}
@@ -224,7 +227,8 @@ function Selected({ note, onToast }: { note: SavedNote; onToast: (text: string, 
           : <span className="rn-sp-sel__cover rn-sp-sel__cover--blank" aria-hidden="true">{note.title.slice(0, 1)}</span>}
         <div className="rn-sp-sel__id">
           <p className="rn-sp-sel__title">{note.title}</p>
-          <p className="rn-sp-sel__meta">{note.directionName} / {note.accountName}，{new Date(note.savedAt).toLocaleDateString('zh-CN')} 收进</p>
+          <p className="rn-sp-sel__meta">{note.directionName} / {note.accountName}，{formatSavedAt(note.savedAt)}{note.archived ? ' · 已归档' : ''}</p>
+          {note.quote && <p className="rn-sp-sel__quote" data-panel-quote>还有划选的一段引文，去阅读里看</p>}
         </div>
         <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" aria-label="收起选中条" onClick={() => select(null)}>×</button>
       </div>
@@ -264,8 +268,10 @@ function Selected({ note, onToast }: { note: SavedNote; onToast: (text: string, 
             apply(setArchived(board, [note.id], !note.archived));
             onToast(note.archived ? `「${note.title}」已恢复` : `已归档「${note.title}」`, () => apply(before));
           }}>{note.archived ? '未归档' : '归档'}</button>
+        {/* 原型两个出口分工不同：阅读 = 去阅读（?read=），在管理页打开 = 在树里定位这一行。
+            以前两个按钮走同一条路，等于给了两个一样的入口。 */}
         <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-panel-open-manager
-          onClick={() => { void goManager({ noteId: note.id }); }}>在管理页打开</button>
+          onClick={() => { void goManager({ domainId: note.domainId, directionId: note.directionId, accountId: note.accountId }); }}>在管理页定位</button>
       </div>
     </section>
   );
@@ -282,6 +288,7 @@ export function App(): React.ReactElement {
   const apply = usePanel(s => s.apply);
   const expanded = usePanel(s => s.expanded);
   const toggle = usePanel(s => s.toggle);
+  const setExpandedAll = usePanel(s => s.setExpandedAll);
   const [toast, setToast] = useState<{ text: string; undo?: () => void; action?: { label: string; run: () => void } } | null>(null);
   const [recentOpen, setRecentOpen] = useState(() => (typeof window !== 'undefined' ? window.innerHeight >= 720 : true));
   const count = noteCount(board);
@@ -291,6 +298,25 @@ export function App(): React.ReactElement {
   const marks = useTabMarks(board);
   const [inbox, setInboxState] = useState<Inbox | null>(null);
   const inboxCount = inbox ? inbox.items.length : 0;
+  /* 「全部收起」要把每一层的折叠状态都收起来（原型收所有带 twisty 的节点）；
+     只收领域一层会留下展开着的方向和账号。文案跟着树的状态往返，不做单向按钮。 */
+  const nodeKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const d of board.domains) {
+      keys.push(`d:${d.id}`);
+      for (const r of d.directions) {
+        keys.push(`r:${r.id}`);
+        for (const a of r.accounts) keys.push(`a:${a.id}`);
+      }
+    }
+    return keys;
+  }, [board.domains]);
+  const anyOpen = nodeKeys.some(k => expanded[k] !== false);
+  const toggleAll = (): void => {
+    const next: Record<string, boolean> = {};
+    for (const k of nodeKeys) next[k] = !anyOpen;
+    setExpandedAll(next);
+  };
 
   useEffect(() => {
     void readInbox().then(setInboxState);
@@ -327,9 +353,10 @@ export function App(): React.ReactElement {
         input?.select();
         return;
       }
-      if (event.key === 'Escape' && typing) {
-        setQuery('');
-        (event.target as HTMLElement).blur();
+      /* Esc 在文档级清搜索（原型 side-panel.js：焦点在哪都算），没有搜索再收起选中条 */
+      if (event.key === 'Escape') {
+        if (query) { setQuery(''); if (typing) (event.target as HTMLElement).blur(); return; }
+        if (selectedId) select(null);
       }
       if ((event.key === 'Delete') && !typing && selectedId && board.notes[selectedId]) {
         const before = board;
@@ -341,7 +368,7 @@ export function App(): React.ReactElement {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setQuery, selectedId, board, apply, select]);
+  }, [setQuery, selectedId, board, apply, select, query]);
 
   const sweepButton = (
     <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-sweep-tabs
@@ -362,6 +389,11 @@ export function App(): React.ReactElement {
           <input type="search" placeholder="搜笔记、账号或批注" aria-label="搜笔记、账号或批注" aria-keyshortcuts="Control+K Meta+K"
             value={query} onChange={e => setQuery(e.target.value)} />
           {!query && <kbd className="rn-sp-search__kbd" aria-hidden="true">Ctrl K</kbd>}
+          {/* 清空按钮（原型 data-search-clear）：有输入才出现，比原生 X 更好按也更好读屏 */}
+          {!!query && (
+            <button className="rn-btn rn-btn--text rn-btn--tiny rn-sp-search__clear" type="button"
+              data-search-clear aria-label="清空搜索" onClick={() => setQuery('')}>×</button>
+          )}
         </div>
         <button className="rn-btn rn-btn--text rn-btn--tiny rn-sp-top__mgr" type="button" aria-label="在管理页打开（复用已开的页签）"
           title="在管理页打开" data-open-manager onClick={() => { void goManager(); }}>
@@ -413,19 +445,26 @@ export function App(): React.ReactElement {
               <span>{query.trim() ? '搜到的' : '全部'}</span>
               {!query.trim() && (
                 <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-collapse-all
-                  onClick={() => {
-                    const keys = board.domains.map(d => `d:${d.id}`);
-                    const anyOpen = keys.some(k => expanded[k] !== false);
-                    keys.forEach(k => { if ((expanded[k] !== false) === anyOpen) toggle(k); });
-                  }}>全部收起</button>
+                  onClick={toggleAll}>{anyOpen ? '全部收起' : '全部展开'}</button>
               )}
             </div>
             <DomainTree board={board} marks={marks} hits={hits} />
-            {hits && visibleCount === 0 && (
+            {/* 空态不止「搜不到」：只看「有批注 / 未归档」时也可能一条都没有（原型 paintNoResult
+                对搜索无结果和筛选无结果都给出口）。 */}
+            {visibleCount === 0 && (
               <div className="rn-empty rn-empty--inline">
-                <p className="rn-empty__title">没找到「{query.trim()}」</p>
-                <p className="rn-empty__lead">搜的是标题、账号、批注和标签。</p>
-                <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={() => setQuery('')}>清空搜索</button>
+                <p className="rn-empty__title">
+                  {query.trim() ? `没找到「${query.trim()}」`
+                    : view === 'annotated' ? '还没有写过批注的笔记' : '都归档了'}
+                </p>
+                <p className="rn-empty__lead">
+                  {query.trim() ? '搜的是标题、账号、批注和标签。换个词，或者换回「全部」再搜。'
+                    : '在阅读器或管理页里写的批注、没归档的笔记，会出现在这里。'}
+                </p>
+                <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
+                  onClick={() => { if (query.trim()) setQuery(''); setView('all'); }}>
+                  {query.trim() ? '清空搜索' : '看全部'}
+                </button>
               </div>
             )}
           </>

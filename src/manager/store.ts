@@ -29,8 +29,19 @@ export interface ManagerToast {
   action?: { label: string; run: () => void };
 }
 
+/** 数据四态（原型 states.html §4）：loading 读本机数据 · empty 还没收任何东西 · error 数据没读出来 · ready 完整 */
+export type { BoardPhase, BoardPhaseInfo } from '../shared/storage';
+import type { BoardPhaseInfo } from '../shared/storage';
+
 interface ManagerState {
   board: Board;
+  /** 数据四态（原型 states.html §4）：首屏是 loading，读完才落到 empty / error / ready。
+   *  2026-11-30 前只有「空」和「完整」两种，坏数据会被当成空树显示。 */
+  phase: BoardPhaseInfo;
+  setPhase: (info: BoardPhaseInfo) => void;
+  /** 读本机数据失败后，「再读一次」按这条重来（入口 index.tsx 注入） */
+  repoll: () => void;
+  setRepoll: (run: () => void) => void;
   inbox: Inbox;
   view: WorkView;
   query: string;
@@ -51,6 +62,11 @@ interface ManagerState {
   showToast: (text: string, action?: ManagerToast['action']) => void;
   clearToast: () => void;
   setBoard: (board: Board) => void;
+  /** 网格分段：这个分类 / 我标注过的 / 全部收藏（原型三个按钮）。
+   *  放进 store 是因为「点树上的节点」要把它拉回「这个分类」——
+   *  否则在「全部收藏」下点某个号，标题换了、列表还是全库，看着像筛选失灵。 */
+  segment: 'scope' | 'annotated' | 'all';
+  setSegment: (segment: 'scope' | 'annotated' | 'all') => void;
   setInbox: (inbox: Inbox) => void;
   setView: (view: WorkView) => void;
   setQuery: (query: string) => void;
@@ -66,6 +82,10 @@ interface ManagerState {
 
 export const useManager = create<ManagerState>((set) => ({
   board: emptyBoard(),
+  phase: { phase: 'loading', error: '' },
+  setPhase: info => set({ phase: info }),
+  repoll: () => {},
+  setRepoll: run => set({ repoll: run }),
   inbox: { version: 1, items: [], dismissed: [] },
   view: 'work',
   query: '',
@@ -85,13 +105,16 @@ export const useManager = create<ManagerState>((set) => ({
   showToast: (text, action) => set({ toast: { text, action } }),
   clearToast: () => set({ toast: null }),
   setBoard: board => set({ board }),
+  segment: 'scope',
+  /* 选节点一定回到「这个分类」段（原型 selectSingle() 里 state.filter='account' 同一条规矩） */
+  setSegment: segment => set({ segment }),
   setInbox: (inbox: Inbox) => {
     set({ inbox });
     void writeInbox(inbox);
   },
   setView: (view: WorkView) => set({ view }),
   setQuery: query => set({ query }),
-  select: selection => set({ selection, selectedNote: null }),
+  select: selection => set({ selection, selectedNote: null, segment: 'scope' }),
   setFilters: patch => set(s => ({ filters: { ...s.filters, ...patch } })),
   toggle: key => set(s => ({ expanded: { ...s.expanded, [key]: !s.expanded[key] } })),
   setNotice: notice => set({ notice }),

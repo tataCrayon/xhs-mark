@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { useManager, rowKey, notesUnderKeys } from './store';
 import {
-  listPaths, renameNode, moveNote, moveAccount, addTagsToNotes, setArchived,
+  listPaths, renameNode, moveNote, moveAccount, addTagsToNotes, setTagsOfNotes, setArchived,
   removeBranch, removeNote, addDirection, addAccount, derivedId
 } from '../shared/board';
 import { allTags } from '../shared/views';
@@ -221,12 +221,15 @@ function TagDialog({ target }: { target: ShellTarget }): React.ReactElement {
   const [picked, setPicked] = useState<string[]>(() =>
     !target.batch && target.kind === 'note' && board.notes[target.id] ? [...board.notes[target.id].tags] : []);
   const [draft, setDraft] = useState('');
+  /* 勾选结果就是最终标签集合（原型 manage.js：card.dataset.tags = tags.join(',')）。
+     只做并集的话，取消勾选一个旧标签后点「打上标签」它会原样留着 —— 控件看着生效、实际没动。 */
   const commit = (): void => {
     if (ids.length === 0) { close(); return; }
     const tags = [...picked, ...[draft.trim()].filter(Boolean)];
-    if (tags.length === 0) { close(); return; }
-    apply(addTagsToNotes(board, ids, tags));
-    say(`已给 ${ids.length} 篇打上标签：${tags.join('、')}。`);
+    apply(setTagsOfNotes(board, ids, tags));
+    say(tags.length
+      ? `已把 ${ids.length} 篇的标签设成：${tags.join('、')}。`
+      : `已清掉 ${ids.length} 篇的标签。`);
     close();
   };
   return (
@@ -262,22 +265,34 @@ function DeleteDialog({ target }: { target: ShellTarget }): React.ReactElement {
   const close = useShell(s => s.closeDialog);
   const say = useShell(s => s.say);
   const [typed, setTyped] = useState('');
-  /* 批量删除也走「打出名字才解锁」（原型同一条规矩）：名字是「N 项」，删的是它们下面的笔记 */
-  const expect = target.batch ? `${target.batch.length} 项` : target.name;
-  const notes = target.batch || target.kind !== 'note' ? targetNotes(board, target) : [];
+  /* 打字确认（原型 manage.js 同一条规矩）只给「一下会带走很多东西」的动作：
+     整个领域、以及「清空全部」。账号 / 方向 / 多条笔记 / 单条笔记都是一步删掉，
+     再给一条「改成归档」的稳当出口 —— 误删还有办法，不用每次手打名字。 */
+  const needsTyping = !target.batch && target.kind === 'domain';
+  const expect = needsTyping ? target.name : '';
+  /* 笔记目标也走 targetNotes：单条笔记就是它自己 —— 「改成归档」需要知道能归档哪一条 */
+  const notes = targetNotes(board, target);
   const copy = target.batch
     ? `选中的 ${target.batch.length} 个节点下面共 ${notes.length} 篇笔记，批注和标签会一起删掉，这台浏览器里找不回来了。`
     : target.kind === 'note'
       ? '这条笔记的批注和标签会一起删掉，这台浏览器里找不回来了。'
       : `它下面的 ${notes.length} 篇笔记、批注和标签会一起删掉，这台浏览器里找不回来了。`;
   const commit = (): void => {
-    if (typed.trim() !== expect) return;
+    if (needsTyping && typed.trim() !== expect) return;
     if (target.batch) {
       let next = board;
       for (const id of notes) next = removeNote(next, id);
+      /* 批量删的是节点：只摘笔记会在树上留下一排 0 篇的空账号（原型 removeTargets 连分支一起删） */
+      for (const key of target.batch) {
+        const kind = key[0];
+        const id = key.slice(2);
+        if (kind === 'd' || kind === 'r' || kind === 'a') {
+          next = removeBranch(next, kind === 'd' ? 'domain' : kind === 'r' ? 'direction' : 'account', id).board;
+        }
+      }
       apply(next);
       clearMulti();
-      say(`已删除 ${notes.length} 篇笔记。`);
+      say(`已删除选中的 ${target.batch.length} 项，连同 ${notes.length} 篇笔记。`);
     } else if (target.kind === 'note') {
       apply(removeNote(board, target.id));
       say(`已删除「${target.name}」。`);
@@ -289,31 +304,52 @@ function DeleteDialog({ target }: { target: ShellTarget }): React.ReactElement {
     }
     close();
   };
+  /* 「改成归档」：能归档的（笔记 / 账号 / 方向 / 领域下面有笔记）都留这条路 */
+  const canArchive = !target.batch && notes.length > 0;
+  const archiveInstead = (): void => {
+    if (!canArchive) return;
+    apply(setArchived(board, notes, true));
+    if (target.kind !== 'note') select(null);
+    say(`没有删：「${target.name}」下的 ${notes.length} 篇已归档，在「全部收藏」里还能看到。`);
+    close();
+  };
   return (
     <Dlg title={target.batch ? `删除这 ${target.batch.length} 项？` : `删除「${target.name}」？`}
       foot={<>
+        {canArchive && (
+          <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-archive-instead onClick={archiveInstead}>改成归档</button>
+        )}
         <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={close}>取消</button>
-        <button className="rn-btn rn-btn--tiny" type="button" data-confirm data-danger disabled={typed.trim() !== expect}
+        <button className="rn-btn rn-btn--tiny" type="button" data-confirm data-danger
+          disabled={needsTyping && typed.trim() !== expect}
           onClick={commit}>删除</button>
       </>}>
       <p style={{ margin: 0 }} data-delete-copy>{copy}</p>
-      <div className="rn-field">
-        <label className="rn-field__label" htmlFor="rn-dlg-delete">输入 {expect} 以确认</label>
-        <input className="rn-input" id="rn-dlg-delete" data-dlg-input value={typed} placeholder={expect}
-          onChange={e => setTyped(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') close(); }} />
-      </div>
+      {canArchive && <p className="rn-section__hint" style={{ margin: 0 }}>只是收起来的话点「改成归档」：默认视图看不见，「全部收藏」里还在，随时能恢复。</p>}
+      {needsTyping && (
+        <div className="rn-field">
+          <label className="rn-field__label" htmlFor="rn-dlg-delete">输入 {expect} 以确认</label>
+          <input className="rn-input" id="rn-dlg-delete" data-dlg-input value={typed} placeholder={expect}
+            onChange={e => setTyped(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') close(); }} />
+        </div>
+      )}
     </Dlg>
   );
 }
 
-function NewDirectionDialog(): React.ReactElement {
+function NewDirectionDialog({ target }: { target: ShellTarget | null }): React.ReactElement {
   const board = useManager(s => s.board);
   const apply = useManager(s => s.apply);
   const select = useManager(s => s.select);
   const close = useShell(s => s.closeDialog);
   const say = useShell(s => s.say);
-  const [parent, setParent] = useState(board.domains[0]?.id || '');
+  /* 从某个领域的「在这里新建方向」进来时，父级预选那个领域（原型 openNew 用
+     selected.path 首段预选）；从工具栏进来才落回第一个领域。 */
+  const [parent, setParent] = useState(
+    target && target.kind === 'domain' && board.domains.some(d => d.id === target.id)
+      ? target.id
+      : board.domains[0]?.id || '');
   const [name, setName] = useState('');
   const domain = board.domains.find(d => d.id === parent);
   const commit = (): void => {
@@ -635,7 +671,7 @@ export function ManagerShell(): React.ReactElement {
       {dialog?.kind === 'move' && dialog.target && <MoveDialog target={dialog.target} />}
       {dialog?.kind === 'tag' && dialog.target && <TagDialog target={dialog.target} />}
       {dialog?.kind === 'delete' && dialog.target && <DeleteDialog target={dialog.target} />}
-      {dialog?.kind === 'new' && <NewDirectionDialog />}
+      {dialog?.kind === 'new' && <NewDirectionDialog target={dialog.target} />}
       {dialog?.kind === 'settings' && <SettingsDialog />}
       {toast && (
         <div className="rn-toasts" role="status" aria-live="polite" data-toasts>

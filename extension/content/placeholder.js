@@ -7045,6 +7045,41 @@
     }
     return `${prefix}-${(h >>> 0).toString(36)}`;
   }
+  function clean(value, fallback = "") {
+    return typeof value === "string" ? value.trim() : fallback;
+  }
+  function cleanStats(raw) {
+    if (!raw) return void 0;
+    const short = (v) => {
+      const s = clean(v);
+      return s && s.length <= 12 ? s : "";
+    };
+    const out = {
+      follows: short(raw.follows),
+      fans: short(raw.fans),
+      likes: short(raw.likes),
+      capturedAt: typeof raw.capturedAt === "number" && raw.capturedAt > 0 ? raw.capturedAt : 0
+    };
+    if (!out.follows && !out.fans && !out.likes) return void 0;
+    if (!out.capturedAt) delete out.capturedAt;
+    return out;
+  }
+  function cleanProfile(raw) {
+    if (!raw) return void 0;
+    const out = {
+      redId: clean(raw.redId),
+      ipLocation: clean(raw.ipLocation),
+      bio: clean(raw.bio),
+      href: clean(raw.href),
+      avatar: clean(raw.avatar)
+    };
+    const stats = cleanStats(raw.stats);
+    if (stats) out.stats = stats;
+    const keys = Object.keys(out).filter((k) => out[k]);
+    if (keys.length === 0) return void 0;
+    for (const k of Object.keys(out)) if (!out[k]) delete out[k];
+    return out;
+  }
   function listPaths(board) {
     const out = [];
     for (const domain of board.domains) {
@@ -7061,6 +7096,98 @@
   function derivePageNoteId(pathname) {
     return derivedId("pg", pathname);
   }
+  function asText(value) {
+    return typeof value === "string" ? value : "";
+  }
+  function asCount(value, fallback = 0) {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  }
+  function asTextList(value) {
+    return Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.length > 0) : [];
+  }
+  function asDict$2(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  }
+  function sanitizeNote(raw, key) {
+    const obj = asDict$2(raw);
+    if (!obj) return null;
+    const title = asText(obj.title) || asText(obj.id) || key;
+    return {
+      id: asText(obj.id) || key,
+      title,
+      accountId: asText(obj.accountId),
+      accountName: asText(obj.accountName),
+      avatar: asText(obj.avatar),
+      domainId: asText(obj.domainId),
+      directionId: asText(obj.directionId),
+      domainName: asText(obj.domainName),
+      directionName: asText(obj.directionName),
+      annotation: asText(obj.annotation),
+      ...asText(obj.quote) ? { quote: asText(obj.quote) } : {},
+      tags: asTextList(obj.tags),
+      ...obj.starred === true ? { starred: true } : {},
+      ...obj.archived === true ? { archived: true } : {},
+      ...obj.archivedAt ? { archivedAt: asCount(obj.archivedAt) } : {},
+      savedAt: asCount(obj.savedAt),
+      tabTitle: asText(obj.tabTitle) || title,
+      href: asText(obj.href),
+      ...asText(obj.cover) ? { cover: asText(obj.cover) } : {},
+      ...asText(obj.body) ? { body: asText(obj.body) } : {},
+      ...asText(obj.postedAt) ? { postedAt: asText(obj.postedAt) } : {}
+    };
+  }
+  function sanitizeAccount(raw, known) {
+    const obj = asDict$2(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const profile = obj.profile ? cleanProfile(obj.profile) : void 0;
+    return {
+      id: id || name,
+      name: name || id,
+      avatar: asText(obj.avatar) || (profile == null ? void 0 : profile.avatar) || "",
+      /* 指向已经不存在的笔记的 id 直接丢掉：留着会让「N 篇」和网格对不上 */
+      noteIds: asTextList(obj.noteIds).filter((n) => known[n]),
+      createdAt: asCount(obj.createdAt) || Date.now(),
+      ...asText(obj.annotation) ? { annotation: asText(obj.annotation) } : {},
+      ...asTextList(obj.tags).length ? { tags: asTextList(obj.tags) } : {},
+      ...profile ? { profile } : {}
+    };
+  }
+  function sanitizeDirection(raw, known) {
+    const obj = asDict$2(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const accounts = Array.isArray(obj.accounts) ? obj.accounts.map((a) => sanitizeAccount(a, known)).filter((a) => !!a) : [];
+    return { id: id || name, name: name || id, accounts, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeDomain(raw, known) {
+    const obj = asDict$2(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const directions = Array.isArray(obj.directions) ? obj.directions.map((d) => sanitizeDirection(d, known)).filter((d) => !!d) : [];
+    return { id: id || name, name: name || id, directions, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeBoard(raw) {
+    const notes = {};
+    for (const [key, value] of Object.entries(asDict$2(raw.notes) || {})) {
+      const note = sanitizeNote(value, key);
+      if (note) notes[key] = note;
+    }
+    const domains = (Array.isArray(raw.domains) ? raw.domains : []).map((d) => sanitizeDomain(d, notes)).filter((d) => !!d);
+    const lastPath = asDict$2(raw.lastPath);
+    return {
+      version: 1,
+      domains,
+      notes,
+      lastPath: lastPath && asText(lastPath.domainId) && asText(lastPath.directionId) ? { domainId: asText(lastPath.domainId), directionId: asText(lastPath.directionId), label: asText(lastPath.label) } : null
+    };
+  }
   function validateBoard(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, board: emptyBoard(), error: "内容不是对象" };
@@ -7071,9 +7198,7 @@
       return { ok: false, board: emptyBoard(), error: "缺少 domains 或 notes" };
     }
     try {
-      const board = JSON.parse(JSON.stringify(obj));
-      if (!Array.isArray(board.domains)) throw new Error("domains");
-      return { ok: true, board, error: "" };
+      return { ok: true, board: sanitizeBoard(obj), error: "" };
     } catch {
       return { ok: false, board: emptyBoard(), error: "内容无法完整读取" };
     }
@@ -7118,6 +7243,7 @@
     const initialPath = (known == null ? void 0 : known.path) || (board.lastPath && paths.some((p) => p.label === board.lastPath.label) ? board.lastPath : null) || paths[0] || DEFAULT_PATH;
     const [open, setOpen] = reactExports.useState(false);
     const [accountName, setAccountName] = reactExports.useState((identity == null ? void 0 : identity.nickname) || "");
+    const corrected = !!(identity == null ? void 0 : identity.nickname) && accountName.trim() !== identity.nickname.trim();
     const [editing, setEditing] = reactExports.useState(false);
     const [draftName, setDraftName] = reactExports.useState((identity == null ? void 0 : identity.nickname) || "");
     const [chosen, setChosen] = reactExports.useState(initialPath);
@@ -7144,10 +7270,27 @@
     const [toast, setToast] = reactExports.useState("");
     const [error, setError] = reactExports.useState("");
     const dialogRef = reactExports.useRef(null);
+    const rootRef = reactExports.useRef(null);
     reactExports.useEffect(() => {
       var _a2;
       if (open) (_a2 = dialogRef.current) == null ? void 0 : _a2.focus();
     }, [open]);
+    reactExports.useEffect(() => {
+      if (!open) return;
+      const onDocKey = (event) => {
+        if (event.key !== "Escape") return;
+        if (editing) {
+          setEditing(false);
+          setDraftName(accountName);
+          return;
+        }
+        event.preventDefault();
+        setOpen(false);
+        pushBackFocus();
+      };
+      document.addEventListener("keydown", onDocKey);
+      return () => document.removeEventListener("keydown", onDocKey);
+    }, [open, editing, accountName]);
     reactExports.useEffect(() => {
       setAccountName((identity == null ? void 0 : identity.nickname) || "");
       setDraftName((identity == null ? void 0 : identity.nickname) || "");
@@ -7264,6 +7407,11 @@
       if (open) setOpen(false);
     };
     if (kind === "unknown") return /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-hidden" });
+    const pushBackFocus = () => {
+      var _a2, _b2;
+      const node = (_a2 = rootRef.current) == null ? void 0 : _a2.querySelector('[data-inline-anchor="note"], [data-inline-anchor="profile"], .rn-fab:not([hidden])');
+      (_b2 = node == null ? void 0 : node.focus) == null ? void 0 : _b2.call(node, { preventScroll: true });
+    };
     const addAccountTag = () => {
       const t = accountTagDraft.trim();
       if (t && !accountTags.includes(t)) setAccountTags([...accountTags, t]);
@@ -7317,6 +7465,7 @@
       accountEntry,
       mainEntry
     ] });
+    const showFab = !ready || !(inlineFlow || inlineRect);
     return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-root", onKeyDown, children: [
       inlineFlow && props.inlineTarget && ReactDOM.createPortal(
         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-inline-slot", children: inlineEntries }),
@@ -7326,9 +7475,11 @@
       /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "button",
         {
-          className: `rn-fab${saved ? " rn-fab--done" : ""}`,
+          className: `rn-fab${saved ? " rn-fab--done" : ""}${showFab ? "" : " is-off"}`,
           type: "button",
           "aria-expanded": open,
+          "aria-haspopup": "dialog",
+          hidden: !showFab,
           "aria-label": !ready ? "正在认这条笔记" : saved ? "已收进红笺" : "收藏到红笺",
           disabled: !ready,
           onClick: () => {
@@ -7458,13 +7609,13 @@
                             /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-section__label", children: "识别到的账号" }),
                             /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", children: "默认采用 · 可更正" })
                           ] }),
-                          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-identity__row", children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-identity__row", "data-identity-state": corrected ? "corrected" : "default", children: [
                             /* @__PURE__ */ jsxRuntimeExports.jsx(Avatar, { src: (identity == null ? void 0 : identity.avatar) || "", name: accountName }),
                             /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-identity__name", children: accountName || "还没认出来" }),
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-identity__badge", children: status === "ok" ? "按当前页面" : "待确认" })
+                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-identity__badge", children: corrected ? "你改过" : status === "ok" ? "按当前页面" : "待确认" })
                           ] }),
                           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-identity__actions", children: [
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-identity__hint", children: "不改就收藏；改了，标题也跟着改。" }),
+                            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-identity__hint", children: corrected ? `原识别为 ${(identity == null ? void 0 : identity.nickname) || "（没认出来）"}` : "不改就收藏；改了，标题也跟着改。" }),
                             /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: () => setEditing(true), children: "不是这个账号？" })
                           ] }),
                           editing && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-identity__form", children: [
@@ -7937,14 +8088,27 @@
           ] })
         },
         chip.id
-      ))
+      )),
+      props.notebook && /* @__PURE__ */ jsxRuntimeExports.jsx(
+        NotebookPop,
+        {
+          req: props.notebook,
+          board,
+          onSubmit: props.onNotebookSubmit,
+          onClose: props.onNotebookClose
+        }
+      )
     ] });
   }
+  let notebookCount = 0;
   function NotebookPop(props) {
     const { req, board } = props;
     const paths = reactExports.useMemo(() => listPaths(board), [board]);
     const initialPath = board.lastPath && paths.some((p) => p.label === board.lastPath.label) ? board.lastPath : paths[0] || DEFAULT_PATH;
-    const [chosen, setChosen] = reactExports.useState(initialPath);
+    const popsPaths = req.viaCard ? [] : paths;
+    const [chosen, setChosen] = reactExports.useState(
+      req.viaCard ? req.cardPath || initialPath : initialPath
+    );
     const [accountName, setAccountName] = reactExports.useState(req.author || "随手记");
     const [quote, setQuote] = reactExports.useState(req.quote);
     const [note, setNote] = reactExports.useState("");
@@ -7962,7 +8126,8 @@
     const submit = async () => {
       setBusy(true);
       setError("");
-      const annotation = [note.trim(), quote.trim() ? `引文：${quote.trim()}` : ""].filter(Boolean).join("\n");
+      const annotation = note.trim();
+      const quoteText = quote.trim();
       const payload = {
         kind: "note",
         noteId: req.noteId,
@@ -7974,7 +8139,8 @@
         path: chosen,
         annotation,
         tags,
-        starred
+        starred,
+        quote: quoteText
       };
       try {
         const back = await props.onSubmit(payload);
@@ -7983,7 +8149,8 @@
           setBusy(false);
           return;
         }
-        setAck(`已记到 ${chosen.label}${req.quote ? "，引文已带上" : ""}${starred ? "，已标星" : ""}`);
+        notebookCount += 1;
+        setAck(`第 ${notebookCount} 条记到 ${chosen.label}${quoteText ? "，引文已带上" : ""}${starred ? "，已标星" : ""}${annotation ? "，批注已带上" : ""}`);
       } catch {
         setError("这次没记上，可以再试一次");
       }
@@ -8040,7 +8207,7 @@
                   /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section", children: [
                     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section__head", children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-section__label", children: "这是哪位作者的" }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", children: "不知道就记成随手记" })
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", children: req.viaCard ? "按主页主人" : "不知道就记成随手记" })
                     ] }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx(
                       "input",
@@ -8048,23 +8215,34 @@
                         className: "rn-input",
                         value: accountName,
                         "aria-label": "账号名",
+                        readOnly: !!req.viaCard,
                         autoComplete: "off",
                         onChange: (e) => setAccountName(e.target.value)
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section", children: [
+                  req.viaCard ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section__head", children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-section__label", children: "归到哪里" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", children: "主页上收的，跟着主页主人走" })
+                    ] }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-pick__chosen", "data-card-chosen": true, "aria-live": "polite", children: [
+                      chosen.label,
+                      " / ",
+                      accountName.trim() || "这个号"
+                    ] })
+                  ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section", children: [
                     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-section__head", children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-section__label", children: "归到哪里" }),
                       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", children: "选一条完整路径" })
                     ] }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-pick__chosen", "aria-live": "polite", children: chosen.label }),
                     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-pick__list", role: "radiogroup", "aria-label": "记到哪里", children: [
-                      paths.map((p) => /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: `rn-pick__row${chosen.label === p.label ? " is-active" : ""}`, children: [
+                      popsPaths.map((p) => /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: `rn-pick__row${chosen.label === p.label ? " is-active" : ""}`, children: [
                         /* @__PURE__ */ jsxRuntimeExports.jsx("input", { type: "radio", name: "rn-nb-path", checked: chosen.label === p.label, onChange: () => setChosen(p) }),
                         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: p.label })
                       ] }, p.label)),
-                      paths.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "rn-pick__row is-active", children: [
+                      popsPaths.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "rn-pick__row is-active", children: [
                         /* @__PURE__ */ jsxRuntimeExports.jsx("input", { type: "radio", name: "rn-nb-path", checked: true, readOnly: true }),
                         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: DEFAULT_PATH.label })
                       ] })
@@ -8375,18 +8553,26 @@
     return ((_a = c == null ? void 0 : c.storage) == null ? void 0 : _a.local) ?? null;
   }
   let memory = emptyBoard();
-  async function readBoard() {
+  async function loadBoard() {
     const area = localArea();
-    if (!area) return memory;
+    if (!area) return { state: "ready", board: memory };
     try {
       const bag = await area.get(STORAGE_KEY);
       const raw = bag && bag[STORAGE_KEY];
-      if (!raw) return emptyBoard();
+      if (!raw) return { state: "empty", board: emptyBoard() };
       const verdict = validateBoard(raw);
-      return verdict.ok ? verdict.board : emptyBoard();
+      if (verdict.ok) {
+        memory = verdict.board;
+        return { state: "ready", board: verdict.board };
+      }
+      return { state: "corrupt", board: verdict.board, error: verdict.error, raw };
     } catch {
-      return emptyBoard();
+      return { state: "failed", board: emptyBoard(), error: "本机存储这次没有应答" };
     }
+  }
+  async function readBoard() {
+    const result2 = await loadBoard();
+    return result2.board;
   }
   function miniState(fields) {
     return {
@@ -8457,6 +8643,8 @@
 .rn-fab--done{background:var(--rn-paper);border-color:var(--rn-rule-strong);color:var(--rn-ink)}
 .rn-fab--done .rn-fab__icon{color:var(--rn-accent)}
 .rn-fab:disabled{cursor:default;opacity:.85}
+/* 作者行入口在视口里时不挂浮标（原型 .fab:not(.is-shown)）：同一屏只有一颗同义入口 */
+.rn-fab.is-off{display:none}
 /* 与平台「关注」同款：白底、1px 品牌红描边、全圆角、34px 高、14px 字号、不加阴影。
    宽度由内边距决定（16px），所以「收进红笺 / 已收进红笺」都只往左长，不会压到「关注」——
    定位用的是「离锚点最近那条边」，不是写死的 left。 */
@@ -8627,6 +8815,9 @@
 .rn-identity__name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rn-identity__badge{margin-left:auto;flex:none;padding:2px 8px;border-radius:var(--rn-radius-pill);
   background:var(--rn-accent-soft);color:var(--rn-accent);font-size:var(--rn-text-xs)}
+/* 用户改过号：徽标换成实心纸底 + 朱字，一眼看得出「这个是我改的，不是页面认的」 */
+[data-identity-state="corrected"] .rn-identity__badge{background:var(--rn-paper-2);color:var(--rn-ink);
+  box-shadow:inset 0 0 0 1px var(--rn-rule-strong)}
 .rn-identity__actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
 .rn-identity__hint{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
 .rn-identity__form{margin-top:12px;display:grid;gap:8px}
@@ -8675,6 +8866,23 @@
 .rn-skeleton__line{height:12px;border-radius:6px;background:var(--rn-paper-3)}
 .rn-skeleton__line:nth-child(2){width:72%}
 .rn-skeleton__line:nth-child(3){width:48%}
+/* 首屏读本机数据时的占位（原型 data-skel）：树里几行、网格里几张卡，
+   让「正在读」和「本来就没有」一眼能分开，不闪一屏空态。 */
+.rn-nav__skel{padding:12px}
+.rn-nav__skel .rn-skeleton__line:nth-child(4){width:64%}
+.rn-nav__skel .rn-skeleton__line:nth-child(5){width:36%}
+.rn-notecard--skel{display:block;min-height:196px;padding:0;border:1px solid var(--rn-rule);
+  border-radius:var(--rn-radius-card);background:var(--rn-paper-3);box-shadow:none}
+/* ---- 数据四态里的「出错 / 空」（原型 states.css 的 st-state）---- */
+.rn-state{display:grid;gap:var(--rn-space-xs);align-content:start;margin:12px;padding:var(--rn-space-md);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-card);background:var(--rn-paper-2)}
+.rn-state__title{display:inline-flex;align-items:center;gap:var(--rn-space-xs);margin:0;color:var(--rn-ink);
+  font-weight:600;font-size:var(--rn-text-sm)}
+.rn-state__text{margin:0;color:var(--rn-ink-3);font-size:var(--rn-text-sm);line-height:1.6}
+.rn-state__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rn-space-xs);margin-top:2px}
+/* 只有标题前的标记是红的，说明文字用正文色（原型 states.html §4 的规矩） */
+[data-tree-error] .rn-state__title::before,[data-grid-error] .rn-state__title::before{
+  content:"";width:8px;height:8px;border-radius:50%;background:var(--rn-error)}
 
 /* ---- Toast ---- */
 /* 提示条落在右下角浮标的上方，不盖住「已收进红笺」 */
@@ -8695,6 +8903,11 @@
 .rn-sp-search input{padding-right:64px;border-radius:var(--rn-radius-pill)}
 .rn-sp-search__kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:1px 6px;
   border:1px solid var(--rn-rule-strong);border-radius:4px;color:var(--rn-muted);font:500 var(--rn-text-xs)/1.4 var(--rn-font);pointer-events:none}
+.rn-sp-search__clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:28px;
+  padding:0 8px;color:var(--rn-ink-2);font-size:16px;line-height:1}
+.rn-sp-search__clear:hover{color:var(--rn-ink);background:var(--rn-paper-2)}
+/* 有自己那颗清空按钮时，关掉浏览器原生的 X，免得一格里两个叉 */
+.rn-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .rn-sp-top__mgr{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
 .rn-sp-filters{justify-content:space-between;border-bottom:0;padding:0 var(--rn-space-md) var(--rn-space-sm)}
 .rn-sp-filters .rn-count{margin-left:0}
@@ -8945,6 +9158,11 @@
   white-space:pre-line;overflow-wrap:anywhere}
 .rn-readview__body--missing{padding:var(--rn-space-sm) var(--rn-space-md);border-radius:var(--rn-radius-row);
   background:var(--rn-paper-2);color:var(--rn-muted)}
+/* 「记个笔记」划的那一段引文：和我的批注分开摆，左边一道朱线 */
+.rn-readview__quote{margin:var(--rn-space-md) 0 0;padding:var(--rn-space-sm) var(--rn-space-md);
+  border-left:2px solid var(--rn-accent);background:var(--rn-paper-2);border-radius:0 var(--rn-radius-row) var(--rn-radius-row) 0;
+  color:var(--rn-ink-2);font-size:var(--rn-text-sm);line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.rn-readview__quote-label{display:block;margin-bottom:2px;color:var(--rn-muted);font-size:var(--rn-text-2xs)}
 .rn-readview__tags{margin-top:var(--rn-space-md)}
 .rn-readview__pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--rn-space-md)}
 .rn-readview__page{justify-self:start;max-width:100%;min-width:0}
@@ -9882,6 +10100,16 @@
   function currentPage() {
     return parsePage(location.href);
   }
+  function accountPathOf(board, accountId) {
+    if (!accountId) return void 0;
+    for (const d of board.domains) {
+      for (const r of d.directions) {
+        const hit = r.accounts.some((a) => a.id === accountId);
+        if (hit) return { domainId: d.id, directionId: r.id, label: `${d.name} / ${r.name}` };
+      }
+    }
+    return void 0;
+  }
   function runtime() {
     const c = globalThis.chrome;
     return (c == null ? void 0 : c.runtime) ?? null;
@@ -9901,6 +10129,7 @@
   let desiredTitle = "";
   let refreshPending = false;
   let currentKey = "unknown";
+  let boardCache = emptyBoard();
   let notebookReq = null;
   let lastIdentity = null;
   let lastProfileName = "";
@@ -10221,6 +10450,7 @@
         injectSheet(shadowRoot2);
         setHostVisible(true);
         const board2 = await readBoard();
+        boardCache = board2;
         root2.render(
           /* @__PURE__ */ jsxRuntimeExports.jsx(
             NotebookPop,
@@ -10275,7 +10505,9 @@
           title: chip.title,
           author: chip.author,
           accountId: chip.accountId,
-          href: cleanHref()
+          href: cleanHref(),
+          viaCard: true,
+          cardPath: accountPathOf(boardCache, chip.accountId)
         };
         scheduleRefresh();
       },
@@ -10290,6 +10522,7 @@
     rememberView({ ...base, status: "loading", identity: null, board: emptyBoard() }, "loading", null, emptyBoard());
     renderNow();
     const [fields, board] = await Promise.all([readPageFields(page.id), readBoard()]);
+    boardCache = board;
     const state = fields ? miniState(fields) : null;
     const domForProfile = page.kind === "profile" ? (() => {
       const dom = profileDomCandidate(page.id) || { userId: page.id, nickname: "", avatar: "" };

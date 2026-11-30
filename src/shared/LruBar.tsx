@@ -86,7 +86,9 @@ export function LruBar({ compact, action }: { compact?: boolean; action?: React.
       <button
         className="rn-btn rn-btn--quiet rn-btn--tiny"
         type="button"
-        disabled={busy || !status.enabled}
+        /* 手动休眠与「自动休眠」开关无关：关掉自动只是不再按上限兜底，
+           想手动收一批的时候按钮必须还能点（原型底栏同一条规矩） */
+        disabled={busy}
         data-lru-run
         onClick={() => { void run(); }}
       >

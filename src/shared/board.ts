@@ -135,6 +135,11 @@ export function capture(
       accountId,
       (payload.tags || []).map(t => clean(t)).filter(Boolean)
     );
+    /* 已经收过的号换了方向：这个号要**真的挪过去**，不能在两个方向各挂一份
+       （原型 inject.js：号已经收下之后再换方向，是挪不是复制）。
+       笔记本身按它自己的 directionId 走，这里只把账号节点从旧方向摘掉。 */
+    const elsewhere = accountNodesOf(next).filter(n => n.account.id === accountId && n.directionId !== withPath.path.directionId);
+    for (const old of elsewhere) next = detachAccount(next, old.directionId, accountId);
     // 主页资料是「页面写着的那几行」：归纳顺序不同、有的草稿只拿到封面时，
     // 后到的非空字段并进去，已存的不被空值抹掉。
     if (payload.profile) next = setAccountProfile(next, accountId, payload.profile);
@@ -168,6 +173,8 @@ export function capture(
     savedAt: now,
     tabTitle,
     href: clean(payload.href),
+    // 引文与批注分开存（「记个笔记」气泡）：空值不写，旧的只写批注的数据照常读
+    ...(clean(payload.quote) ? { quote: clean(payload.quote) } : {}),
     // 2026-11-23：封面与正文来自页面当时已经渲染出来的内容。
     // 空值不写，旧数据 / 只记了标题的情况照常工作。
     ...(clean(payload.cover) ? { cover: clean(payload.cover) } : {}),
@@ -221,6 +228,28 @@ function placeAccount(board: Board, path: PathRef, account: AccountNode): Board 
   return { ...board, domains };
 }
 
+/** 某个号当前挂在哪些方向下（同一棵树里可能存在多份；收号换方向时要清掉旧的） */
+function accountNodesOf(board: Board): { directionId: string; account: AccountNode }[] {
+  const out: { directionId: string; account: AccountNode }[] = [];
+  for (const d of board.domains) for (const r of d.directions) {
+    for (const a of r.accounts) if (a) out.push({ directionId: r.id, account: a });
+  }
+  return out;
+}
+
+/** 把账号节点从某个方向下摘掉（笔记留在它自己的方向里，不受影响） */
+function detachAccount(board: Board, directionId: string, accountId: string): Board {
+  return {
+    ...board,
+    domains: board.domains.map(d => ({
+      ...d,
+      directions: d.directions.map(r => (r.id === directionId
+        ? { ...r, accounts: r.accounts.filter(a => a.id !== accountId) }
+        : r))
+    }))
+  };
+}
+
 export function noteCount(board: Board): number {
   return Object.keys(board.notes).length;
 }
@@ -231,15 +260,20 @@ export function accountCount(board: Board): number {
   return ids.size;
 }
 
-export function recentNotes(board: Board, limit = 6): SavedNote[] {
-  return Object.values(board.notes).sort((a, b) => b.savedAt - a.savedAt).slice(0, limit);
+export function recentNotes(board: Board, limit = 6, includeArchived = false): SavedNote[] {
+  /* 归档 = 收起来：默认视图的「最近」不该再把它顶出来（原型 recentlist 只列没收起来的） */
+  return Object.values(board.notes)
+    .filter(n => includeArchived || n.archived !== true)
+    .sort((a, b) => b.savedAt - a.savedAt).slice(0, limit);
 }
 
-export function search(board: Board, query: string): SavedNote[] {
+export function search(board: Board, query: string, includeArchived = false): SavedNote[] {
   const q = clean(query).toLowerCase();
   if (!q) return [];
   return Object.values(board.notes)
-    .filter(n => n.archived !== true)
+    /* 归档只是收起来：侧边栏的「全部」里画得出来，就得搜得到。
+       默认仍按原型不把归档搜进「未归档」以外的视图，调用方按需打开。 */
+    .filter(n => includeArchived || n.archived !== true)
     .filter(n =>
       [n.title, n.accountName, n.annotation, n.domainName, n.directionName, ...n.tags]
         .some(v => v.toLowerCase().includes(q))
@@ -469,6 +503,24 @@ export function addTagsToNotes(board: Board, noteIds: string[], tags: string[]):
   return changed ? { ...board, notes } : board;
 }
 
+/** 给一批笔记设标签（多选条 / 右键「加标签」）：勾选结果就是最终集合，取消勾选会真的去掉 */
+export function setTagsOfNotes(board: Board, noteIds: string[], tags: string[]): Board {
+  const next = (tags || []).map(t => clean(t)).filter(Boolean);
+  const seen = new Set<string>();
+  const final = next.filter(t => (seen.has(t) ? false : (seen.add(t), true)));
+  const ids = new Set(noteIds);
+  if (ids.size === 0) return board;
+  let changed = false;
+  const notes: Record<string, SavedNote> = {};
+  for (const [key, note] of Object.entries(board.notes)) {
+    if (!ids.has(key)) { notes[key] = note; continue; }
+    const same = note.tags.length === final.length && note.tags.every((t, i) => t === final[i]);
+    if (!same) changed = true;
+    notes[key] = same ? note : { ...note, tags: final };
+  }
+  return changed ? { ...board, notes } : board;
+}
+
 /** 删掉一个领域 / 方向 / 账号：它下面的笔记一起删（原型「删除」对话框就是这么说的）。
  *  返回删掉的笔记 id，调用方可以据此提示「一起删了 N 篇」。 */
 export function removeBranch(
@@ -612,7 +664,124 @@ export function derivePageNoteId(pathname: string): string {
 }
 
 
-/** 只读校验：导入外部数据时必须过这一关，拒绝形状不对的内容 */
+/* ---------- 形状整理：坏数据只掉那一行，不让整棵树崩 ----------
+ *
+ * 2026-11-30 探针查出两个真实故障：
+ *   1. 缺 version 的树被 readBoard() 悄悄换成空树 —— 界面看起来就是「你什么都没收过」；
+ *   2. 半坏的树（direction 少了 accounts、account 少了 noteIds）让渲染层的
+ *      `r.accounts is not iterable` 直接白屏。
+ * 用户的真库已经丢过一次，所以这里的原则是：宁可少显示一行，也绝不白屏、绝不装空。
+ * 这个函数只补形状、不猜业务：缺的数组补 []，缺的字段补空值，认不出身份的节点丢掉。
+ */
+function asText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+function asCount(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+function asTextList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.length > 0) : [];
+}
+function asDict(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function sanitizeNote(raw: unknown, key: string): SavedNote | null {
+  const obj = asDict(raw);
+  if (!obj) return null;
+  const title = asText(obj.title) || asText(obj.id) || key;
+  return {
+    id: asText(obj.id) || key,
+    title,
+    accountId: asText(obj.accountId),
+    accountName: asText(obj.accountName),
+    avatar: asText(obj.avatar),
+    domainId: asText(obj.domainId),
+    directionId: asText(obj.directionId),
+    domainName: asText(obj.domainName),
+    directionName: asText(obj.directionName),
+    annotation: asText(obj.annotation),
+    ...(asText(obj.quote) ? { quote: asText(obj.quote) } : {}),
+    tags: asTextList(obj.tags),
+    ...(obj.starred === true ? { starred: true } : {}),
+    ...(obj.archived === true ? { archived: true } : {}),
+    ...(obj.archivedAt ? { archivedAt: asCount(obj.archivedAt) } : {}),
+    savedAt: asCount(obj.savedAt),
+    tabTitle: asText(obj.tabTitle) || title,
+    href: asText(obj.href),
+    ...(asText(obj.cover) ? { cover: asText(obj.cover) } : {}),
+    ...(asText(obj.body) ? { body: asText(obj.body) } : {}),
+    ...(asText(obj.postedAt) ? { postedAt: asText(obj.postedAt) } : {})
+  };
+}
+
+function sanitizeAccount(raw: unknown, known: Record<string, SavedNote>): AccountNode | null {
+  const obj = asDict(raw);
+  if (!obj) return null;
+  const id = asText(obj.id);
+  const name = asText(obj.name);
+  if (!id && !name) return null;
+  const profile = obj.profile ? cleanProfile(obj.profile as AccountProfile) : undefined;
+  return {
+    id: id || name,
+    name: name || id,
+    avatar: asText(obj.avatar) || profile?.avatar || '',
+    /* 指向已经不存在的笔记的 id 直接丢掉：留着会让「N 篇」和网格对不上 */
+    noteIds: asTextList(obj.noteIds).filter(n => known[n]),
+    createdAt: asCount(obj.createdAt) || Date.now(),
+    ...(asText(obj.annotation) ? { annotation: asText(obj.annotation) } : {}),
+    ...(asTextList(obj.tags).length ? { tags: asTextList(obj.tags) } : {}),
+    ...(profile ? { profile } : {})
+  };
+}
+
+function sanitizeDirection(raw: unknown, known: Record<string, SavedNote>): DirectionNode | null {
+  const obj = asDict(raw);
+  if (!obj) return null;
+  const id = asText(obj.id);
+  const name = asText(obj.name);
+  if (!id && !name) return null;
+  const accounts = Array.isArray(obj.accounts)
+    ? obj.accounts.map(a => sanitizeAccount(a, known)).filter((a): a is AccountNode => !!a)
+    : [];
+  return { id: id || name, name: name || id, accounts, createdAt: asCount(obj.createdAt) || Date.now() };
+}
+
+function sanitizeDomain(raw: unknown, known: Record<string, SavedNote>): DomainNode | null {
+  const obj = asDict(raw);
+  if (!obj) return null;
+  const id = asText(obj.id);
+  const name = asText(obj.name);
+  if (!id && !name) return null;
+  const directions = Array.isArray(obj.directions)
+    ? obj.directions.map(d => sanitizeDirection(d, known)).filter((d): d is DirectionNode => !!d)
+    : [];
+  return { id: id || name, name: name || id, directions, createdAt: asCount(obj.createdAt) || Date.now() };
+}
+
+/** 把一棵外形不保证的树整理成渲染层可以直接用、不会抛错的树 */
+export function sanitizeBoard(raw: Record<string, unknown>): Board {
+  const notes: Record<string, SavedNote> = {};
+  for (const [key, value] of Object.entries(asDict(raw.notes) || {})) {
+    const note = sanitizeNote(value, key);
+    if (note) notes[key] = note;
+  }
+  const domains = (Array.isArray(raw.domains) ? raw.domains : [])
+    .map(d => sanitizeDomain(d, notes)).filter((d): d is DomainNode => !!d);
+  const lastPath = asDict(raw.lastPath);
+  return {
+    version: 1,
+    domains,
+    notes,
+    lastPath: lastPath && asText(lastPath.domainId) && asText(lastPath.directionId)
+      ? { domainId: asText(lastPath.domainId), directionId: asText(lastPath.directionId), label: asText(lastPath.label) }
+      : null
+  };
+}
+
+/** 只读校验：导入外部数据 / 读本机存储时必须过这一关。
+ *  认不出是「一棵树」的内容直接拒收（version 与两个顶层字段），认得出但内部有残缺的
+ *  交给 sanitizeBoard 整理 —— 少一行也比白屏或装作空树强。 */
 export function validateBoard(raw: unknown): { ok: boolean; board: Board; error: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, board: emptyBoard(), error: '内容不是对象' };
@@ -623,9 +792,7 @@ export function validateBoard(raw: unknown): { ok: boolean; board: Board; error:
     return { ok: false, board: emptyBoard(), error: '缺少 domains 或 notes' };
   }
   try {
-    const board = JSON.parse(JSON.stringify(obj)) as Board;
-    if (!Array.isArray(board.domains)) throw new Error('domains');
-    return { ok: true, board, error: '' };
+    return { ok: true, board: sanitizeBoard(obj), error: '' };
   } catch {
     return { ok: false, board: emptyBoard(), error: '内容无法完整读取' };
   }

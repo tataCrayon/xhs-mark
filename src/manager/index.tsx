@@ -11,7 +11,8 @@ import { createRoot } from 'react-dom/client';
 import { ManagerApp } from './App';
 import { injectSheet } from '../styles/sheet';
 import { MSG } from '../shared/messages';
-import { readBoard } from '../shared/storage';
+import { loadBoard, phaseOf } from '../shared/storage';
+import type { BoardLoad } from '../shared/storage';
 import { validateBoard } from '../shared/board';
 import { useManager } from './store';
 import { readInbox, INBOX_KEY } from '../shared/inbox';
@@ -30,8 +31,18 @@ if (isExtension) {
     rootEl.hidden = false;
     const store = useManager;
     void readInbox().then(inbox => store.getState().setInbox(inbox));
-    void readBoard().then(board => {
-      store.getState().setBoard(board);
+
+    /* 数据四态（原型 states.html §4）：读本机数据 → 完整 / 空 / 出错。
+     * 出错时绝不把树当成空的：要说「数据没读出来 · 你的数据没有丢」，并给再读一次 / 导出备份。 */
+    const applyLoad = (result: BoardLoad): void => {
+      store.getState().setBoard(result.board);
+      store.getState().setPhase(phaseOf(result));
+    };
+    store.getState().setRepoll(() => { void loadBoard().then(applyLoad); });
+
+    void loadBoard().then(result => {
+      applyLoad(result);
+      const board = result.board;
       const params = new URLSearchParams(location.search);
       /* 别的页面「去管理页」带过来的定位（DESIGN-SYSTEM §7）：最深的那一层说了算 */
       const domainParam = params.get('domain');

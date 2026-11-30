@@ -323,15 +323,20 @@ const lastBoard = (page) => page.evaluate(() => {
     record('账号卡动作区有「归档」和「删除账号…」入口',
       acts.archive && acts.del && acts.delText.includes('删除账号'), JSON.stringify(acts));
     await page.evaluate(() => { document.querySelector('[data-account-delete]').click(); });
-    await page.waitForFunction(() => !!document.querySelector('[data-dlg-input]'), { timeout: 5000 });
+    await page.waitForFunction(() => !!document.querySelector('[data-dlg] [data-confirm]'), { timeout: 5000 });
     const delDlg = await page.evaluate(() => ({
       title: (document.querySelector('[data-dlg-title]') || {}).textContent || '',
-      copy: (document.querySelector('[data-delete-copy]') || {}).textContent || ''
+      copy: (document.querySelector('[data-delete-copy]') || {}).textContent || '',
+      typed: !!document.querySelector('[data-dlg-input]'),
+      archiveInstead: !!document.querySelector('[data-archive-instead]')
     }));
-    record('删除账号弹「打出名字」确认框，写明连带删掉的笔记数',
-      delDlg.title.includes('删除') && delDlg.copy.includes('篇笔记'), JSON.stringify(delDlg));
+    /* 2026-11-30 按原型改：只有「整个领域」和「清空全部」要打名字；账号 / 方向 / 笔记一步删，
+       旁边必须有「改成归档」这条稳当出口（原型 openDeleteConfirm 同一条规矩）。 */
+    record('删除账号直接确认并给「改成归档」出口，写明连带删掉的笔记数',
+      delDlg.title.includes('删除') && delDlg.copy.includes('篇笔记') && !delDlg.typed && delDlg.archiveInstead,
+      JSON.stringify(delDlg));
     await page.evaluate(() => { document.querySelector('[data-dlg-close]').click(); });
-    await page.waitForFunction(() => !document.querySelector('[data-dlg-input]'), { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector('[data-dlg]'), { timeout: 5000 });
 
     /* 改账号批注 → 真的写进 storage.local */
     await page.type('[data-account-note]', '。发货只等一天');
@@ -449,7 +454,9 @@ const lastBoard = (page) => page.evaluate(() => {
 
     /* 搜索收窄 */
     /* 2026-11-23：headless 里 page.type 会把中文倒序打成「玉白」（测试环境问题，不是界面问题）。
-     * 用原生 value setter + input 事件输入，React 才收到真实的一次「白玉」。 */
+     * 用原生 value setter + input 事件输入，React 才收到真实的一次「白玉」。
+     * 2026-11-30 按原型改：搜索是**全库**的（manager.js visible()：有 query 时忽略当前筛选），
+     * 所以此刻选中的是「花扑HUAPU」（3 篇），「白玉」仍要命中别的号下面的那条 → 2 篇。 */
     await page.evaluate(() => {
       const input = document.querySelector('.rn-search input');
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -457,10 +464,41 @@ const lastBoard = (page) => page.evaluate(() => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await page.waitForFunction(() =>
+      document.querySelectorAll('[data-note-grid] .rn-notecard').length === 2, { timeout: 5000 });
+    const afterSearch = await page.evaluate(() => ({
+      titles: [...document.querySelectorAll('[data-note-grid] .rn-notecard__title')].map(e => e.textContent.trim()),
+      owners: [...document.querySelectorAll('[data-note-grid] .rn-notecard__meta')].map(e => e.textContent.trim())
+    }));
+    record('搜索是全库的：在「花扑HUAPU」下搜「白玉」也命中别的号（白玉 → 2 篇）',
+      afterSearch.titles.length === 2 && afterSearch.titles.every(t => t.includes('白玉')) &&
+      afterSearch.owners.some(o => o.includes('白玉小铺')),
+      JSON.stringify(afterSearch));
+    /* 搜索也筛树（原型 manager.js filterTree）：命中分支自动展开，没命中的行不画 */
+    await page.evaluate(() => {
+      const input = document.querySelector('.rn-search input');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '素银');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForFunction(() =>
       document.querySelectorAll('[data-note-grid] .rn-notecard').length === 1, { timeout: 5000 });
-    const afterSearch = await page.evaluate(() =>
-      document.querySelector('[data-note-grid] .rn-notecard__title').textContent);
-    record('搜索真的收窄网格（白玉 → 1 篇）', afterSearch.includes('白玉'), afterSearch);
+    const treeFiltered = await page.evaluate(() => ({
+      rows: [...document.querySelectorAll('.rn-tree [data-select="account"]')].map(b => b.dataset.name),
+      notes: [...document.querySelectorAll('.rn-tree [data-note-id]')].map(b => b.dataset.noteId),
+      empty: !!document.querySelector('[data-tree-empty]')
+    }));
+    record('搜索同时筛树：只剩命中的账号与笔记行，没命中的不画',
+      treeFiltered.rows.length === 1 && treeFiltered.rows[0] === '花扑HUAPU' &&
+      treeFiltered.notes.length === 1 && treeFiltered.notes[0] === 'n2' && !treeFiltered.empty,
+      JSON.stringify(treeFiltered));
+    await page.evaluate(() => {
+      const input = document.querySelector('.rn-search input');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '白玉');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForFunction(() =>
+      document.querySelectorAll('[data-note-grid] .rn-notecard').length === 2, { timeout: 5000 });
     /* 聚焦 → 全选 → 退格，React 才会真的收到空值。
      * 注意：先前点过账号，账号筛选仍在生效，清掉搜索词后应回到该账号的 3 篇。 */
     await page.click('.rn-search input');
@@ -777,21 +815,25 @@ const lastBoard = (page) => page.evaluate(() => {
       !!tagged && tagged.notes.n2.tags.includes('蓝色'),
       tagged ? `n2 的标签：${tagged.notes.n2.tags.join(',') || '空'}` : '没有写入');
 
-    /* 右键「删除」：必须打出标题才解锁，删完树和网格都少一条 */
+    /* 右键「删除」：单条笔记不再要打名字（原型 requestDelete 对笔记直接删 + 撤销），
+       确认框照出、删完树和网格都少一条 */
     await rightClick(page, '[data-note-id="n3"]');
     await page.waitForFunction(() => !!document.querySelector('[data-menu]'), { timeout: 5000 });
     await page.evaluate(() => { document.querySelector('[data-menu] [data-action="delete"]').click(); });
     await page.waitForFunction(() => !!document.querySelector('[data-dlg] [data-confirm]'), { timeout: 5000 });
-    const delLocked = await page.evaluate(() => document.querySelector('[data-dlg] [data-confirm]').disabled);
-    await setField(page, '[data-dlg] [data-dlg-input]', '和田白玉配绳收尾');
-    await page.waitForFunction(() => !document.querySelector('[data-dlg] [data-confirm]').disabled, { timeout: 5000 });
+    const delReady = await page.evaluate(() => ({
+      locked: document.querySelector('[data-dlg] [data-confirm]').disabled,
+      typed: !!document.querySelector('[data-dlg] [data-dlg-input]'),
+      archiveInstead: !!document.querySelector('[data-archive-instead]')
+    }));
     await page.evaluate(() => { document.querySelector('[data-dlg] [data-confirm]').click(); });
     await page.waitForFunction(() => !document.querySelector('[data-note-id="n3"]'), { timeout: 5000 });
     const deleted = await lastBoard(page);
-    record('右键「删除」要先打出名字才解锁，删完笔记真的没了',
-      delLocked && !!deleted && !deleted.notes.n3 && deleted.domains[0].directions[0].accounts
+    record('右键「删除」单条笔记一步确认（附「改成归档」出口），删完笔记真的没了',
+      !delReady.locked && !delReady.typed && delReady.archiveInstead &&
+      !!deleted && !deleted.notes.n3 && deleted.domains[0].directions[0].accounts
         .every(a => !a.noteIds.includes('n3')),
-      `解锁前=${delLocked} / 剩 ${deleted ? Object.keys(deleted.notes).join(',') : '没有写入'}`);
+      `锁定=${delReady.locked} / 打字=${delReady.typed} / 剩 ${deleted ? Object.keys(deleted.notes).join(',') : '没有写入'}`);
 
     /* 右键「归档」：默认视图收起来，「全部收藏」还看得到并带角标 */
     await rightClick(page, '[data-note-id="n4"]');
@@ -888,18 +930,19 @@ const lastBoard = (page) => page.evaluate(() => {
     record('右键「在右侧打开」：留在管理页、把那条笔记的卡片定位闪一下（不整页跳走）',
       revealOpen.url === urlBefore && revealOpen.revealed, JSON.stringify(revealOpen));
 
-    /* Delete / Backspace 在笔记行上直接开删除确认（原型 manage.js 同一个键位） */
+    /* Delete / Backspace 在笔记行上直接开删除确认（原型 manage.js 同一个键位；
+       单条笔记一步确认，不再要打名字） */
     await page.evaluate(() => { document.querySelector('.rn-tree [data-note-id="n2"]').focus(); });
     await page.keyboard.press('Delete');
-    await page.waitForFunction(() => !!document.querySelector('#rn-dlg-delete'), { timeout: 5000 });
+    await page.waitForFunction(() => !!document.querySelector('[data-dlg] [data-confirm]'), { timeout: 5000 });
     const keyDelete = await page.evaluate(() => ({
       title: (document.querySelector('[data-dlg-title]') || {}).textContent || '',
       locked: document.querySelector('[data-dlg] [data-confirm]').disabled
     }));
     await page.evaluate(() => { document.querySelector('[data-dlg-close]').click(); });
     await page.waitForFunction(() => !document.querySelector('[data-dlg]'), { timeout: 5000 });
-    record('笔记行上按 Delete 直接开删除确认（仍要打出标题才解锁）',
-      keyDelete.title.includes('素银叠戴的两种戴法') && keyDelete.locked, JSON.stringify(keyDelete));
+    record('笔记行上按 Delete 直接开删除确认（单条笔记一步可确认）',
+      keyDelete.title.includes('素银叠戴的两种戴法') && !keyDelete.locked, JSON.stringify(keyDelete));
 
     /* 整理模式：不用按 ⌘，点行就是多选；批量条给出真的计数，批量归档能落盘 */
     await page.evaluate(() => { document.querySelector('[data-organize]').click(); });
@@ -932,7 +975,8 @@ const lastBoard = (page) => page.evaluate(() => {
       bulkBoard.notes.n4.archived === true,
       `${bulk.count} / 已归档：${bulkBoard ? Object.keys(bulkBoard.notes).filter(k => bulkBoard.notes[k].archived).join(',') : '没有写入'}`);
 
-    /* 批量删除不再是原生 confirm：也要在对话框里打出名字（「N 项」）才解锁 */
+    /* 批量删除不再是原生 confirm：对话框里有事实清单和「改成归档」出口，一步可确认
+       （2026-11-30 按原型：只有整个领域 / 清空全部要打名字） */
     await page.evaluate(() => {
       document.querySelector('.rn-tree [data-note-id="n1"]').click();
       document.querySelector('.rn-tree [data-note-id="n2"]').click();
@@ -942,22 +986,21 @@ const lastBoard = (page) => page.evaluate(() => {
       return !!bar && bar.textContent.includes('已选 2 个节点');
     }, { timeout: 5000 });
     await page.evaluate(() => { document.querySelector('[data-bulk-delete]').click(); });
-    await page.waitForFunction(() => !!document.querySelector('#rn-dlg-delete'), { timeout: 5000 });
+    await page.waitForFunction(() => !!document.querySelector('[data-dlg] [data-confirm]'), { timeout: 5000 });
     const bulkDel = await page.evaluate(() => ({
       title: (document.querySelector('[data-dlg-title]') || {}).textContent || '',
       locked: document.querySelector('[data-dlg] [data-confirm]').disabled,
-      copy: (document.querySelector('[data-delete-copy]') || {}).textContent || ''
+      copy: (document.querySelector('[data-delete-copy]') || {}).textContent || '',
+      typed: !!document.querySelector('[data-dlg] [data-dlg-input]')
     }));
-    await setField(page, '#rn-dlg-delete', '2 项');
-    await page.waitForFunction(() => !document.querySelector('[data-dlg] [data-confirm]').disabled, { timeout: 5000 });
     await page.evaluate(() => { document.querySelector('[data-dlg] [data-confirm]').click(); });
     await page.waitForFunction(() => !document.querySelector('[data-dlg]'), { timeout: 5000 });
     const afterBulkDelete = await lastBoard(page);
-    record('批量删除走「打字确认」对话框，删的是选中的那两篇',
-      bulkDel.title.includes('2 项') && bulkDel.locked && bulkDel.copy.includes('2 个节点') &&
+    record('批量删除走确认对话框（事实清单 + 一步确认），删的是选中的那两篇',
+      bulkDel.title.includes('2 项') && !bulkDel.locked && !bulkDel.typed && bulkDel.copy.includes('2 个节点') &&
       !!afterBulkDelete && !afterBulkDelete.notes.n1 && !afterBulkDelete.notes.n2 &&
       !!afterBulkDelete.notes.n4,
-      `${bulkDel.title} / 解锁前=${bulkDel.locked} / 剩 ${afterBulkDelete ? Object.keys(afterBulkDelete.notes).join(',') : '没有写入'}`);
+      `${bulkDel.title} / 锁定=${bulkDel.locked} / 剩 ${afterBulkDelete ? Object.keys(afterBulkDelete.notes).join(',') : '没有写入'}`);
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => !!document.querySelector('[data-note-grid]'), { timeout: 5000 });
 
@@ -1211,6 +1254,55 @@ const lastBoard = (page) => page.evaluate(() => {
     record('缺少扩展 API 时优雅降级（保留引导文案，不出错）',
       bareState.text.includes('需要从扩展里打开') && bareState.fallbackVisible && bareErrors.length === 0,
       bareErrors.join('；'));
+
+    /* 数据四态（原型 states.html §4）：坏数据 / 半坏数据 / 空树 各自长什么样。
+       2026-11-30 前的实现把读失败当成空树显示，半坏的树还会直接白屏。 */
+    const stateProbe = async (label, payload) => {
+      const p = await browser.newPage();
+      const errs = [];
+      p.on('pageerror', e => errs.push(e.message));
+      await p.evaluateOnNewDocument((b, v) => {
+        window.chrome = {
+          runtime: { id: 't', getManifest: () => ({ version: v }), getURL: x => 'chrome-extension://t/' + x,
+            onMessage: { addListener: () => {} }, sendMessage: () => Promise.resolve(undefined) },
+          storage: { local: {
+            get: async key => (key === 'rednote.board.v1' ? { 'rednote.board.v1': b } : {}),
+            set: async () => {} }, onChanged: { addListener: () => {} } },
+          tabs: { create: () => {}, query: async () => [], update: async () => {} },
+          windows: { update: async () => {} }
+        };
+      }, payload, manifestVersion);
+      await p.goto('file:///' + PAGE.split(path.sep).join('/'), { waitUntil: 'load' });
+      await new Promise(r => setTimeout(r, 900));
+      const out = await p.evaluate(() => ({
+        text: document.body.innerText.replace(/\s+/g, ' '),
+        treeError: !!document.querySelector('[data-tree-error]'),
+        gridError: !!document.querySelector('[data-grid-error]'),
+        emptyState: !!document.querySelector('[data-tree-empty-state]'),
+        retry: !!document.querySelector('[data-state-retry]'),
+        exportBtn: !!document.querySelector('[data-state-export]'),
+        rows: document.querySelectorAll('[data-nav] [role=treeitem]').length
+      }));
+      await p.close();
+      return { label, ...out, errs };
+    };
+    const corrupt = await stateProbe('缺 version', { domains: [], notes: {} });
+    record('坏数据不再装空树：树与网格都显示「数据没读出来」＋再读一次＋导出备份',
+      corrupt.treeError && corrupt.gridError && corrupt.retry && corrupt.exportBtn &&
+      corrupt.text.includes('你的数据没有丢') && !corrupt.emptyState && corrupt.errs.length === 0,
+      `${corrupt.text.slice(0, 90)} / errs=${corrupt.errs.join(';')}`);
+    const halfBad = await stateProbe('半坏', {
+      version: 1,
+      domains: [{ id: 'd1', name: 'X', directions: [{ id: 'r1', name: 'Y', accounts: [{ id: 'a1', name: 'Z' }] }] }],
+      notes: {}
+    });
+    record('半坏的树不再白屏：缺的字段补空、树照常渲染',
+      halfBad.rows >= 2 && halfBad.errs.length === 0 && !halfBad.treeError,
+      `${halfBad.rows} 行 / errs=${halfBad.errs.join(';')}`);
+    const emptyBoardState = await stateProbe('空树', { version: 1, domains: [], notes: {}, lastPath: null });
+    record('空树按原型说「还没收任何东西」并给「先放进收纳箱」',
+      emptyBoardState.emptyState && !emptyBoardState.treeError,
+      emptyBoardState.text.slice(0, 90));
   } finally {
     await browser.close();
   }

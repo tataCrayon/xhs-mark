@@ -7068,6 +7068,38 @@
   function clean(value, fallback = "") {
     return typeof value === "string" ? value.trim() : fallback;
   }
+  function cleanStats(raw) {
+    if (!raw) return void 0;
+    const short = (v) => {
+      const s = clean(v);
+      return s && s.length <= 12 ? s : "";
+    };
+    const out = {
+      follows: short(raw.follows),
+      fans: short(raw.fans),
+      likes: short(raw.likes),
+      capturedAt: typeof raw.capturedAt === "number" && raw.capturedAt > 0 ? raw.capturedAt : 0
+    };
+    if (!out.follows && !out.fans && !out.likes) return void 0;
+    if (!out.capturedAt) delete out.capturedAt;
+    return out;
+  }
+  function cleanProfile(raw) {
+    if (!raw) return void 0;
+    const out = {
+      redId: clean(raw.redId),
+      ipLocation: clean(raw.ipLocation),
+      bio: clean(raw.bio),
+      href: clean(raw.href),
+      avatar: clean(raw.avatar)
+    };
+    const stats = cleanStats(raw.stats);
+    if (stats) out.stats = stats;
+    const keys = Object.keys(out).filter((k) => out[k]);
+    if (keys.length === 0) return void 0;
+    for (const k of Object.keys(out)) if (!out[k]) delete out[k];
+    return out;
+  }
   function noteCount(board) {
     return Object.keys(board.notes).length;
   }
@@ -7076,13 +7108,13 @@
     for (const d of board.domains) for (const r of d.directions) for (const a of r.accounts) ids.add(a.id);
     return ids.size;
   }
-  function recentNotes(board, limit = 6) {
-    return Object.values(board.notes).sort((a, b) => b.savedAt - a.savedAt).slice(0, limit);
+  function recentNotes(board, limit = 6, includeArchived = false) {
+    return Object.values(board.notes).filter((n) => includeArchived || n.archived !== true).sort((a, b) => b.savedAt - a.savedAt).slice(0, limit);
   }
-  function search(board, query) {
+  function search(board, query, includeArchived = false) {
     const q = clean(query).toLowerCase();
     if (!q) return [];
-    return Object.values(board.notes).filter((n) => n.archived !== true).filter(
+    return Object.values(board.notes).filter((n) => includeArchived || n.archived !== true).filter(
       (n) => [n.title, n.accountName, n.annotation, n.domainName, n.directionName, ...n.tags].some((v) => v.toLowerCase().includes(q))
     ).sort((a, b) => b.savedAt - a.savedAt);
   }
@@ -7123,6 +7155,98 @@
     }
     return changed ? { ...board, notes } : board;
   }
+  function asText(value) {
+    return typeof value === "string" ? value : "";
+  }
+  function asCount(value, fallback = 0) {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  }
+  function asTextList(value) {
+    return Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.length > 0) : [];
+  }
+  function asDict(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  }
+  function sanitizeNote(raw, key) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const title = asText(obj.title) || asText(obj.id) || key;
+    return {
+      id: asText(obj.id) || key,
+      title,
+      accountId: asText(obj.accountId),
+      accountName: asText(obj.accountName),
+      avatar: asText(obj.avatar),
+      domainId: asText(obj.domainId),
+      directionId: asText(obj.directionId),
+      domainName: asText(obj.domainName),
+      directionName: asText(obj.directionName),
+      annotation: asText(obj.annotation),
+      ...asText(obj.quote) ? { quote: asText(obj.quote) } : {},
+      tags: asTextList(obj.tags),
+      ...obj.starred === true ? { starred: true } : {},
+      ...obj.archived === true ? { archived: true } : {},
+      ...obj.archivedAt ? { archivedAt: asCount(obj.archivedAt) } : {},
+      savedAt: asCount(obj.savedAt),
+      tabTitle: asText(obj.tabTitle) || title,
+      href: asText(obj.href),
+      ...asText(obj.cover) ? { cover: asText(obj.cover) } : {},
+      ...asText(obj.body) ? { body: asText(obj.body) } : {},
+      ...asText(obj.postedAt) ? { postedAt: asText(obj.postedAt) } : {}
+    };
+  }
+  function sanitizeAccount(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const profile = obj.profile ? cleanProfile(obj.profile) : void 0;
+    return {
+      id: id || name,
+      name: name || id,
+      avatar: asText(obj.avatar) || (profile == null ? void 0 : profile.avatar) || "",
+      /* 指向已经不存在的笔记的 id 直接丢掉：留着会让「N 篇」和网格对不上 */
+      noteIds: asTextList(obj.noteIds).filter((n) => known[n]),
+      createdAt: asCount(obj.createdAt) || Date.now(),
+      ...asText(obj.annotation) ? { annotation: asText(obj.annotation) } : {},
+      ...asTextList(obj.tags).length ? { tags: asTextList(obj.tags) } : {},
+      ...profile ? { profile } : {}
+    };
+  }
+  function sanitizeDirection(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const accounts = Array.isArray(obj.accounts) ? obj.accounts.map((a) => sanitizeAccount(a, known)).filter((a) => !!a) : [];
+    return { id: id || name, name: name || id, accounts, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeDomain(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const directions = Array.isArray(obj.directions) ? obj.directions.map((d) => sanitizeDirection(d, known)).filter((d) => !!d) : [];
+    return { id: id || name, name: name || id, directions, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeBoard(raw) {
+    const notes = {};
+    for (const [key, value] of Object.entries(asDict(raw.notes) || {})) {
+      const note = sanitizeNote(value, key);
+      if (note) notes[key] = note;
+    }
+    const domains = (Array.isArray(raw.domains) ? raw.domains : []).map((d) => sanitizeDomain(d, notes)).filter((d) => !!d);
+    const lastPath = asDict(raw.lastPath);
+    return {
+      version: 1,
+      domains,
+      notes,
+      lastPath: lastPath && asText(lastPath.domainId) && asText(lastPath.directionId) ? { domainId: asText(lastPath.domainId), directionId: asText(lastPath.directionId), label: asText(lastPath.label) } : null
+    };
+  }
   function validateBoard(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, board: emptyBoard(), error: "内容不是对象" };
@@ -7133,9 +7257,7 @@
       return { ok: false, board: emptyBoard(), error: "缺少 domains 或 notes" };
     }
     try {
-      const board = JSON.parse(JSON.stringify(obj));
-      if (!Array.isArray(board.domains)) throw new Error("domains");
-      return { ok: true, board, error: "" };
+      return { ok: true, board: sanitizeBoard(obj), error: "" };
     } catch {
       return { ok: false, board: emptyBoard(), error: "内容无法完整读取" };
     }
@@ -7146,18 +7268,26 @@
     return ((_a = c == null ? void 0 : c.storage) == null ? void 0 : _a.local) ?? null;
   }
   let memory$1 = emptyBoard();
-  async function readBoard() {
+  async function loadBoard() {
     const area = localArea$1();
-    if (!area) return memory$1;
+    if (!area) return { state: "ready", board: memory$1 };
     try {
       const bag = await area.get(STORAGE_KEY);
       const raw = bag && bag[STORAGE_KEY];
-      if (!raw) return emptyBoard();
+      if (!raw) return { state: "empty", board: emptyBoard() };
       const verdict = validateBoard(raw);
-      return verdict.ok ? verdict.board : emptyBoard();
+      if (verdict.ok) {
+        memory$1 = verdict.board;
+        return { state: "ready", board: verdict.board };
+      }
+      return { state: "corrupt", board: verdict.board, error: verdict.error, raw };
     } catch {
-      return emptyBoard();
+      return { state: "failed", board: emptyBoard(), error: "本机存储这次没有应答" };
     }
+  }
+  async function readBoard() {
+    const result = await loadBoard();
+    return result.board;
   }
   async function writeBoard(board) {
     memory$1 = board;
@@ -7176,11 +7306,22 @@
     setView: (view) => set({ view }),
     select: (selectedId) => set({ selectedId }),
     toggle: (key) => set((s) => ({ expanded: { ...s.expanded, [key]: !s.expanded[key] } })),
+    setExpandedAll: (map) => set({ expanded: map }),
     apply: (next) => {
       set({ board: next });
       void writeBoard(next);
     }
   }));
+  const DAY = 24 * 60 * 60 * 1e3;
+  function formatSavedAt(ts, now = Date.now()) {
+    if (!ts) return "";
+    const startOfDay = (t) => new Date(t).setHours(0, 0, 0, 0);
+    const days = Math.round((startOfDay(now) - startOfDay(ts)) / DAY);
+    if (days <= 0) return "今天收";
+    if (days === 1) return "昨天收";
+    if (days < 7) return `${days} 天前收`;
+    return `${new Date(ts).toLocaleDateString("zh-CN")}收`;
+  }
   const MSG = {
     READ_PAGE: "rednote/read-page",
     CAPTURE: "rednote/capture",
@@ -7283,7 +7424,7 @@
         {
           className: "rn-btn rn-btn--quiet rn-btn--tiny",
           type: "button",
-          disabled: busy || !status.enabled,
+          disabled: busy,
           "data-lru-run": true,
           onClick: () => {
             void run();
@@ -7588,12 +7729,12 @@
       if (view === "unarchived") return !note.archived;
       return true;
     };
-    const dimOnly = !hits;
+    const filtered = () => !!hits || view !== "all";
     const countOf = (ids) => ids.map((id) => board.notes[id]).filter((n) => n && shown(n)).length;
     return /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "rn-tree", role: "tree", "aria-label": "红笺的树", children: board.domains.map((domain) => {
       const dIds = domain.directions.flatMap((r) => r.accounts.flatMap((a) => a.noteIds));
       const dCount = countOf(dIds);
-      if (hits && dCount === 0) return null;
+      if (filtered() && dCount === 0) return null;
       const dKey = `d:${domain.id}`;
       const dOpen = hits ? true : expanded[dKey] !== false;
       return /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { role: "treeitem", "aria-expanded": dOpen, children: [
@@ -7618,7 +7759,7 @@
         dOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: domain.directions.map((direction) => {
           const rIds = direction.accounts.flatMap((a) => a.noteIds);
           const rCount = countOf(rIds);
-          if (hits && rCount === 0) return null;
+          if (filtered() && rCount === 0) return null;
           const rKey = `r:${direction.id}`;
           const rOpen = hits ? true : expanded[rKey] !== false;
           return /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { role: "treeitem", "aria-expanded": rOpen, children: [
@@ -7642,14 +7783,14 @@
             ] }),
             rOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: direction.accounts.map((account) => {
               const aCount = countOf(account.noteIds);
-              if (hits && aCount === 0) return null;
+              if (filtered() && aCount === 0) return null;
               const aKey = `a:${account.id}`;
               const aOpen = hits ? true : expanded[aKey] !== false;
               return /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { role: "treeitem", "aria-expanded": aOpen, children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsxs(
                   "div",
                   {
-                    className: `rn-node rn-node--account${dimOnly && view !== "all" && aCount === 0 ? " is-dimmed" : ""}`,
+                    className: "rn-node rn-node--account",
                     title: account.name,
                     children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -7676,12 +7817,12 @@
                   const note = board.notes[id];
                   if (!note) return null;
                   const hit = shown(note);
-                  if (hits && !hit) return null;
+                  if (filtered() && !hit) return null;
                   const mark = marks[id];
                   return /* @__PURE__ */ jsxRuntimeExports.jsx("li", { role: "treeitem", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
                     "button",
                     {
-                      className: `rn-node rn-node--note rn-sp-note${selectedId === id ? " is-selected" : ""}${hit ? "" : " is-dimmed"}`,
+                      className: `rn-node rn-node--note rn-sp-note${selectedId === id ? " is-selected" : ""}`,
                       type: "button",
                       "data-tab": mark || void 0,
                       title: note.title,
@@ -7723,9 +7864,10 @@
             " / ",
             note.accountName,
             "，",
-            new Date(note.savedAt).toLocaleDateString("zh-CN"),
-            " 收进"
-          ] })
+            formatSavedAt(note.savedAt),
+            note.archived ? " · 已归档" : ""
+          ] }),
+          note.quote && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-sp-sel__quote", "data-panel-quote": true, children: "还有划选的一段引文，去阅读里看" })
         ] }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--text rn-btn--tiny", type: "button", "aria-label": "收起选中条", onClick: () => select(null), children: "×" })
       ] }),
@@ -7800,9 +7942,9 @@
             type: "button",
             "data-panel-open-manager": true,
             onClick: () => {
-              void goManager({ noteId: note.id });
+              void goManager({ domainId: note.domainId, directionId: note.directionId, accountId: note.accountId });
             },
-            children: "在管理页打开"
+            children: "在管理页定位"
           }
         )
       ] })
@@ -7818,7 +7960,8 @@
     const select = usePanel((s) => s.select);
     const apply = usePanel((s) => s.apply);
     const expanded = usePanel((s) => s.expanded);
-    const toggle = usePanel((s) => s.toggle);
+    usePanel((s) => s.toggle);
+    const setExpandedAll = usePanel((s) => s.setExpandedAll);
     const [toast, setToast] = reactExports.useState(null);
     const [recentOpen, setRecentOpen] = reactExports.useState(() => typeof window !== "undefined" ? window.innerHeight >= 720 : true);
     const count = noteCount(board);
@@ -7828,6 +7971,23 @@
     const marks = useTabMarks(board);
     const [inbox, setInboxState] = reactExports.useState(null);
     const inboxCount = inbox ? inbox.items.length : 0;
+    const nodeKeys = reactExports.useMemo(() => {
+      const keys = [];
+      for (const d of board.domains) {
+        keys.push(`d:${d.id}`);
+        for (const r of d.directions) {
+          keys.push(`r:${r.id}`);
+          for (const a of r.accounts) keys.push(`a:${a.id}`);
+        }
+      }
+      return keys;
+    }, [board.domains]);
+    const anyOpen = nodeKeys.some((k) => expanded[k] !== false);
+    const toggleAll = () => {
+      const next = {};
+      for (const k of nodeKeys) next[k] = !anyOpen;
+      setExpandedAll(next);
+    };
     reactExports.useEffect(() => {
       void readInbox().then(setInboxState);
       try {
@@ -7856,9 +8016,13 @@
           input == null ? void 0 : input.select();
           return;
         }
-        if (event.key === "Escape" && typing) {
-          setQuery("");
-          event.target.blur();
+        if (event.key === "Escape") {
+          if (query) {
+            setQuery("");
+            if (typing) event.target.blur();
+            return;
+          }
+          if (selectedId) select(null);
         }
         if (event.key === "Delete" && !typing && selectedId && board.notes[selectedId]) {
           const before = board;
@@ -7870,7 +8034,7 @@
       };
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
-    }, [setQuery, selectedId, board, apply, select]);
+    }, [setQuery, selectedId, board, apply, select, query]);
     const sweepButton = /* @__PURE__ */ jsxRuntimeExports.jsx(
       "button",
       {
@@ -7906,7 +8070,18 @@
               onChange: (e) => setQuery(e.target.value)
             }
           ),
-          !query && /* @__PURE__ */ jsxRuntimeExports.jsx("kbd", { className: "rn-sp-search__kbd", "aria-hidden": "true", children: "Ctrl K" })
+          !query && /* @__PURE__ */ jsxRuntimeExports.jsx("kbd", { className: "rn-sp-search__kbd", "aria-hidden": "true", children: "Ctrl K" }),
+          !!query && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--text rn-btn--tiny rn-sp-search__clear",
+              type: "button",
+              "data-search-clear": true,
+              "aria-label": "清空搜索",
+              onClick: () => setQuery(""),
+              children: "×"
+            }
+          )
         ] }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
@@ -8002,26 +8177,27 @@
               className: "rn-btn rn-btn--text rn-btn--tiny",
               type: "button",
               "data-collapse-all": true,
-              onClick: () => {
-                const keys = board.domains.map((d) => `d:${d.id}`);
-                const anyOpen = keys.some((k) => expanded[k] !== false);
-                keys.forEach((k) => {
-                  if (expanded[k] !== false === anyOpen) toggle(k);
-                });
-              },
-              children: "全部收起"
+              onClick: toggleAll,
+              children: anyOpen ? "全部收起" : "全部展开"
             }
           )
         ] }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(DomainTree, { board, marks, hits }),
-        hits && visibleCount === 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty rn-empty--inline", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-empty__title", children: [
-            "没找到「",
-            query.trim(),
-            "」"
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", children: "搜的是标题、账号、批注和标签。" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: () => setQuery(""), children: "清空搜索" })
+        visibleCount === 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-empty rn-empty--inline", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__title", children: query.trim() ? `没找到「${query.trim()}」` : view === "annotated" ? "还没有写过批注的笔记" : "都归档了" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", children: query.trim() ? "搜的是标题、账号、批注和标签。换个词，或者换回「全部」再搜。" : "在阅读器或管理页里写的批注、没归档的笔记，会出现在这里。" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--quiet rn-btn--tiny",
+              type: "button",
+              onClick: () => {
+                if (query.trim()) setQuery("");
+                setView("all");
+              },
+              children: query.trim() ? "清空搜索" : "看全部"
+            }
+          )
         ] })
       ] }) }),
       selected && /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -8122,6 +8298,8 @@
 .rn-fab--done{background:var(--rn-paper);border-color:var(--rn-rule-strong);color:var(--rn-ink)}
 .rn-fab--done .rn-fab__icon{color:var(--rn-accent)}
 .rn-fab:disabled{cursor:default;opacity:.85}
+/* 作者行入口在视口里时不挂浮标（原型 .fab:not(.is-shown)）：同一屏只有一颗同义入口 */
+.rn-fab.is-off{display:none}
 /* 与平台「关注」同款：白底、1px 品牌红描边、全圆角、34px 高、14px 字号、不加阴影。
    宽度由内边距决定（16px），所以「收进红笺 / 已收进红笺」都只往左长，不会压到「关注」——
    定位用的是「离锚点最近那条边」，不是写死的 left。 */
@@ -8292,6 +8470,9 @@
 .rn-identity__name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rn-identity__badge{margin-left:auto;flex:none;padding:2px 8px;border-radius:var(--rn-radius-pill);
   background:var(--rn-accent-soft);color:var(--rn-accent);font-size:var(--rn-text-xs)}
+/* 用户改过号：徽标换成实心纸底 + 朱字，一眼看得出「这个是我改的，不是页面认的」 */
+[data-identity-state="corrected"] .rn-identity__badge{background:var(--rn-paper-2);color:var(--rn-ink);
+  box-shadow:inset 0 0 0 1px var(--rn-rule-strong)}
 .rn-identity__actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
 .rn-identity__hint{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
 .rn-identity__form{margin-top:12px;display:grid;gap:8px}
@@ -8340,6 +8521,23 @@
 .rn-skeleton__line{height:12px;border-radius:6px;background:var(--rn-paper-3)}
 .rn-skeleton__line:nth-child(2){width:72%}
 .rn-skeleton__line:nth-child(3){width:48%}
+/* 首屏读本机数据时的占位（原型 data-skel）：树里几行、网格里几张卡，
+   让「正在读」和「本来就没有」一眼能分开，不闪一屏空态。 */
+.rn-nav__skel{padding:12px}
+.rn-nav__skel .rn-skeleton__line:nth-child(4){width:64%}
+.rn-nav__skel .rn-skeleton__line:nth-child(5){width:36%}
+.rn-notecard--skel{display:block;min-height:196px;padding:0;border:1px solid var(--rn-rule);
+  border-radius:var(--rn-radius-card);background:var(--rn-paper-3);box-shadow:none}
+/* ---- 数据四态里的「出错 / 空」（原型 states.css 的 st-state）---- */
+.rn-state{display:grid;gap:var(--rn-space-xs);align-content:start;margin:12px;padding:var(--rn-space-md);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-card);background:var(--rn-paper-2)}
+.rn-state__title{display:inline-flex;align-items:center;gap:var(--rn-space-xs);margin:0;color:var(--rn-ink);
+  font-weight:600;font-size:var(--rn-text-sm)}
+.rn-state__text{margin:0;color:var(--rn-ink-3);font-size:var(--rn-text-sm);line-height:1.6}
+.rn-state__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rn-space-xs);margin-top:2px}
+/* 只有标题前的标记是红的，说明文字用正文色（原型 states.html §4 的规矩） */
+[data-tree-error] .rn-state__title::before,[data-grid-error] .rn-state__title::before{
+  content:"";width:8px;height:8px;border-radius:50%;background:var(--rn-error)}
 
 /* ---- Toast ---- */
 /* 提示条落在右下角浮标的上方，不盖住「已收进红笺」 */
@@ -8360,6 +8558,11 @@
 .rn-sp-search input{padding-right:64px;border-radius:var(--rn-radius-pill)}
 .rn-sp-search__kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:1px 6px;
   border:1px solid var(--rn-rule-strong);border-radius:4px;color:var(--rn-muted);font:500 var(--rn-text-xs)/1.4 var(--rn-font);pointer-events:none}
+.rn-sp-search__clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:28px;
+  padding:0 8px;color:var(--rn-ink-2);font-size:16px;line-height:1}
+.rn-sp-search__clear:hover{color:var(--rn-ink);background:var(--rn-paper-2)}
+/* 有自己那颗清空按钮时，关掉浏览器原生的 X，免得一格里两个叉 */
+.rn-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .rn-sp-top__mgr{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
 .rn-sp-filters{justify-content:space-between;border-bottom:0;padding:0 var(--rn-space-md) var(--rn-space-sm)}
 .rn-sp-filters .rn-count{margin-left:0}
@@ -8610,6 +8813,11 @@
   white-space:pre-line;overflow-wrap:anywhere}
 .rn-readview__body--missing{padding:var(--rn-space-sm) var(--rn-space-md);border-radius:var(--rn-radius-row);
   background:var(--rn-paper-2);color:var(--rn-muted)}
+/* 「记个笔记」划的那一段引文：和我的批注分开摆，左边一道朱线 */
+.rn-readview__quote{margin:var(--rn-space-md) 0 0;padding:var(--rn-space-sm) var(--rn-space-md);
+  border-left:2px solid var(--rn-accent);background:var(--rn-paper-2);border-radius:0 var(--rn-radius-row) var(--rn-radius-row) 0;
+  color:var(--rn-ink-2);font-size:var(--rn-text-sm);line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.rn-readview__quote-label{display:block;margin-bottom:2px;color:var(--rn-muted);font-size:var(--rn-text-2xs)}
 .rn-readview__tags{margin-top:var(--rn-space-md)}
 .rn-readview__pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--rn-space-md)}
 .rn-readview__page{justify-self:start;max-width:100%;min-width:0}

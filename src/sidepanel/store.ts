@@ -23,6 +23,8 @@ interface PanelState {
   setView: (view: PanelView) => void;
   select: (id: string | null) => void;
   toggle: (key: string) => void;
+  /** 一次换掉整张折叠表（「全部收起 / 全部展开」要收所有层，不是只收领域一层） */
+  setExpandedAll: (map: Record<string, boolean>) => void;
   apply: (next: Board) => void;
 }
 
@@ -37,6 +39,7 @@ export const usePanel = create<PanelState>((set) => ({
   setView: view => set({ view }),
   select: selectedId => set({ selectedId }),
   toggle: key => set(s => ({ expanded: { ...s.expanded, [key]: !s.expanded[key] } })),
+  setExpandedAll: map => set({ expanded: map }),
   apply: next => {
     set({ board: next });
     void writeBoard(next);

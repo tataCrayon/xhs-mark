@@ -7183,6 +7183,8 @@
         accountId,
         (payload.tags || []).map((t) => clean(t)).filter(Boolean)
       );
+      const elsewhere = accountNodesOf$1(next).filter((n) => n.account.id === accountId && n.directionId !== withPath2.path.directionId);
+      for (const old of elsewhere) next = detachAccount(next, old.directionId, accountId);
       if (payload.profile) next = setAccountProfile(next, accountId, payload.profile);
       return { board: { ...next, lastPath: withPath2.path }, note: null, tabTitle: "" };
     }
@@ -7213,6 +7215,8 @@
       savedAt: now,
       tabTitle,
       href: clean(payload.href),
+      // 引文与批注分开存（「记个笔记」气泡）：空值不写，旧的只写批注的数据照常读
+      ...clean(payload.quote) ? { quote: clean(payload.quote) } : {},
       // 2026-11-23：封面与正文来自页面当时已经渲染出来的内容。
       // 空值不写，旧数据 / 只记了标题的情况照常工作。
       ...clean(payload.cover) ? { cover: clean(payload.cover) } : {},
@@ -7261,6 +7265,22 @@
     }
     return { ...board, domains };
   }
+  function accountNodesOf$1(board) {
+    const out = [];
+    for (const d of board.domains) for (const r of d.directions) {
+      for (const a of r.accounts) if (a) out.push({ directionId: r.id, account: a });
+    }
+    return out;
+  }
+  function detachAccount(board, directionId, accountId) {
+    return {
+      ...board,
+      domains: board.domains.map((d) => ({
+        ...d,
+        directions: d.directions.map((r) => r.id === directionId ? { ...r, accounts: r.accounts.filter((a) => a.id !== accountId) } : r)
+      }))
+    };
+  }
   function noteCount(board) {
     return Object.keys(board.notes).length;
   }
@@ -7269,8 +7289,8 @@
     for (const d of board.domains) for (const r of d.directions) for (const a of r.accounts) ids.add(a.id);
     return ids.size;
   }
-  function recentNotes(board, limit = 6) {
-    return Object.values(board.notes).sort((a, b) => b.savedAt - a.savedAt).slice(0, limit);
+  function recentNotes(board, limit = 6, includeArchived = false) {
+    return Object.values(board.notes).filter((n) => includeArchived || n.archived !== true).sort((a, b) => b.savedAt - a.savedAt).slice(0, limit);
   }
   function renameNode(board, kind, id, name) {
     const next = clean(name);
@@ -7434,10 +7454,12 @@
   function unarchiveNotes(board, noteIds) {
     return setArchived(board, noteIds, false);
   }
-  function addTagsToNotes(board, noteIds, tags) {
-    const add = (tags || []).map((t) => clean(t)).filter(Boolean);
+  function setTagsOfNotes(board, noteIds, tags) {
+    const next = (tags || []).map((t) => clean(t)).filter(Boolean);
+    const seen = /* @__PURE__ */ new Set();
+    const final = next.filter((t) => seen.has(t) ? false : (seen.add(t), true));
     const ids = new Set(noteIds);
-    if (add.length === 0 || ids.size === 0) return board;
+    if (ids.size === 0) return board;
     let changed = false;
     const notes = {};
     for (const [key, note] of Object.entries(board.notes)) {
@@ -7445,10 +7467,9 @@
         notes[key] = note;
         continue;
       }
-      const merged = [...note.tags];
-      for (const t of add) if (!merged.includes(t)) merged.push(t);
-      if (merged.length !== note.tags.length) changed = true;
-      notes[key] = merged.length === note.tags.length ? note : { ...note, tags: merged };
+      const same = note.tags.length === final.length && note.tags.every((t, i) => t === final[i]);
+      if (!same) changed = true;
+      notes[key] = same ? note : { ...note, tags: final };
     }
     return changed ? { ...board, notes } : board;
   }
@@ -7561,6 +7582,98 @@
     }
     return false;
   }
+  function asText(value) {
+    return typeof value === "string" ? value : "";
+  }
+  function asCount(value, fallback = 0) {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  }
+  function asTextList(value) {
+    return Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.length > 0) : [];
+  }
+  function asDict(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  }
+  function sanitizeNote(raw, key) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const title = asText(obj.title) || asText(obj.id) || key;
+    return {
+      id: asText(obj.id) || key,
+      title,
+      accountId: asText(obj.accountId),
+      accountName: asText(obj.accountName),
+      avatar: asText(obj.avatar),
+      domainId: asText(obj.domainId),
+      directionId: asText(obj.directionId),
+      domainName: asText(obj.domainName),
+      directionName: asText(obj.directionName),
+      annotation: asText(obj.annotation),
+      ...asText(obj.quote) ? { quote: asText(obj.quote) } : {},
+      tags: asTextList(obj.tags),
+      ...obj.starred === true ? { starred: true } : {},
+      ...obj.archived === true ? { archived: true } : {},
+      ...obj.archivedAt ? { archivedAt: asCount(obj.archivedAt) } : {},
+      savedAt: asCount(obj.savedAt),
+      tabTitle: asText(obj.tabTitle) || title,
+      href: asText(obj.href),
+      ...asText(obj.cover) ? { cover: asText(obj.cover) } : {},
+      ...asText(obj.body) ? { body: asText(obj.body) } : {},
+      ...asText(obj.postedAt) ? { postedAt: asText(obj.postedAt) } : {}
+    };
+  }
+  function sanitizeAccount(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const profile = obj.profile ? cleanProfile(obj.profile) : void 0;
+    return {
+      id: id || name,
+      name: name || id,
+      avatar: asText(obj.avatar) || (profile == null ? void 0 : profile.avatar) || "",
+      /* 指向已经不存在的笔记的 id 直接丢掉：留着会让「N 篇」和网格对不上 */
+      noteIds: asTextList(obj.noteIds).filter((n) => known[n]),
+      createdAt: asCount(obj.createdAt) || Date.now(),
+      ...asText(obj.annotation) ? { annotation: asText(obj.annotation) } : {},
+      ...asTextList(obj.tags).length ? { tags: asTextList(obj.tags) } : {},
+      ...profile ? { profile } : {}
+    };
+  }
+  function sanitizeDirection(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const accounts = Array.isArray(obj.accounts) ? obj.accounts.map((a) => sanitizeAccount(a, known)).filter((a) => !!a) : [];
+    return { id: id || name, name: name || id, accounts, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeDomain(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const directions = Array.isArray(obj.directions) ? obj.directions.map((d) => sanitizeDirection(d, known)).filter((d) => !!d) : [];
+    return { id: id || name, name: name || id, directions, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeBoard(raw) {
+    const notes = {};
+    for (const [key, value] of Object.entries(asDict(raw.notes) || {})) {
+      const note = sanitizeNote(value, key);
+      if (note) notes[key] = note;
+    }
+    const domains = (Array.isArray(raw.domains) ? raw.domains : []).map((d) => sanitizeDomain(d, notes)).filter((d) => !!d);
+    const lastPath = asDict(raw.lastPath);
+    return {
+      version: 1,
+      domains,
+      notes,
+      lastPath: lastPath && asText(lastPath.domainId) && asText(lastPath.directionId) ? { domainId: asText(lastPath.domainId), directionId: asText(lastPath.directionId), label: asText(lastPath.label) } : null
+    };
+  }
   function validateBoard(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, board: emptyBoard(), error: "内容不是对象" };
@@ -7571,9 +7684,7 @@
       return { ok: false, board: emptyBoard(), error: "缺少 domains 或 notes" };
     }
     try {
-      const board = JSON.parse(JSON.stringify(obj));
-      if (!Array.isArray(board.domains)) throw new Error("domains");
-      return { ok: true, board, error: "" };
+      return { ok: true, board: sanitizeBoard(obj), error: "" };
     } catch {
       return { ok: false, board: emptyBoard(), error: "内容无法完整读取" };
     }
@@ -7796,18 +7907,30 @@
     return ((_a = c == null ? void 0 : c.storage) == null ? void 0 : _a.local) ?? null;
   }
   let memory = emptyBoard();
-  async function readBoard() {
+  async function loadBoard() {
     const area = localArea$1();
-    if (!area) return memory;
+    if (!area) return { state: "ready", board: memory };
     try {
       const bag = await area.get(STORAGE_KEY);
       const raw = bag && bag[STORAGE_KEY];
-      if (!raw) return emptyBoard();
+      if (!raw) return { state: "empty", board: emptyBoard() };
       const verdict = validateBoard(raw);
-      return verdict.ok ? verdict.board : emptyBoard();
+      if (verdict.ok) {
+        memory = verdict.board;
+        return { state: "ready", board: verdict.board };
+      }
+      return { state: "corrupt", board: verdict.board, error: verdict.error, raw };
     } catch {
-      return emptyBoard();
+      return { state: "failed", board: emptyBoard(), error: "本机存储这次没有应答" };
     }
+  }
+  function phaseOf(result) {
+    if (result.state === "ready") {
+      const empty = result.board.domains.length === 0 && Object.keys(result.board.notes).length === 0;
+      return { phase: empty ? "empty" : "ready", error: "" };
+    }
+    if (result.state === "empty") return { phase: "empty", error: "" };
+    return { phase: "error", error: result.error };
   }
   async function writeBoard(board) {
     memory = board;
@@ -7889,6 +8012,11 @@
   }
   const useManager = create((set) => ({
     board: emptyBoard(),
+    phase: { phase: "loading", error: "" },
+    setPhase: (info) => set({ phase: info }),
+    repoll: () => {
+    },
+    setRepoll: (run) => set({ repoll: run }),
     inbox: { version: 1, items: [], dismissed: [] },
     view: "work",
     query: "",
@@ -7911,13 +8039,16 @@
     showToast: (text, action) => set({ toast: { text, action } }),
     clearToast: () => set({ toast: null }),
     setBoard: (board) => set({ board }),
+    segment: "scope",
+    /* 选节点一定回到「这个分类」段（原型 selectSingle() 里 state.filter='account' 同一条规矩） */
+    setSegment: (segment) => set({ segment }),
     setInbox: (inbox) => {
       set({ inbox });
       void writeInbox(inbox);
     },
     setView: (view) => set({ view }),
     setQuery: (query) => set({ query }),
-    select: (selection) => set({ selection, selectedNote: null }),
+    select: (selection) => set({ selection, selectedNote: null, segment: "scope" }),
     setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
     toggle: (key) => set((s) => ({ expanded: { ...s.expanded, [key]: !s.expanded[key] } })),
     setNotice: (notice) => set({ notice }),
@@ -8174,12 +8305,8 @@
         return;
       }
       const tags = [...picked, ...[draft.trim()].filter(Boolean)];
-      if (tags.length === 0) {
-        close();
-        return;
-      }
-      apply(addTagsToNotes(board, ids, tags));
-      say(`已给 ${ids.length} 篇打上标签：${tags.join("、")}。`);
+      apply(setTagsOfNotes(board, ids, tags));
+      say(tags.length ? `已把 ${ids.length} 篇的标签设成：${tags.join("、")}。` : `已清掉 ${ids.length} 篇的标签。`);
       close();
     };
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(
@@ -8239,17 +8366,25 @@
     const close = useShell((s) => s.closeDialog);
     const say = useShell((s) => s.say);
     const [typed, setTyped] = reactExports.useState("");
-    const expect = target.batch ? `${target.batch.length} 项` : target.name;
-    const notes = target.batch || target.kind !== "note" ? targetNotes(board, target) : [];
+    const needsTyping = !target.batch && target.kind === "domain";
+    const expect = needsTyping ? target.name : "";
+    const notes = targetNotes(board, target);
     const copy = target.batch ? `选中的 ${target.batch.length} 个节点下面共 ${notes.length} 篇笔记，批注和标签会一起删掉，这台浏览器里找不回来了。` : target.kind === "note" ? "这条笔记的批注和标签会一起删掉，这台浏览器里找不回来了。" : `它下面的 ${notes.length} 篇笔记、批注和标签会一起删掉，这台浏览器里找不回来了。`;
     const commit = () => {
-      if (typed.trim() !== expect) return;
+      if (needsTyping && typed.trim() !== expect) return;
       if (target.batch) {
         let next = board;
         for (const id of notes) next = removeNote(next, id);
+        for (const key of target.batch) {
+          const kind = key[0];
+          const id = key.slice(2);
+          if (kind === "d" || kind === "r" || kind === "a") {
+            next = removeBranch(next, kind === "d" ? "domain" : kind === "r" ? "direction" : "account", id).board;
+          }
+        }
         apply(next);
         clearMulti();
-        say(`已删除 ${notes.length} 篇笔记。`);
+        say(`已删除选中的 ${target.batch.length} 项，连同 ${notes.length} 篇笔记。`);
       } else if (target.kind === "note") {
         apply(removeNote(board, target.id));
         say(`已删除「${target.name}」。`);
@@ -8261,11 +8396,20 @@
       }
       close();
     };
+    const canArchive = !target.batch && notes.length > 0;
+    const archiveInstead = () => {
+      if (!canArchive) return;
+      apply(setArchived(board, notes, true));
+      if (target.kind !== "note") select(null);
+      say(`没有删：「${target.name}」下的 ${notes.length} 篇已归档，在「全部收藏」里还能看到。`);
+      close();
+    };
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(
       Dlg,
       {
         title: target.batch ? `删除这 ${target.batch.length} 项？` : `删除「${target.name}」？`,
         foot: /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+          canArchive && /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", "data-archive-instead": true, onClick: archiveInstead, children: "改成归档" }),
           /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: close, children: "取消" }),
           /* @__PURE__ */ jsxRuntimeExports.jsx(
             "button",
@@ -8274,7 +8418,7 @@
               type: "button",
               "data-confirm": true,
               "data-danger": true,
-              disabled: typed.trim() !== expect,
+              disabled: needsTyping && typed.trim() !== expect,
               onClick: commit,
               children: "删除"
             }
@@ -8282,7 +8426,8 @@
         ] }),
         children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("p", { style: { margin: 0 }, "data-delete-copy": true, children: copy }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-field", children: [
+          canArchive && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", style: { margin: 0 }, children: "只是收起来的话点「改成归档」：默认视图看不见，「全部收藏」里还在，随时能恢复。" }),
+          needsTyping && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-field", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "rn-field__label", htmlFor: "rn-dlg-delete", children: [
               "输入 ",
               expect,
@@ -8308,14 +8453,16 @@
       }
     );
   }
-  function NewDirectionDialog() {
+  function NewDirectionDialog({ target }) {
     var _a;
     const board = useManager((s) => s.board);
     const apply = useManager((s) => s.apply);
     const select = useManager((s) => s.select);
     const close = useShell((s) => s.closeDialog);
     const say = useShell((s) => s.say);
-    const [parent, setParent] = reactExports.useState(((_a = board.domains[0]) == null ? void 0 : _a.id) || "");
+    const [parent, setParent] = reactExports.useState(
+      target && target.kind === "domain" && board.domains.some((d) => d.id === target.id) ? target.id : ((_a = board.domains[0]) == null ? void 0 : _a.id) || ""
+    );
     const [name, setName] = reactExports.useState("");
     const domain = board.domains.find((d) => d.id === parent);
     const commit = () => {
@@ -8770,7 +8917,7 @@
       (dialog == null ? void 0 : dialog.kind) === "move" && dialog.target && /* @__PURE__ */ jsxRuntimeExports.jsx(MoveDialog, { target: dialog.target }),
       (dialog == null ? void 0 : dialog.kind) === "tag" && dialog.target && /* @__PURE__ */ jsxRuntimeExports.jsx(TagDialog, { target: dialog.target }),
       (dialog == null ? void 0 : dialog.kind) === "delete" && dialog.target && /* @__PURE__ */ jsxRuntimeExports.jsx(DeleteDialog, { target: dialog.target }),
-      (dialog == null ? void 0 : dialog.kind) === "new" && /* @__PURE__ */ jsxRuntimeExports.jsx(NewDirectionDialog, {}),
+      (dialog == null ? void 0 : dialog.kind) === "new" && /* @__PURE__ */ jsxRuntimeExports.jsx(NewDirectionDialog, { target: dialog.target }),
       (dialog == null ? void 0 : dialog.kind) === "settings" && /* @__PURE__ */ jsxRuntimeExports.jsx(SettingsDialog, {}),
       toast && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-toasts", role: "status", "aria-live": "polite", "data-toasts": true, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-toast", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: "rn-toast__dot", "aria-hidden": "true" }),
@@ -8863,7 +9010,7 @@
         {
           className: "rn-btn rn-btn--quiet rn-btn--tiny",
           type: "button",
-          disabled: busy || !status.enabled,
+          disabled: busy,
           "data-lru-run": true,
           onClick: () => {
             void run();
@@ -9444,8 +9591,48 @@ ${task.trim()}
     }
     return out;
   }
+  function treeMatch(board, query) {
+    const q = query.trim().toLowerCase();
+    const self = (text) => text.toLowerCase().includes(q);
+    const domains = /* @__PURE__ */ new Set();
+    const directions = /* @__PURE__ */ new Set();
+    const accounts = /* @__PURE__ */ new Set();
+    const notes = /* @__PURE__ */ new Set();
+    for (const d of board.domains) {
+      const dSelf = self(d.name);
+      for (const r of d.directions) {
+        const rSelf = dSelf || self(r.name);
+        for (const a of r.accounts) {
+          const aSelf = rSelf || self(a.name);
+          for (const id of a.noteIds) {
+            const note = board.notes[id];
+            const noteHit = aSelf || !!note && [note.title, note.annotation, ...note.tags].some(self);
+            if (noteHit) {
+              notes.add(id);
+              accounts.add(a.id);
+              directions.add(r.id);
+              domains.add(d.id);
+            }
+          }
+          if (aSelf) {
+            accounts.add(a.id);
+            directions.add(r.id);
+            domains.add(d.id);
+          }
+        }
+        if (rSelf) {
+          directions.add(r.id);
+          domains.add(d.id);
+        }
+      }
+      if (dSelf) domains.add(d.id);
+    }
+    return { domains, directions, accounts, notes };
+  }
   function NavCard() {
     const board = useManager((s) => s.board);
+    const phase = useManager((s) => s.phase);
+    const repoll = useManager((s) => s.repoll);
     const expanded = useManager((s) => s.expanded);
     const toggle = useManager((s) => s.toggle);
     const select = useManager((s) => s.select);
@@ -9464,6 +9651,11 @@ ${task.trim()}
     const [edit, setEdit] = reactExports.useState(null);
     const [adding, setAdding] = reactExports.useState(false);
     const [creating, setCreating] = reactExports.useState(false);
+    const query = useManager((s) => s.query);
+    const matches2 = reactExports.useMemo(
+      () => query.trim() ? treeMatch(board, query) : null,
+      [board, query]
+    );
     const [newParent, setNewParent] = reactExports.useState("");
     const [newName, setNewName] = reactExports.useState("");
     const saveRename = () => {
@@ -9656,303 +9848,368 @@ ${task.trim()}
         )
       ] }),
       adding && /* @__PURE__ */ jsxRuntimeExports.jsx(QuickAdd, {}),
-      board.domains.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", style: { margin: "12px" }, children: "这棵树还空着。在小红书笔记详情页点「收藏到红笺」，或去收纳箱把打开中的页面整理进来。" }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "rn-tree", role: "tree", "aria-label": "红笺的树", children: board.domains.map((domain) => {
-        const dKey = `d:${domain.id}`;
-        const dOpen = expanded[dKey] !== false;
-        const notes = domainNotes(board, domain);
-        const accountTotal = domain.directions.reduce((n, r) => n + r.accounts.length, 0);
-        const dirCount = domain.directions.length;
-        const latest = notes.slice().sort((a, b) => b.savedAt - a.savedAt)[0];
-        const latestText = latest ? `${dirCount} 个方向，最近收 ${latest.title}` : `${dirCount} 个方向，${accountTotal} 个账号还没有笔记`;
-        return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-          "li",
+      phase.phase === "loading" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-skeleton rn-nav__skel", "data-skel": true, "aria-hidden": "true", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-skeleton__line" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-skeleton__line" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-skeleton__line" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-skeleton__line" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-skeleton__line" })
+      ] }),
+      phase.phase === "error" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-state", "data-tree-error": true, role: "alert", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-state__title", children: "数据没读出来" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-state__text", children: [
+          "本机存储这次没有应答，你的数据没有丢。",
+          phase.error ? `（${phase.error}）` : ""
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-state__actions", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", "data-state-retry": true, onClick: repoll, children: "再读一次" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--text rn-btn--tiny",
+              type: "button",
+              "data-state-export": true,
+              onClick: () => {
+                var _a, _b;
+                const area = (_b = (_a = globalThis.chrome) == null ? void 0 : _a.storage) == null ? void 0 : _b.local;
+                void (area == null ? void 0 : area.get("rednote.board.v1").then((bag) => {
+                  download(
+                    `红笺-存储原始内容-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`,
+                    JSON.stringify(bag || {}, null, 2),
+                    "application/json"
+                  );
+                }));
+              },
+              children: "导出备份"
+            }
+          )
+        ] })
+      ] }),
+      phase.phase === "empty" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-state", "data-tree-empty-state": true, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-state__title", children: "还没收任何东西" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-state__text", children: "在小红书笔记详情页点「收藏到红笺」，或把开着的页面先放进收纳箱，之后慢慢归类。" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-state__actions", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
           {
-            role: "treeitem",
-            "aria-expanded": dOpen,
-            "aria-selected": multi.includes(dKey) ? "true" : void 0,
-            children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                "div",
-                {
-                  className: nodeClass("domain", filters.domainId === domain.id && !filters.directionId, !dOpen, multi.includes(dKey)),
-                  onContextMenu: (e) => rowMenu(e, { kind: "domain", id: domain.id, name: domain.name }),
-                  children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "button",
-                      {
-                        className: "rn-node__twisty",
-                        type: "button",
-                        "aria-label": dOpen ? `折叠 ${domain.name}` : `展开 ${domain.name}`,
-                        "aria-expanded": dOpen,
-                        onClick: () => toggle(dKey),
-                        children: dOpen ? "▾" : "▸"
-                      }
-                    ),
-                    (edit == null ? void 0 : edit.key) === dKey ? renameRow(dKey, "domain", domain.id) : /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "button",
-                      {
-                        className: "rn-node__main",
-                        type: "button",
-                        "data-select": "domain",
-                        "data-name": domain.name,
-                        "aria-current": filters.domainId === domain.id && !filters.directionId ? "true" : void 0,
-                        onClick: (e) => rowClick(e, dKey, () => selectDomain(domain)),
-                        onKeyDown: (e) => rowKeyDown(e, { kind: "domain", id: domain.id, name: domain.name }),
-                        children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
-                          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__titleline", children: [
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: domain.name }),
-                            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__badge", children: [
-                              notes.length,
-                              " 篇"
-                            ] }),
-                            !dOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__folded", children: "已收起" })
-                          ] }),
-                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview-text", children: latestText }) })
-                        ] })
-                      }
-                    ),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "button",
-                      {
-                        className: "rn-node__edit",
-                        type: "button",
-                        "aria-label": `给${domain.name}改名`,
-                        onClick: (e) => {
-                          e.stopPropagation();
-                          startRename(dKey, "domain", domain.id, domain.name);
-                        },
-                        children: "✎"
-                      }
-                    )
-                  ]
+            className: "rn-btn rn-btn--tiny",
+            type: "button",
+            "data-state-sweep": true,
+            onClick: () => {
+              void sweepOpenTabs().then((reply) => {
+                if (!reply) {
+                  setNotice("归纳要连上扩展后台：请在扩展里打开这个页面。");
+                  return;
                 }
-              ),
-              dOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: domain.directions.map((direction) => {
-                const rKey = `r:${direction.id}`;
-                const rOpen = expanded[rKey] !== false;
-                const dirNotes = directionNotes(board, direction);
-                const latestDir = dirNotes.slice().sort((a, b) => b.savedAt - a.savedAt)[0];
-                const accountNames = direction.accounts.map((a) => a.name).filter(Boolean);
-                const previewText = `${direction.accounts.length} 个账号` + (accountNames.length ? `，最近活跃 ${accountNames[0]}` : "") + (latestDir ? `，${formatSavedAt(latestDir.savedAt)}` : "");
-                return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                  "li",
+                setNotice(`已把 ${reply.added} 个打开中的页面放进收纳箱，跳过 ${reply.skipped} 个。去收纳箱逐条处置。`);
+                if (reply.added > 0) useManager.getState().setView("inbox");
+              });
+            },
+            children: "先放进收纳箱"
+          }
+        ) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("ul", { className: "rn-tree", role: "tree", "aria-label": "红笺的树", children: [
+        board.domains.filter((domain) => !matches2 || matches2.domains.has(domain.id)).map((domain) => {
+          const dKey = `d:${domain.id}`;
+          const dOpen = matches2 ? true : expanded[dKey] !== false;
+          const notes = domainNotes(board, domain);
+          const accountTotal = domain.directions.reduce((n, r) => n + r.accounts.length, 0);
+          const dirCount = domain.directions.length;
+          const latest = notes.slice().sort((a, b) => b.savedAt - a.savedAt)[0];
+          const latestText = latest ? `${dirCount} 个方向，最近收 ${latest.title}` : `${dirCount} 个方向，${accountTotal} 个账号还没有笔记`;
+          return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "li",
+            {
+              role: "treeitem",
+              "aria-expanded": dOpen,
+              "aria-selected": multi.includes(dKey) ? "true" : void 0,
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "div",
                   {
-                    role: "treeitem",
-                    "aria-expanded": rOpen,
-                    "aria-selected": multi.includes(rKey) ? "true" : void 0,
+                    className: nodeClass("domain", filters.domainId === domain.id && !filters.directionId, !dOpen, multi.includes(dKey)),
+                    onContextMenu: (e) => rowMenu(e, { kind: "domain", id: domain.id, name: domain.name }),
                     children: [
-                      /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                        "div",
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "button",
                         {
-                          className: nodeClass("direction", filters.directionId === direction.id && !filters.accountId, !rOpen, multi.includes(rKey)),
-                          onContextMenu: (e) => rowMenu(e, { kind: "direction", id: direction.id, name: direction.name }),
-                          children: [
-                            /* @__PURE__ */ jsxRuntimeExports.jsx(
-                              "button",
-                              {
-                                className: "rn-node__twisty",
-                                type: "button",
-                                "aria-label": rOpen ? `折叠 ${direction.name}` : `展开 ${direction.name}`,
-                                "aria-expanded": rOpen,
-                                onClick: () => toggle(rKey),
-                                children: rOpen ? "▾" : "▸"
-                              }
-                            ),
-                            (edit == null ? void 0 : edit.key) === rKey ? renameRow(rKey, "direction", direction.id) : /* @__PURE__ */ jsxRuntimeExports.jsx(
-                              "button",
-                              {
-                                className: "rn-node__main",
-                                type: "button",
-                                "data-select": "direction",
-                                "data-name": direction.name,
-                                "aria-current": filters.directionId === direction.id && !filters.accountId ? "true" : void 0,
-                                onClick: (e) => rowClick(e, rKey, () => selectDirection(domain, direction)),
-                                onKeyDown: (e) => rowKeyDown(e, { kind: "direction", id: direction.id, name: direction.name }),
-                                children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
-                                  /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__titleline", children: [
-                                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: direction.name }),
-                                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__badge", children: [
-                                      dirNotes.length,
-                                      " 篇"
-                                    ] }),
-                                    !rOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__folded", children: "已收起" })
-                                  ] }),
-                                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview-text", children: previewText }) })
-                                ] })
-                              }
-                            ),
-                            /* @__PURE__ */ jsxRuntimeExports.jsx(
-                              "button",
-                              {
-                                className: "rn-node__edit",
-                                type: "button",
-                                "aria-label": `给${direction.name}改名`,
-                                onClick: (e) => {
-                                  e.stopPropagation();
-                                  startRename(rKey, "direction", direction.id, direction.name);
-                                },
-                                children: "✎"
-                              }
-                            )
-                          ]
+                          className: "rn-node__twisty",
+                          type: "button",
+                          "aria-label": dOpen ? `折叠 ${domain.name}` : `展开 ${domain.name}`,
+                          "aria-expanded": dOpen,
+                          onClick: () => toggle(dKey),
+                          children: dOpen ? "▾" : "▸"
                         }
                       ),
-                      rOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: direction.accounts.map((account) => {
-                        var _a;
-                        const aKey = `a:${account.id}`;
-                        const aOpen = expanded[aKey] !== false;
-                        const active = filters.accountId === account.id;
-                        const accountNotes = account.noteIds.map((id) => board.notes[id]).filter(Boolean).sort((a, b) => b.savedAt - a.savedAt);
-                        const previewText2 = accountNotes.length ? `${accountNotes.length} 篇笔记${account.annotation ? "，" + account.annotation.slice(0, 18) : ""}` : "还没有收进这个账号的笔记";
-                        const stats = (_a = account.profile) == null ? void 0 : _a.stats;
-                        const statsText = stats && (stats.fans || stats.follows) ? [stats.fans ? `${stats.fans} 粉丝` : "", stats.follows ? `${stats.follows} 关注` : ""].filter(Boolean).join(" · ") : "";
-                        return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                          "li",
+                      (edit == null ? void 0 : edit.key) === dKey ? renameRow(dKey, "domain", domain.id) : /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "button",
+                        {
+                          className: "rn-node__main",
+                          type: "button",
+                          "data-select": "domain",
+                          "data-name": domain.name,
+                          "aria-current": filters.domainId === domain.id && !filters.directionId ? "true" : void 0,
+                          onClick: (e) => rowClick(e, dKey, () => selectDomain(domain)),
+                          onKeyDown: (e) => rowKeyDown(e, { kind: "domain", id: domain.id, name: domain.name }),
+                          children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
+                            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__titleline", children: [
+                              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: domain.name }),
+                              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__badge", children: [
+                                notes.length,
+                                " 篇"
+                              ] }),
+                              !dOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__folded", children: "已收起" })
+                            ] }),
+                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview-text", children: latestText }) })
+                          ] })
+                        }
+                      ),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "button",
+                        {
+                          className: "rn-node__edit",
+                          type: "button",
+                          "aria-label": `给${domain.name}改名`,
+                          onClick: (e) => {
+                            e.stopPropagation();
+                            startRename(dKey, "domain", domain.id, domain.name);
+                          },
+                          children: "✎"
+                        }
+                      )
+                    ]
+                  }
+                ),
+                dOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: domain.directions.filter((direction) => !matches2 || matches2.directions.has(direction.id)).map((direction) => {
+                  const rKey = `r:${direction.id}`;
+                  const rOpen = matches2 ? true : expanded[rKey] !== false;
+                  const dirNotes = directionNotes(board, direction);
+                  const latestDir = dirNotes.slice().sort((a, b) => b.savedAt - a.savedAt)[0];
+                  const accountNames = direction.accounts.map((a) => a.name).filter(Boolean);
+                  const previewText = `${direction.accounts.length} 个账号` + (accountNames.length ? `，最近活跃 ${accountNames[0]}` : "") + (latestDir ? `，${formatSavedAt(latestDir.savedAt)}` : "");
+                  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    "li",
+                    {
+                      role: "treeitem",
+                      "aria-expanded": rOpen,
+                      "aria-selected": multi.includes(rKey) ? "true" : void 0,
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                          "div",
                           {
-                            role: "treeitem",
-                            "aria-expanded": aOpen,
-                            "aria-selected": multi.includes(aKey) ? "true" : void 0,
+                            className: nodeClass("direction", filters.directionId === direction.id && !filters.accountId, !rOpen, multi.includes(rKey)),
+                            onContextMenu: (e) => rowMenu(e, { kind: "direction", id: direction.id, name: direction.name }),
                             children: [
-                              /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                                "div",
+                              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                "button",
                                 {
-                                  className: nodeClass("account", active, false, multi.includes(aKey)),
-                                  onContextMenu: (e) => {
-                                    var _a2;
-                                    return rowMenu(e, { kind: "account", id: account.id, name: account.name, directionId: direction.id, href: (_a2 = account.profile) == null ? void 0 : _a2.href });
-                                  },
-                                  children: [
-                                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                                      "button",
-                                      {
-                                        className: "rn-node__twisty",
-                                        type: "button",
-                                        "aria-label": aOpen ? `折叠 ${account.name} 的笔记` : `展开 ${account.name} 的笔记`,
-                                        "aria-expanded": aOpen,
-                                        onClick: () => toggle(aKey),
-                                        children: aOpen ? "▾" : "▸"
-                                      }
-                                    ),
-                                    (edit == null ? void 0 : edit.key) === aKey ? renameRow(aKey, "account", account.id) : /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                                      "button",
-                                      {
-                                        className: "rn-node__main",
-                                        type: "button",
-                                        "data-select": "account",
-                                        "data-name": account.name,
-                                        "aria-current": active ? "true" : void 0,
-                                        onClick: (e) => rowClick(e, aKey, () => selectAccount(domain, direction, account)),
-                                        onKeyDown: (e) => {
-                                          var _a2;
-                                          return rowKeyDown(e, { kind: "account", id: account.id, name: account.name, directionId: direction.id, href: (_a2 = account.profile) == null ? void 0 : _a2.href });
-                                        },
-                                        children: [
-                                          /* @__PURE__ */ jsxRuntimeExports.jsx(AvatarDot, { name: account.name, src: account.avatar }),
-                                          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
-                                            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__titleline", children: [
-                                              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: account.name }),
-                                              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__badge", children: [
-                                                account.noteIds.length,
-                                                " 篇"
-                                              ] })
-                                            ] }),
-                                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview-text", children: previewText2 }) })
-                                          ] }),
-                                          statsText && /* @__PURE__ */ jsxRuntimeExports.jsx(
-                                            "span",
-                                            {
-                                              className: "rn-node__stats",
-                                              "data-account-platform-inline": true,
-                                              title: "主页上写着的数字，点开主页那一刻抄下来的",
-                                              children: statsText
-                                            }
-                                          )
-                                        ]
-                                      }
-                                    ),
-                                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                                      "button",
-                                      {
-                                        className: "rn-node__edit",
-                                        type: "button",
-                                        "aria-label": `给${account.name}改名`,
-                                        onClick: (e) => {
-                                          e.stopPropagation();
-                                          startRename(aKey, "account", account.id, account.name);
-                                        },
-                                        children: "✎"
-                                      }
-                                    )
-                                  ]
+                                  className: "rn-node__twisty",
+                                  type: "button",
+                                  "aria-label": rOpen ? `折叠 ${direction.name}` : `展开 ${direction.name}`,
+                                  "aria-expanded": rOpen,
+                                  onClick: () => toggle(rKey),
+                                  children: rOpen ? "▾" : "▸"
                                 }
                               ),
-                              aOpen && accountNotes.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: accountNotes.map((note) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-                                "li",
+                              (edit == null ? void 0 : edit.key) === rKey ? renameRow(rKey, "direction", direction.id) : /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                "button",
                                 {
-                                  role: "treeitem",
-                                  "aria-selected": multi.includes(`n:${note.id}`) ? "true" : void 0,
-                                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-                                    "div",
-                                    {
-                                      className: `rn-node rn-node--note${multi.includes(`n:${note.id}`) ? " is-multi" : ""}${note.archived ? " is-archived" : ""}`,
-                                      onContextMenu: (e) => rowMenu(e, { kind: "note", id: note.id, name: note.title, href: note.href, directionId: direction.id }),
-                                      children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                                  className: "rn-node__main",
+                                  type: "button",
+                                  "data-select": "direction",
+                                  "data-name": direction.name,
+                                  "aria-current": filters.directionId === direction.id && !filters.accountId ? "true" : void 0,
+                                  onClick: (e) => rowClick(e, rKey, () => selectDirection(domain, direction)),
+                                  onKeyDown: (e) => rowKeyDown(e, { kind: "direction", id: direction.id, name: direction.name }),
+                                  children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
+                                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__titleline", children: [
+                                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: direction.name }),
+                                      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__badge", children: [
+                                        dirNotes.length,
+                                        " 篇"
+                                      ] }),
+                                      !rOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__folded", children: "已收起" })
+                                    ] }),
+                                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview-text", children: previewText }) })
+                                  ] })
+                                }
+                              ),
+                              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                "button",
+                                {
+                                  className: "rn-node__edit",
+                                  type: "button",
+                                  "aria-label": `给${direction.name}改名`,
+                                  onClick: (e) => {
+                                    e.stopPropagation();
+                                    startRename(rKey, "direction", direction.id, direction.name);
+                                  },
+                                  children: "✎"
+                                }
+                              )
+                            ]
+                          }
+                        ),
+                        rOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: direction.accounts.filter((account) => !matches2 || matches2.accounts.has(account.id)).map((account) => {
+                          var _a;
+                          const aKey = `a:${account.id}`;
+                          const aOpen = matches2 ? true : expanded[aKey] !== false;
+                          const active = filters.accountId === account.id;
+                          const accountNotes = account.noteIds.filter((id) => !matches2 || matches2.notes.has(id)).map((id) => board.notes[id]).filter(Boolean).sort((a, b) => b.savedAt - a.savedAt);
+                          const previewText2 = accountNotes.length ? `${accountNotes.length} 篇笔记${account.annotation ? "，" + account.annotation.slice(0, 18) : ""}` : "还没有收进这个账号的笔记";
+                          const stats = (_a = account.profile) == null ? void 0 : _a.stats;
+                          const statsText = stats && (stats.fans || stats.follows) ? [stats.fans ? `${stats.fans} 粉丝` : "", stats.follows ? `${stats.follows} 关注` : ""].filter(Boolean).join(" · ") : "";
+                          return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                            "li",
+                            {
+                              role: "treeitem",
+                              "aria-expanded": aOpen,
+                              "aria-selected": multi.includes(aKey) ? "true" : void 0,
+                              children: [
+                                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                                  "div",
+                                  {
+                                    className: nodeClass("account", active, false, multi.includes(aKey)),
+                                    onContextMenu: (e) => {
+                                      var _a2;
+                                      return rowMenu(e, { kind: "account", id: account.id, name: account.name, directionId: direction.id, href: (_a2 = account.profile) == null ? void 0 : _a2.href });
+                                    },
+                                    children: [
+                                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                        "button",
+                                        {
+                                          className: "rn-node__twisty",
+                                          type: "button",
+                                          "aria-label": aOpen ? `折叠 ${account.name} 的笔记` : `展开 ${account.name} 的笔记`,
+                                          "aria-expanded": aOpen,
+                                          onClick: () => toggle(aKey),
+                                          children: aOpen ? "▾" : "▸"
+                                        }
+                                      ),
+                                      (edit == null ? void 0 : edit.key) === aKey ? renameRow(aKey, "account", account.id) : /* @__PURE__ */ jsxRuntimeExports.jsxs(
                                         "button",
                                         {
                                           className: "rn-node__main",
                                           type: "button",
-                                          "data-note-id": note.id,
-                                          "data-open-note": note.id,
-                                          onClick: (e) => rowClick(e, `n:${note.id}`, () => openReadInPlace(note.id)),
-                                          onKeyDown: (e) => rowKeyDown(e, { kind: "note", id: note.id, name: note.title, href: note.href, directionId: direction.id }),
-                                          "data-reveal": note.id,
+                                          "data-select": "account",
+                                          "data-name": account.name,
+                                          "aria-current": active ? "true" : void 0,
+                                          onClick: (e) => rowClick(e, aKey, () => selectAccount(domain, direction, account)),
+                                          onKeyDown: (e) => {
+                                            var _a2;
+                                            return rowKeyDown(e, { kind: "account", id: account.id, name: account.name, directionId: direction.id, href: (_a2 = account.profile) == null ? void 0 : _a2.href });
+                                          },
                                           children: [
-                                            /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                            /* @__PURE__ */ jsxRuntimeExports.jsx(AvatarDot, { name: account.name, src: account.avatar }),
+                                            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
+                                              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__titleline", children: [
+                                                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__name", children: account.name }),
+                                                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__badge", children: [
+                                                  account.noteIds.length,
+                                                  " 篇"
+                                                ] })
+                                              ] }),
+                                              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview-text", children: previewText2 }) })
+                                            ] }),
+                                            statsText && /* @__PURE__ */ jsxRuntimeExports.jsx(
                                               "span",
                                               {
-                                                className: "rn-node__thumb",
-                                                "aria-hidden": "true",
-                                                style: { ["--rn-hue"]: hueOf(note.title) },
-                                                children: note.cover ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: note.cover, alt: "", loading: "lazy" }) : initial(note.title)
+                                                className: "rn-node__stats",
+                                                "data-account-platform-inline": true,
+                                                title: "主页上写着的数字，点开主页那一刻抄下来的",
+                                                children: statsText
                                               }
-                                            ),
-                                            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
-                                              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__name", children: [
-                                                note.starred ? "★ " : "",
-                                                note.title
-                                              ] }),
-                                              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__preview-text", children: [
-                                                note.tags[0] ? `#${note.tags[0]}，` : "",
-                                                note.annotation ? "有批注，" : "",
-                                                formatSavedAt(note.savedAt),
-                                                note.archived ? " · 已归档" : ""
-                                              ] }) })
-                                            ] }),
-                                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__open", "aria-hidden": "true", children: "打开" })
+                                            )
                                           ]
                                         }
+                                      ),
+                                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                        "button",
+                                        {
+                                          className: "rn-node__edit",
+                                          type: "button",
+                                          "aria-label": `给${account.name}改名`,
+                                          onClick: (e) => {
+                                            e.stopPropagation();
+                                            startRename(aKey, "account", account.id, account.name);
+                                          },
+                                          children: "✎"
+                                        }
                                       )
-                                    }
-                                  )
-                                },
-                                note.id
-                              )) })
-                            ]
-                          },
-                          account.id
-                        );
-                      }) })
-                    ]
-                  },
-                  direction.id
-                );
-              }) })
-            ]
-          },
-          domain.id
-        );
-      }) }),
+                                    ]
+                                  }
+                                ),
+                                aOpen && accountNotes.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: accountNotes.map((note) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                  "li",
+                                  {
+                                    role: "treeitem",
+                                    "aria-selected": multi.includes(`n:${note.id}`) ? "true" : void 0,
+                                    children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                      "div",
+                                      {
+                                        className: `rn-node rn-node--note${multi.includes(`n:${note.id}`) ? " is-multi" : ""}${note.archived ? " is-archived" : ""}`,
+                                        onContextMenu: (e) => rowMenu(e, { kind: "note", id: note.id, name: note.title, href: note.href, directionId: direction.id }),
+                                        children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                                          "button",
+                                          {
+                                            className: "rn-node__main",
+                                            type: "button",
+                                            "data-note-id": note.id,
+                                            "data-open-note": note.id,
+                                            onClick: (e) => rowClick(e, `n:${note.id}`, () => openReadInPlace(note.id)),
+                                            onKeyDown: (e) => rowKeyDown(e, { kind: "note", id: note.id, name: note.title, href: note.href, directionId: direction.id }),
+                                            "data-reveal": note.id,
+                                            children: [
+                                              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                                                "span",
+                                                {
+                                                  className: "rn-node__thumb",
+                                                  "aria-hidden": "true",
+                                                  style: { ["--rn-hue"]: hueOf(note.title) },
+                                                  children: note.cover ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: note.cover, alt: "", loading: "lazy" }) : initial(note.title)
+                                                }
+                                              ),
+                                              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__body", children: [
+                                                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__name", children: [
+                                                  note.starred ? "★ " : "",
+                                                  note.title
+                                                ] }),
+                                                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__preview", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-node__preview-text", children: [
+                                                  note.tags[0] ? `#${note.tags[0]}，` : "",
+                                                  note.annotation ? "有批注，" : "",
+                                                  formatSavedAt(note.savedAt),
+                                                  note.archived ? " · 已归档" : ""
+                                                ] }) })
+                                              ] }),
+                                              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-node__open", "aria-hidden": "true", children: "打开" })
+                                            ]
+                                          }
+                                        )
+                                      }
+                                    )
+                                  },
+                                  note.id
+                                )) })
+                              ]
+                            },
+                            account.id
+                          );
+                        }) })
+                      ]
+                    },
+                    direction.id
+                  );
+                }) })
+              ]
+            },
+            domain.id
+          );
+        }),
+        matches2 && matches2.domains.size === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("li", { role: "treeitem", "aria-selected": "false", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-state", "data-tree-empty": true, children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-state__title", children: "树里没有匹配的分类或账号" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-state__text", children: "搜的是笔记标题、账号名、批注和标签。" })
+        ] }) })
+      ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("footer", { className: "rn-nav__foot", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-nav__foot-live", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: "rn-live-dot", "aria-hidden": "true" }),
@@ -10020,12 +10277,18 @@ ${task.trim()}
     const [renaming, setRenaming] = reactExports.useState(false);
     const [renameDraft, setRenameDraft] = reactExports.useState("");
     const [tabNonce, setTabNonce] = reactExports.useState(0);
+    const [noteStatus, setNoteStatus] = reactExports.useState("自动保存在本机");
     const nodes = accountNodes(board, accountId);
     const head = nodes[0] || null;
+    const account = head == null ? void 0 : head.account;
+    const saveNote = (text) => {
+      if (!account || text.trim() === (account.annotation || "").trim()) return;
+      apply(setAccountAnnotation(board, accountId, text.trim()));
+      setNoteStatus("已存在本机");
+    };
     const profileHref = ((_a = head == null ? void 0 : head.account.profile) == null ? void 0 : _a.href) || "";
     const liveTab = useLiveTab(profileHref, accountId, tabNonce);
     if (!head) return null;
-    const account = head.account;
     const accountTitle = makeAccountTabTitle(account.name);
     const facts = accountFacts(board, accountId);
     const notes = Object.values(board.notes).filter((n) => n.accountId === accountId).sort((a, b) => b.savedAt - a.savedAt);
@@ -10066,7 +10329,12 @@ ${task.trim()}
             {
               className: "rn-chip is-on",
               type: "button",
-              onClick: () => setTagDrafts((tagDrafts ?? tags).filter((x) => x !== t)),
+              "data-account-tag": t,
+              onClick: () => {
+                const next = tags.filter((x) => x !== t);
+                apply(setAccountTags(board, accountId, next));
+                setTagDrafts(null);
+              },
               children: [
                 t,
                 " ×"
@@ -10087,7 +10355,12 @@ ${task.trim()}
                 if (e.key === "Enter" && tagInput.trim()) {
                   e.preventDefault();
                   const current = tagDrafts ?? tags;
-                  if (!current.includes(tagInput.trim())) setTagDrafts([...current, tagInput.trim()]);
+                  const t = tagInput.trim();
+                  if (!current.includes(t)) {
+                    const next = [...current, t];
+                    apply(setAccountTags(board, accountId, next));
+                    setTagDrafts(null);
+                  }
                   setTagInput("");
                 }
               }
@@ -10168,9 +10441,14 @@ ${task.trim()}
             placeholder: "比如：配线留 2cm 余量这条要照抄",
             "aria-label": "账号批注",
             "data-account-note": true,
-            onChange: (e) => setDraft(e.target.value)
+            onChange: (e) => {
+              setDraft(e.target.value);
+              setNoteStatus("正在存…");
+            },
+            onBlur: (e) => saveNote(e.target.value)
           }
         ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", "data-account-note-status": true, role: "status", children: noteStatus }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-rename", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(
             "button",
@@ -10248,6 +10526,16 @@ ${task.trim()}
               children: "给账号改名"
             }
           ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--quiet rn-btn--tiny",
+              type: "button",
+              "data-account-move": true,
+              onClick: () => openDialog("move", { kind: "account", id: accountId, name: account.name, directionId: head.direction.id }),
+              children: "换方向…"
+            }
+          ),
           /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "button",
             {
@@ -10255,12 +10543,19 @@ ${task.trim()}
               type: "button",
               "data-account-archive": true,
               onClick: () => {
-                apply(setArchived(board, notes.map((n) => n.id), true));
-                setNotice(`已把这个账号的 ${notes.length} 篇归档，在「全部收藏」里还能看到。`);
+                const here = account.noteIds.filter((id) => {
+                  var _a2;
+                  return ((_a2 = board.notes[id]) == null ? void 0 : _a2.directionId) === head.direction.id;
+                });
+                apply(setArchived(board, here, true));
+                setNotice(`已把「${head.direction.name}」下这个号的 ${here.length} 篇归档，在「全部收藏」里还能看到。`);
               },
               children: [
                 "归档 ",
-                notes.length,
+                account.noteIds.filter((id) => {
+                  var _a2;
+                  return ((_a2 = board.notes[id]) == null ? void 0 : _a2.directionId) === head.direction.id;
+                }).length,
                 " 篇"
               ]
             }
@@ -10407,6 +10702,26 @@ ${task.trim()}
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-block", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "rn-block__head", children: "动作" }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-profile__actions", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--quiet rn-btn--tiny",
+              type: "button",
+              "data-scope-rename": true,
+              onClick: () => openDialog("rename", { kind, id, name }),
+              children: "改名…"
+            }
+          ),
+          domain && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--quiet rn-btn--tiny",
+              type: "button",
+              "data-scope-new": true,
+              onClick: () => openDialog("new", { kind: "domain", id: domain.id, name: domain.name }),
+              children: "在这里新建方向…"
+            }
+          ),
           /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "button",
             {
@@ -10639,6 +10954,8 @@ ${task.trim()}
   }
   function NotesColumn() {
     const board = useManager((s) => s.board);
+    const phase = useManager((s) => s.phase);
+    const repoll = useManager((s) => s.repoll);
     const query = useManager((s) => s.query);
     const setQuery = useManager((s) => s.setQuery);
     const filters = useManager((s) => s.filters);
@@ -10646,7 +10963,8 @@ ${task.trim()}
     const apply = useManager((s) => s.apply);
     const setNotice = useManager((s) => s.setNotice);
     const openMenu = useShell((s) => s.openMenu);
-    const [segment, setSegment] = reactExports.useState("scope");
+    const segment = useManager((s) => s.segment);
+    const setSegment = useManager((s) => s.setSegment);
     const [revealId, setRevealId] = reactExports.useState(null);
     const selectedNote = useManager((s) => s.selectedNote);
     const readNoteId = useManager((s) => s.readNoteId);
@@ -10671,8 +10989,15 @@ ${task.trim()}
         window.removeEventListener("rednote:show-all-notes", onShowAll);
       };
     }, []);
-    const scoped = reactExports.useMemo(() => filterNotes(board, { ...filters, query }), [board, filters, query]);
-    const annotated = reactExports.useMemo(() => scoped.filter((n) => n.annotation), [scoped]);
+    const scoped = reactExports.useMemo(() => filterNotes(board, query.trim() ? { domainId: null, directionId: null, accountId: null, annotatedOnly: false, tag: null, query } : { ...filters, query }), [board, filters, query]);
+    const annotated = reactExports.useMemo(() => filterNotes(board, {
+      domainId: null,
+      directionId: null,
+      accountId: null,
+      annotatedOnly: true,
+      tag: null,
+      query
+    }), [board, query]);
     const list = segment === "annotated" ? annotated : segment === "all" ? filterNotes(board, {
       domainId: null,
       directionId: null,
@@ -10709,7 +11034,7 @@ ${task.trim()}
       return "全部收藏";
     })();
     const hint = query.trim() ? `${list.length} 条命中，清空搜索看全部` : segment === "annotated" ? "仅显示写过批注的内容" : segment === "all" ? `${list.length} 篇收藏，按收藏时间整理` : `${list.length} 篇收藏，双击任意一篇就在这一栏原地读`;
-    const emptyText = query.trim() ? `没有匹配「${query.trim()}」的内容。换个关键词，或清空搜索。` : segment === "annotated" ? "当前分类里还没有写过批注的笔记。" : noteCount(board) === 0 ? "还没有收进任何笔记。在小红书笔记详情页点「收藏到红笺」，或去收纳箱整理打开中的页面。" : "这个分类还没有笔记。展开其他方向，或从已打开的小红书页面收藏。";
+    const emptyText = query.trim() ? `没有匹配「${query.trim()}」的内容。换个关键词，或清空搜索。` : segment === "annotated" ? "还没有写过批注的笔记。在阅读里给一条写一句批注，它就会出现在这里。" : noteCount(board) === 0 ? "还没有收进任何笔记。在小红书笔记详情页点「收藏到红笺」，或去收纳箱整理打开中的页面。" : "这个分类还没有笔记。展开其他方向，或从已打开的小红书页面收藏。";
     const tagList = reactExports.useMemo(() => allTags(board), [board]);
     const anyFilter = !!(filters.domainId || filters.directionId || filters.accountId || filters.annotatedOnly || filters.tag || query.trim());
     const clearFilters = () => {
@@ -10779,7 +11104,50 @@ ${task.trim()}
             }
           )
         ] }),
-        list.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-notes__empty", "data-grid-empty": true, children: emptyText }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+        list.length === 0 && phase.phase !== "loading" && phase.phase !== "error" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-notes__empty", "data-grid-empty": true, children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { style: { margin: 0 }, children: emptyText }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-state__actions", style: { justifyContent: "center", marginTop: 10 }, children: query.trim() ? /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", onClick: clearFilters, children: "清空搜索" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              className: "rn-btn rn-btn--tiny",
+              type: "button",
+              onClick: () => useManager.getState().setView("inbox"),
+              children: "去收纳箱看看"
+            }
+          ) })
+        ] }),
+        phase.phase === "error" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-state", "data-grid-error": true, role: "alert", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-state__title", children: "数据没读出来" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-state__text", children: [
+            "本机存储这次没有应答，你的数据没有丢。",
+            phase.error ? `（${phase.error}）` : ""
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-state__actions", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet rn-btn--tiny", type: "button", "data-state-retry": true, onClick: repoll, children: "再读一次" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                className: "rn-btn rn-btn--text rn-btn--tiny",
+                type: "button",
+                "data-state-export": true,
+                onClick: () => download(
+                  `红笺-存储原始内容-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`,
+                  JSON.stringify(board, null, 2),
+                  "application/json"
+                ),
+                children: "导出备份"
+              }
+            )
+          ] })
+        ] }),
+        phase.phase === "loading" ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-notecards rn-notecards--skel", "data-skel": true, "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-notecard rn-notecard--skel" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-notecard rn-notecard--skel" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-notecard rn-notecard--skel" })
+        ] }) : list.length === 0 ? (
+          /* 空态的出口在上面的 data-grid-empty 卡里，这里不再重复说一遍 */
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-hidden", "data-grid-empty-hint": true })
+        ) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-notecards", "data-note-grid": true, children: list.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "div",
             {
@@ -10947,6 +11315,10 @@ ${task.trim()}
             /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-readview__meta", "data-read-meta": true, children: note.postedAt ? `${note.postedAt}，${formatSavedAt(note.savedAt)}` : `${formatSavedAt(note.savedAt)}，原页上的发布时间没记下` })
           ] }),
           note.body ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-readview__body", "data-read-body": true, children: note.body }) : /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-readview__body rn-readview__body--missing", "data-read-body-missing": true, children: "收藏那一刻页面上还没画出正文（或者是旧数据）。右栏的「打开原页」能去原页读全文。" }),
+          note.quote && /* @__PURE__ */ jsxRuntimeExports.jsxs("blockquote", { className: "rn-readview__quote", "data-read-quote": true, children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-readview__quote-label", children: "记下时划的这一段" }),
+            note.quote
+          ] }),
           note.tags.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rn-tagrow rn-readview__tags", "data-read-tags": true, children: note.tags.map((t) => /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-tag", children: [
             "#",
             t
@@ -11059,12 +11431,39 @@ ${task.trim()}
           e.preventDefault();
           (_a = searchRef.current) == null ? void 0 : _a.focus();
         }
-        if (e.key === "Escape" && document.activeElement === searchRef.current) setQuery("");
-        if (e.key === "Escape" && organize) setOrganize(false);
+        if (e.key !== "Escape") return;
+        if (useManager.getState().query) {
+          setQuery("");
+          return;
+        }
+        if (organize) {
+          setOrganize(false);
+          return;
+        }
+        if (useManager.getState().multi.length > 0) useManager.getState().clearMulti();
       };
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }, [setQuery, organize, setOrganize]);
+    const [importOpen, setImportOpen] = reactExports.useState(false);
+    const [importPaste, setImportPaste] = reactExports.useState("");
+    const [importError, setImportError] = reactExports.useState("");
+    const doImport = (text) => {
+      try {
+        const verdict = validateBoard(JSON.parse(text));
+        if (!verdict.ok) {
+          setImportError(`这份内容读不进来：${verdict.error}`);
+          return;
+        }
+        apply(verdict.board);
+        setImportOpen(false);
+        setImportPaste("");
+        setImportError("");
+        setNotice("这棵树已经换成本地文件里的内容");
+      } catch {
+        setImportError("这份内容读不进来：不是完整的树");
+      }
+    };
     reactExports.useEffect(() => {
       const onPop = () => {
         const id = new URLSearchParams(location.search).get("read");
@@ -11087,17 +11486,9 @@ ${task.trim()}
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try {
-          const verdict = validateBoard(JSON.parse(String(reader.result)));
-          if (!verdict.ok) {
-            setNotice(`这份文件读不进来：${verdict.error}`);
-            return;
-          }
-          apply(verdict.board);
-          setNotice("这棵树已经换成本地文件里的内容");
-        } catch {
-          setNotice("这份文件读不进来：不是完整的树");
-        }
+        const text = String(reader.result);
+        setImportPaste(text);
+        doImport(text);
       };
       reader.readAsText(file);
     };
@@ -11207,9 +11598,9 @@ ${task.trim()}
                     role: "menuitem",
                     "data-import-open": true,
                     onClick: () => {
-                      var _a;
                       setDataMenu(false);
-                      (_a = fileRef.current) == null ? void 0 : _a.click();
+                      setImportError("");
+                      setImportOpen(true);
                     },
                     children: "导入 JSON…"
                   }
@@ -11426,6 +11817,69 @@ ${task.trim()}
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(LruBar, {}),
       /* @__PURE__ */ jsxRuntimeExports.jsx(ManagerToast, {}),
+      importOpen && /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "div",
+        {
+          className: "rn-modal",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": "导入 JSON",
+          "data-import-form": true,
+          onClick: (e) => {
+            if (e.target === e.currentTarget) setImportOpen(false);
+          },
+          children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-modal__panel", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-modal__head", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-modal__title", children: "导入 JSON" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-card__meta", children: "选一个文件，或者把整份树的内容直接粘进来" })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-modal__close", type: "button", "aria-label": "关闭", onClick: () => setImportOpen(false), children: "✕" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-modal__body", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-field", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "rn-field__label", htmlFor: "rn-import-paste", children: "粘贴内容" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "textarea",
+                  {
+                    className: "rn-input rn-textarea",
+                    id: "rn-import-paste",
+                    rows: 8,
+                    "data-import-paste": true,
+                    value: importPaste,
+                    onChange: (e) => {
+                      setImportPaste(e.target.value);
+                      setImportError("");
+                    },
+                    placeholder: '{"version":1,"domains":[],"notes":{}}'
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-section__hint", children: "导入会整棵替换现在这棵树，形状不对会被拒收（不会把现有数据弄丢）。" })
+              ] }),
+              importError && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-notice", role: "alert", "data-import-error": true, children: importError })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-modal__foot", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet", type: "button", onClick: () => {
+                var _a;
+                return (_a = fileRef.current) == null ? void 0 : _a.click();
+              }, children: "选文件…" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-spacer" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--quiet", type: "button", onClick: () => setImportOpen(false), children: "取消" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  className: "rn-btn",
+                  type: "button",
+                  "data-import-confirm": true,
+                  disabled: !importPaste.trim(),
+                  onClick: () => doImport(importPaste),
+                  children: "导入"
+                }
+              )
+            ] })
+          ] })
+        }
+      ),
       aitaskOpen && /* @__PURE__ */ jsxRuntimeExports.jsx(
         "div",
         {
@@ -11909,6 +12363,8 @@ ${task.trim()}
 .rn-fab--done{background:var(--rn-paper);border-color:var(--rn-rule-strong);color:var(--rn-ink)}
 .rn-fab--done .rn-fab__icon{color:var(--rn-accent)}
 .rn-fab:disabled{cursor:default;opacity:.85}
+/* 作者行入口在视口里时不挂浮标（原型 .fab:not(.is-shown)）：同一屏只有一颗同义入口 */
+.rn-fab.is-off{display:none}
 /* 与平台「关注」同款：白底、1px 品牌红描边、全圆角、34px 高、14px 字号、不加阴影。
    宽度由内边距决定（16px），所以「收进红笺 / 已收进红笺」都只往左长，不会压到「关注」——
    定位用的是「离锚点最近那条边」，不是写死的 left。 */
@@ -12079,6 +12535,9 @@ ${task.trim()}
 .rn-identity__name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rn-identity__badge{margin-left:auto;flex:none;padding:2px 8px;border-radius:var(--rn-radius-pill);
   background:var(--rn-accent-soft);color:var(--rn-accent);font-size:var(--rn-text-xs)}
+/* 用户改过号：徽标换成实心纸底 + 朱字，一眼看得出「这个是我改的，不是页面认的」 */
+[data-identity-state="corrected"] .rn-identity__badge{background:var(--rn-paper-2);color:var(--rn-ink);
+  box-shadow:inset 0 0 0 1px var(--rn-rule-strong)}
 .rn-identity__actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
 .rn-identity__hint{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
 .rn-identity__form{margin-top:12px;display:grid;gap:8px}
@@ -12127,6 +12586,23 @@ ${task.trim()}
 .rn-skeleton__line{height:12px;border-radius:6px;background:var(--rn-paper-3)}
 .rn-skeleton__line:nth-child(2){width:72%}
 .rn-skeleton__line:nth-child(3){width:48%}
+/* 首屏读本机数据时的占位（原型 data-skel）：树里几行、网格里几张卡，
+   让「正在读」和「本来就没有」一眼能分开，不闪一屏空态。 */
+.rn-nav__skel{padding:12px}
+.rn-nav__skel .rn-skeleton__line:nth-child(4){width:64%}
+.rn-nav__skel .rn-skeleton__line:nth-child(5){width:36%}
+.rn-notecard--skel{display:block;min-height:196px;padding:0;border:1px solid var(--rn-rule);
+  border-radius:var(--rn-radius-card);background:var(--rn-paper-3);box-shadow:none}
+/* ---- 数据四态里的「出错 / 空」（原型 states.css 的 st-state）---- */
+.rn-state{display:grid;gap:var(--rn-space-xs);align-content:start;margin:12px;padding:var(--rn-space-md);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-card);background:var(--rn-paper-2)}
+.rn-state__title{display:inline-flex;align-items:center;gap:var(--rn-space-xs);margin:0;color:var(--rn-ink);
+  font-weight:600;font-size:var(--rn-text-sm)}
+.rn-state__text{margin:0;color:var(--rn-ink-3);font-size:var(--rn-text-sm);line-height:1.6}
+.rn-state__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rn-space-xs);margin-top:2px}
+/* 只有标题前的标记是红的，说明文字用正文色（原型 states.html §4 的规矩） */
+[data-tree-error] .rn-state__title::before,[data-grid-error] .rn-state__title::before{
+  content:"";width:8px;height:8px;border-radius:50%;background:var(--rn-error)}
 
 /* ---- Toast ---- */
 /* 提示条落在右下角浮标的上方，不盖住「已收进红笺」 */
@@ -12147,6 +12623,11 @@ ${task.trim()}
 .rn-sp-search input{padding-right:64px;border-radius:var(--rn-radius-pill)}
 .rn-sp-search__kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:1px 6px;
   border:1px solid var(--rn-rule-strong);border-radius:4px;color:var(--rn-muted);font:500 var(--rn-text-xs)/1.4 var(--rn-font);pointer-events:none}
+.rn-sp-search__clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:28px;
+  padding:0 8px;color:var(--rn-ink-2);font-size:16px;line-height:1}
+.rn-sp-search__clear:hover{color:var(--rn-ink);background:var(--rn-paper-2)}
+/* 有自己那颗清空按钮时，关掉浏览器原生的 X，免得一格里两个叉 */
+.rn-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .rn-sp-top__mgr{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
 .rn-sp-filters{justify-content:space-between;border-bottom:0;padding:0 var(--rn-space-md) var(--rn-space-sm)}
 .rn-sp-filters .rn-count{margin-left:0}
@@ -12397,6 +12878,11 @@ ${task.trim()}
   white-space:pre-line;overflow-wrap:anywhere}
 .rn-readview__body--missing{padding:var(--rn-space-sm) var(--rn-space-md);border-radius:var(--rn-radius-row);
   background:var(--rn-paper-2);color:var(--rn-muted)}
+/* 「记个笔记」划的那一段引文：和我的批注分开摆，左边一道朱线 */
+.rn-readview__quote{margin:var(--rn-space-md) 0 0;padding:var(--rn-space-sm) var(--rn-space-md);
+  border-left:2px solid var(--rn-accent);background:var(--rn-paper-2);border-radius:0 var(--rn-radius-row) var(--rn-radius-row) 0;
+  color:var(--rn-ink-2);font-size:var(--rn-text-sm);line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.rn-readview__quote-label{display:block;margin-bottom:2px;color:var(--rn-muted);font-size:var(--rn-text-2xs)}
 .rn-readview__tags{margin-top:var(--rn-space-md)}
 .rn-readview__pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--rn-space-md)}
 .rn-readview__page{justify-self:start;max-width:100%;min-width:0}
@@ -12992,8 +13478,16 @@ ${task.trim()}
       rootEl.hidden = false;
       const store = useManager;
       void readInbox().then((inbox) => store.getState().setInbox(inbox));
-      void readBoard().then((board) => {
-        store.getState().setBoard(board);
+      const applyLoad = (result) => {
+        store.getState().setBoard(result.board);
+        store.getState().setPhase(phaseOf(result));
+      };
+      store.getState().setRepoll(() => {
+        void loadBoard().then(applyLoad);
+      });
+      void loadBoard().then((result) => {
+        applyLoad(result);
+        const board = result.board;
         const params = new URLSearchParams(location.search);
         const domainParam = params.get("domain");
         const directionParam = params.get("direction");

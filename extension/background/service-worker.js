@@ -122,6 +122,8 @@
         accountId,
         (payload.tags || []).map((t) => clean(t)).filter(Boolean)
       );
+      const elsewhere = accountNodesOf(next).filter((n) => n.account.id === accountId && n.directionId !== withPath2.path.directionId);
+      for (const old of elsewhere) next = detachAccount(next, old.directionId, accountId);
       if (payload.profile) next = setAccountProfile(next, accountId, payload.profile);
       return { board: { ...next, lastPath: withPath2.path }, note: null, tabTitle: "" };
     }
@@ -152,6 +154,8 @@
       savedAt: now,
       tabTitle,
       href: clean(payload.href),
+      // 引文与批注分开存（「记个笔记」气泡）：空值不写，旧的只写批注的数据照常读
+      ...clean(payload.quote) ? { quote: clean(payload.quote) } : {},
       // 2026-11-23：封面与正文来自页面当时已经渲染出来的内容。
       // 空值不写，旧数据 / 只记了标题的情况照常工作。
       ...clean(payload.cover) ? { cover: clean(payload.cover) } : {},
@@ -200,6 +204,22 @@
     }
     return { ...board, domains };
   }
+  function accountNodesOf(board) {
+    const out = [];
+    for (const d of board.domains) for (const r of d.directions) {
+      for (const a of r.accounts) if (a) out.push({ directionId: r.id, account: a });
+    }
+    return out;
+  }
+  function detachAccount(board, directionId, accountId) {
+    return {
+      ...board,
+      domains: board.domains.map((d) => ({
+        ...d,
+        directions: d.directions.map((r) => r.id === directionId ? { ...r, accounts: r.accounts.filter((a) => a.id !== accountId) } : r)
+      }))
+    };
+  }
   function setAccountAnnotation(board, accountId, text) {
     const annotation = clean(text);
     const domains = board.domains.map((d) => ({
@@ -245,6 +265,98 @@
   function derivePageNoteId(pathname) {
     return derivedId("pg", pathname);
   }
+  function asText(value) {
+    return typeof value === "string" ? value : "";
+  }
+  function asCount(value, fallback = 0) {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  }
+  function asTextList(value) {
+    return Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.length > 0) : [];
+  }
+  function asDict(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  }
+  function sanitizeNote(raw, key) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const title = asText(obj.title) || asText(obj.id) || key;
+    return {
+      id: asText(obj.id) || key,
+      title,
+      accountId: asText(obj.accountId),
+      accountName: asText(obj.accountName),
+      avatar: asText(obj.avatar),
+      domainId: asText(obj.domainId),
+      directionId: asText(obj.directionId),
+      domainName: asText(obj.domainName),
+      directionName: asText(obj.directionName),
+      annotation: asText(obj.annotation),
+      ...asText(obj.quote) ? { quote: asText(obj.quote) } : {},
+      tags: asTextList(obj.tags),
+      ...obj.starred === true ? { starred: true } : {},
+      ...obj.archived === true ? { archived: true } : {},
+      ...obj.archivedAt ? { archivedAt: asCount(obj.archivedAt) } : {},
+      savedAt: asCount(obj.savedAt),
+      tabTitle: asText(obj.tabTitle) || title,
+      href: asText(obj.href),
+      ...asText(obj.cover) ? { cover: asText(obj.cover) } : {},
+      ...asText(obj.body) ? { body: asText(obj.body) } : {},
+      ...asText(obj.postedAt) ? { postedAt: asText(obj.postedAt) } : {}
+    };
+  }
+  function sanitizeAccount(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const profile = obj.profile ? cleanProfile(obj.profile) : void 0;
+    return {
+      id: id || name,
+      name: name || id,
+      avatar: asText(obj.avatar) || (profile == null ? void 0 : profile.avatar) || "",
+      /* 指向已经不存在的笔记的 id 直接丢掉：留着会让「N 篇」和网格对不上 */
+      noteIds: asTextList(obj.noteIds).filter((n) => known[n]),
+      createdAt: asCount(obj.createdAt) || Date.now(),
+      ...asText(obj.annotation) ? { annotation: asText(obj.annotation) } : {},
+      ...asTextList(obj.tags).length ? { tags: asTextList(obj.tags) } : {},
+      ...profile ? { profile } : {}
+    };
+  }
+  function sanitizeDirection(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const accounts = Array.isArray(obj.accounts) ? obj.accounts.map((a) => sanitizeAccount(a, known)).filter((a) => !!a) : [];
+    return { id: id || name, name: name || id, accounts, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeDomain(raw, known) {
+    const obj = asDict(raw);
+    if (!obj) return null;
+    const id = asText(obj.id);
+    const name = asText(obj.name);
+    if (!id && !name) return null;
+    const directions = Array.isArray(obj.directions) ? obj.directions.map((d) => sanitizeDirection(d, known)).filter((d) => !!d) : [];
+    return { id: id || name, name: name || id, directions, createdAt: asCount(obj.createdAt) || Date.now() };
+  }
+  function sanitizeBoard(raw) {
+    const notes = {};
+    for (const [key, value] of Object.entries(asDict(raw.notes) || {})) {
+      const note = sanitizeNote(value, key);
+      if (note) notes[key] = note;
+    }
+    const domains = (Array.isArray(raw.domains) ? raw.domains : []).map((d) => sanitizeDomain(d, notes)).filter((d) => !!d);
+    const lastPath = asDict(raw.lastPath);
+    return {
+      version: 1,
+      domains,
+      notes,
+      lastPath: lastPath && asText(lastPath.domainId) && asText(lastPath.directionId) ? { domainId: asText(lastPath.domainId), directionId: asText(lastPath.directionId), label: asText(lastPath.label) } : null
+    };
+  }
   function validateBoard(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, board: emptyBoard(), error: "内容不是对象" };
@@ -255,9 +367,7 @@
       return { ok: false, board: emptyBoard(), error: "缺少 domains 或 notes" };
     }
     try {
-      const board = JSON.parse(JSON.stringify(obj));
-      if (!Array.isArray(board.domains)) throw new Error("domains");
-      return { ok: true, board, error: "" };
+      return { ok: true, board: sanitizeBoard(obj), error: "" };
     } catch {
       return { ok: false, board: emptyBoard(), error: "内容无法完整读取" };
     }
@@ -268,18 +378,26 @@
     return ((_a2 = c == null ? void 0 : c.storage) == null ? void 0 : _a2.local) ?? null;
   }
   let memory$1 = emptyBoard();
-  async function readBoard() {
+  async function loadBoard() {
     const area = localArea$1();
-    if (!area) return memory$1;
+    if (!area) return { state: "ready", board: memory$1 };
     try {
       const bag = await area.get(STORAGE_KEY);
       const raw = bag && bag[STORAGE_KEY];
-      if (!raw) return emptyBoard();
+      if (!raw) return { state: "empty", board: emptyBoard() };
       const verdict = validateBoard(raw);
-      return verdict.ok ? verdict.board : emptyBoard();
+      if (verdict.ok) {
+        memory$1 = verdict.board;
+        return { state: "ready", board: verdict.board };
+      }
+      return { state: "corrupt", board: verdict.board, error: verdict.error, raw };
     } catch {
-      return emptyBoard();
+      return { state: "failed", board: emptyBoard(), error: "本机存储这次没有应答" };
     }
+  }
+  async function readBoard() {
+    const result = await loadBoard();
+    return result.board;
   }
   async function writeBoard(board) {
     memory$1 = board;

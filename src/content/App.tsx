@@ -30,6 +30,11 @@ export interface NotebookRequest {
   author: string;       // 已知作者昵称；未知为空串 → 记成「随手记」
   accountId: string;    // 已知作者 userId；未知为空串
   href: string;         // 只存 origin + pathname
+  /** 从主页网格角标来：落点恒为「主页主人所在方向 / 主页主人」，面板里不给选
+   *  （原型 cardPath() 同一条规矩）。右键「记个笔记」才允许自己挑位置。 */
+  viaCard?: boolean;
+  /** viaCard 时主页主人所在的完整路径；主人还没收进树就落到默认路径 */
+  cardPath?: PathRef;
 }
 
 /** 主页网格卡片的书签角标（原型场景二）：坐标由外层现算，这里只管「是哪一条」 */
@@ -129,7 +134,8 @@ export function App(props: AppProps): React.ReactElement {
 
   const [open, setOpen] = useState(false);
   const [accountName, setAccountName] = useState(identity?.nickname || '');
-  const [editing, setEditing] = useState(false);
+  /* 用户把识别结果改掉之后，徽标与来源要改口（原型 paintIdentity 的 corrected 状态） */
+  const corrected = !!identity?.nickname && accountName.trim() !== identity.nickname.trim();  const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(identity?.nickname || '');
   const [chosen, setChosen] = useState<PathRef>(initialPath);
   const [annotation, setAnnotation] = useState('');
@@ -158,7 +164,23 @@ export function App(props: AppProps): React.ReactElement {
   const [error, setError] = useState('');
   /* 弹窗打开时把焦点收进对话框：键盘 Tab 从第一颗控件开始，Esc 也能从内部冒泡上来 */
   const dialogRef = useRef<HTMLElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (open) dialogRef.current?.focus(); }, [open]);
+  /* Esc 的兜底：焦点被 Tab 出对话框（落到小红书页面自己的节点上）时，
+     只在 .rn-root 上听 keydown 就听不到了。这里在 document 上再听一遍，
+     但只在「这是红笺自己打开的弹窗」时接管，绝不碰平台的 Esc 行为。 */
+  useEffect(() => {
+    if (!open) return;
+    const onDocKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      if (editing) { setEditing(false); setDraftName(accountName); return; }
+      event.preventDefault();
+      setOpen(false);
+      pushBackFocus();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [open, editing, accountName]);
 
   // 换页面时重置一次：pageKey 变化由外层 key 触发整棵重挂载，这里只同步账号名
   useEffect(() => {
@@ -283,6 +305,12 @@ export function App(props: AppProps): React.ReactElement {
 
   if (kind === 'unknown') return <span className="rn-hidden" />;
 
+  /* 面板关掉/收完之后把焦点还给触发它的那颗入口（原型 close() 同一条规矩）：
+     Tab 不至于掉回页面起点。入口还没渲染出来就什么也不做。 */
+  const pushBackFocus = (): void => {
+    const node = rootRef.current?.querySelector<HTMLElement>('[data-inline-anchor="note"], [data-inline-anchor="profile"], .rn-fab:not([hidden])');
+    node?.focus?.({ preventScroll: true } as FocusOptions);
+  };
   const addAccountTag = (): void => {
     const t = accountTagDraft.trim();
     if (t && !accountTags.includes(t)) setAccountTags([...accountTags, t]);
@@ -339,6 +367,11 @@ export function App(props: AppProps): React.ReactElement {
     </>
   );
 
+  /* 同一屏不出现两个同义入口（原型 inject.css 的 .fab:not(.is-shown)）：
+     作者行入口在视口里（嵌入或浮层）时右下角不再挂第二颗浮标；
+     入口随作者行滚出视口、或这一页压根没有作者行，才由浮标顶上。 */
+  const showFab = !ready || !(inlineFlow || inlineRect);
+
   return (
     <div className="rn-root" onKeyDown={onKeyDown}>
       {/* 嵌入态：按钮渲染进平台那一行里的 Shadow 槽位，位置由那一行决定 */}
@@ -354,9 +387,11 @@ export function App(props: AppProps): React.ReactElement {
       )}
 
       <button
-        className={`rn-fab${saved ? ' rn-fab--done' : ''}`}
+        className={`rn-fab${saved ? ' rn-fab--done' : ''}${showFab ? '' : ' is-off'}`}
         type="button"
         aria-expanded={open}
+        aria-haspopup="dialog"
+        hidden={!showFab}
         aria-label={!ready ? '正在认这条笔记' : saved ? '已收进红笺' : '收藏到红笺'}
         disabled={!ready}
         onClick={() => {
@@ -466,13 +501,16 @@ export function App(props: AppProps): React.ReactElement {
                             <h2 className="rn-section__label">识别到的账号</h2>
                             <span className="rn-section__hint">默认采用 · 可更正</span>
                           </div>
-                          <div className="rn-identity__row">
+                          {/* 改过名要看得出来「这次改的是哪个、原来认成谁」（原型 corrected 状态） */}
+                          <div className="rn-identity__row" data-identity-state={corrected ? 'corrected' : 'default'}>
                             <Avatar src={identity?.avatar || ''} name={accountName} />
                             <span className="rn-identity__name">{accountName || '还没认出来'}</span>
-                            <span className="rn-identity__badge">{status === 'ok' ? '按当前页面' : '待确认'}</span>
+                            <span className="rn-identity__badge">{corrected ? '你改过' : status === 'ok' ? '按当前页面' : '待确认'}</span>
                           </div>
                           <div className="rn-identity__actions">
-                            <p className="rn-identity__hint">不改就收藏；改了，标题也跟着改。</p>
+                            <p className="rn-identity__hint">
+                              {corrected ? `原识别为 ${identity?.nickname || '（没认出来）'}` : '不改就收藏；改了，标题也跟着改。'}
+                            </p>
                             <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={() => setEditing(true)}>
                               不是这个账号？
                             </button>
@@ -856,9 +894,22 @@ export function App(props: AppProps): React.ReactElement {
           </svg>
         </button>
       ))}
+      {/* 右键「记个笔记」/ 主页网格角标的气泡挂在这里 —— 2026-11-30 前它只在「未知页面」
+          分支渲染，笔记页和主页上这两个入口等于死控件（点了什么都不出）。 */}
+      {props.notebook && (
+        <NotebookPop
+          req={props.notebook}
+          board={board}
+          onSubmit={props.onNotebookSubmit}
+          onClose={props.onNotebookClose}
+        />
+      )}
     </div>
   );
 }
+
+/* 「第 N 条记到 …」的回执计数：模块级，跨气泡开关累计（原型 nbState.count） */
+let notebookCount = 0;
 
 /* ============ 记个笔记气泡（右键 / 主页网格角标共用） ============
  * 任何小红书页面都能记：划选的原文并进批注（引文：前缀），账号未知记成
@@ -873,7 +924,11 @@ export function NotebookPop(props: {
   const paths = useMemo(() => listPaths(board), [board]);
   const initialPath = board.lastPath && paths.some(p => p.label === board.lastPath!.label)
     ? board.lastPath : (paths[0] || DEFAULT_PATH);
-  const [chosen, setChosen] = useState<PathRef>(initialPath);
+  /* 网格角标来的气泡：落点恒为「主页主人所在方向 / 主页主人」，不给选（原型 cardPath） */
+  const popsPaths = req.viaCard ? [] : paths;
+  const [chosen, setChosen] = useState<PathRef>(
+    req.viaCard ? (req.cardPath || initialPath) : initialPath
+  );
   const [accountName, setAccountName] = useState(req.author || '随手记');
   const [quote, setQuote] = useState(req.quote);
   const [note, setNote] = useState('');
@@ -890,8 +945,9 @@ export function NotebookPop(props: {
   const submit = async (): Promise<void> => {
     setBusy(true);
     setError('');
-    const annotation = [note.trim(), quote.trim() ? `引文：${quote.trim()}` : '']
-      .filter(Boolean).join('\n');
+    /* 引文与批注分开上报：落库后还认得哪段是原文引用、哪段是我写的（原型两个字段） */
+    const annotation = note.trim();
+    const quoteText = quote.trim();
     const payload: CapturePayload = {
       kind: 'note',
       noteId: req.noteId,
@@ -903,7 +959,8 @@ export function NotebookPop(props: {
       path: chosen,
       annotation,
       tags,
-      starred
+      starred,
+      quote: quoteText
     };
     try {
       const back = await props.onSubmit(payload);
@@ -912,7 +969,8 @@ export function NotebookPop(props: {
         setBusy(false);
         return;
       }
-      setAck(`已记到 ${chosen.label}${req.quote ? '，引文已带上' : ''}${starred ? '，已标星' : ''}`);
+      notebookCount += 1;
+      setAck(`第 ${notebookCount} 条记到 ${chosen.label}${quoteText ? '，引文已带上' : ''}${starred ? '，已标星' : ''}${annotation ? '，批注已带上' : ''}`);
     } catch {
       setError('这次没记上，可以再试一次');
     }
@@ -960,34 +1018,45 @@ export function NotebookPop(props: {
           <div className="rn-section">
             <div className="rn-section__head">
               <h2 className="rn-section__label">这是哪位作者的</h2>
-              <span className="rn-section__hint">不知道就记成随手记</span>
+              <span className="rn-section__hint">{req.viaCard ? '按主页主人' : '不知道就记成随手记'}</span>
             </div>
             <input className="rn-input" value={accountName} aria-label="账号名"
+              readOnly={!!req.viaCard}
               autoComplete="off"
               onChange={e => setAccountName(e.target.value)} />
           </div>
 
-          <div className="rn-section">
-            <div className="rn-section__head">
-              <h2 className="rn-section__label">归到哪里</h2>
-              <span className="rn-section__hint">选一条完整路径</span>
+          {req.viaCard ? (
+            <div className="rn-section">
+              <div className="rn-section__head">
+                <h2 className="rn-section__label">归到哪里</h2>
+                <span className="rn-section__hint">主页上收的，跟着主页主人走</span>
+              </div>
+              <p className="rn-pick__chosen" data-card-chosen aria-live="polite">{chosen.label} / {accountName.trim() || '这个号'}</p>
             </div>
-            <p className="rn-pick__chosen" aria-live="polite">{chosen.label}</p>
-            <div className="rn-pick__list" role="radiogroup" aria-label="记到哪里">
-              {paths.map(p => (
-                <label key={p.label} className={`rn-pick__row${chosen.label === p.label ? ' is-active' : ''}`}>
-                  <input type="radio" name="rn-nb-path" checked={chosen.label === p.label} onChange={() => setChosen(p)} />
-                  <span>{p.label}</span>
-                </label>
-              ))}
-              {paths.length === 0 && (
-                <label className="rn-pick__row is-active">
-                  <input type="radio" name="rn-nb-path" checked readOnly />
-                  <span>{DEFAULT_PATH.label}</span>
-                </label>
-              )}
+          ) : (
+            <div className="rn-section">
+              <div className="rn-section__head">
+                <h2 className="rn-section__label">归到哪里</h2>
+                <span className="rn-section__hint">选一条完整路径</span>
+              </div>
+              <p className="rn-pick__chosen" aria-live="polite">{chosen.label}</p>
+              <div className="rn-pick__list" role="radiogroup" aria-label="记到哪里">
+                {popsPaths.map(p => (
+                  <label key={p.label} className={`rn-pick__row${chosen.label === p.label ? ' is-active' : ''}`}>
+                    <input type="radio" name="rn-nb-path" checked={chosen.label === p.label} onChange={() => setChosen(p)} />
+                    <span>{p.label}</span>
+                  </label>
+                ))}
+                {popsPaths.length === 0 && (
+                  <label className="rn-pick__row is-active">
+                    <input type="radio" name="rn-nb-path" checked readOnly />
+                    <span>{DEFAULT_PATH.label}</span>
+                  </label>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="rn-section">
             <div className="rn-section__head">

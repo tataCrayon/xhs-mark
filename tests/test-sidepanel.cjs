@@ -275,12 +275,12 @@ const seedBoard = {
     }, { timeout: 5000 });
     const archiveView = await tree.evaluate(() => ({
       foot: (document.querySelector('[data-panel-filter-count]') || {}).textContent || '',
-      /* 筛选是给树上色，不是把树换成另一份列表：四层结构必须还在 */
+      /* 2026-11-30 按原型改：筛选是「往里看」——不符合的行 hidden，计数永远等于看得见的行数。
+         未归档 0 篇时树上是空态 + 出口，而不是一排灰行。 */
       treeRows: document.querySelectorAll('.rn-tree .rn-node').length,
-      dimmed: document.querySelectorAll('.rn-tree .rn-node.is-dimmed').length,
       archivedRow: [...document.querySelectorAll('.rn-tree .rn-node--note')].some(n => n.textContent.includes('安静的蓝调色')),
-      archivedDimmed: [...document.querySelectorAll('.rn-tree .rn-node--note')]
-        .filter(n => n.textContent.includes('安静的蓝调色')).some(n => n.classList.contains('is-dimmed')),
+      emptyTitle: (document.querySelector('.rn-empty--inline .rn-empty__title') || {}).textContent || '',
+      emptyAction: (document.querySelector('.rn-empty--inline .rn-btn') || {}).textContent || '',
       writes: (window.__writes || []).filter(w => w['rednote.board.v1']).length,
       archived: (() => {
         const writes = (window.__writes || []).filter(w => w['rednote.board.v1']);
@@ -289,11 +289,12 @@ const seedBoard = {
       })(),
       archiveBtn: document.querySelector('[data-panel-archive]').textContent.trim()
     }));
-    record('侧边栏「归档」落盘，「未归档」在树上把归档的那条变淡（层级与计数都保留）',
+    record('侧边栏「归档」落盘；「未归档」把归档的那条收起来并给出空态出口',
       archiveView.archived.join(',') === 'n1' && archiveView.archiveBtn === '未归档' &&
-      archiveView.foot.includes('没归档的 0 篇') && archiveView.treeRows >= 4 &&
-      archiveView.archivedRow && archiveView.archivedDimmed && archiveView.writes >= 1,
-      `${archiveView.foot.trim()} / 行=${archiveView.treeRows} 淡=${archiveView.dimmed} / 已归档=${archiveView.archived.join(',')}`);
+      archiveView.foot.includes('没归档的 0 篇') && archiveView.treeRows === 0 &&
+      !archiveView.archivedRow && archiveView.emptyTitle === '都归档了' && archiveView.emptyAction === '看全部' &&
+      archiveView.writes >= 1,
+      `${archiveView.foot.trim()} / 行=${archiveView.treeRows} / 空态=${archiveView.emptyTitle}·${archiveView.emptyAction} / 已归档=${archiveView.archived.join(',')}`);
     await tree.evaluate(() => { document.querySelector('[data-view="unarchived"]').click(); });
 
     /* 降级路径：完全没有 chrome 对象时也不能白屏或抛错 */

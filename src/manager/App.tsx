@@ -176,10 +176,49 @@ function accountNodes(board: Board, accountId: string): { domain: DomainNode; di
 
 /* ---- 左栏：内容导航卡 + 最近收藏卡 ---- */
 
+/** 搜索时树里哪些行留下（原型 manager.js filterTree）：自己或下面有命中就留下，
+ *  并把命中分支展开 —— 只筛网格不筛树的话，用户找不到「这个词在哪个账号下」。
+ *  账号 / 分类行自己名字命中时，它下面的东西都算命中（搜账号名要能看见它的笔记）。 */
+function treeMatch(board: Board, query: string): {
+  domains: Set<string>; directions: Set<string>; accounts: Set<string>; notes: Set<string>;
+} {
+  const q = query.trim().toLowerCase();
+  const self = (text: string): boolean => text.toLowerCase().includes(q);
+  const domains = new Set<string>();
+  const directions = new Set<string>();
+  const accounts = new Set<string>();
+  const notes = new Set<string>();
+  for (const d of board.domains) {
+    const dSelf = self(d.name);
+    for (const r of d.directions) {
+      const rSelf = dSelf || self(r.name);
+      for (const a of r.accounts) {
+        const aSelf = rSelf || self(a.name);
+        for (const id of a.noteIds) {
+          const note = board.notes[id];
+          const noteHit = aSelf || (!!note && [note.title, note.annotation, ...note.tags].some(self));
+          if (noteHit) {
+            notes.add(id); accounts.add(a.id); directions.add(r.id); domains.add(d.id);
+          }
+        }
+        /* 0 篇账号自己名字命中也要留：不然搜账号名时它整行消失 */
+        if (aSelf) {
+          accounts.add(a.id); directions.add(r.id); domains.add(d.id);
+        }
+      }
+      if (rSelf) { directions.add(r.id); domains.add(d.id); }
+    }
+    if (dSelf) domains.add(d.id);
+  }
+  return { domains, directions, accounts, notes };
+}
+
 interface EditState { key: string; kind: 'domain' | 'direction' | 'account'; id: string; name: string }
 
 function NavCard(): React.ReactElement {
   const board = useManager(s => s.board);
+  const phase = useManager(s => s.phase);
+  const repoll = useManager(s => s.repoll);
   const expanded = useManager(s => s.expanded);
   const toggle = useManager(s => s.toggle);
   const select = useManager(s => s.select);
@@ -198,6 +237,11 @@ function NavCard(): React.ReactElement {
   const [edit, setEdit] = useState<EditState | null>(null);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
+  const query = useManager(s => s.query);
+  const matches = useMemo(
+    () => (query.trim() ? treeMatch(board, query) : null),
+    [board, query]
+  );
   const [newParent, setNewParent] = useState('');
   const [newName, setNewName] = useState('');
 
@@ -372,16 +416,54 @@ function NavCard(): React.ReactElement {
 
       {adding && <QuickAdd />}
 
-      {board.domains.length === 0 && (
-        <p className="rn-empty__lead" style={{ margin: '12px' }}>
-          这棵树还空着。在小红书笔记详情页点「收藏到红笺」，或去收纳箱把打开中的页面整理进来。
-        </p>
+      {/* 数据四态（原型 states.html §4 的「树」一行）：
+          加载中给骨架、出错说「数据没读出来 · 你的数据没有丢」并给下一步、
+          空态才说「还没收任何东西」。坏数据绝不能显示成空树。 */}
+      {phase.phase === 'loading' && (
+        <div className="rn-skeleton rn-nav__skel" data-skel aria-hidden="true">
+          <span className="rn-skeleton__line" /><span className="rn-skeleton__line" /><span className="rn-skeleton__line" />
+          <span className="rn-skeleton__line" /><span className="rn-skeleton__line" />
+        </div>
+      )}
+      {phase.phase === 'error' && (
+        <div className="rn-state" data-tree-error role="alert">
+          <p className="rn-state__title">数据没读出来</p>
+          <p className="rn-state__text">
+            本机存储这次没有应答，你的数据没有丢。{phase.error ? `（${phase.error}）` : ''}
+          </p>
+          <div className="rn-state__actions">
+            <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-state-retry onClick={repoll}>再读一次</button>
+            <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-state-export
+              onClick={() => {
+                /* 抢救：把存储里现在的东西原样导出，便于人工核对与回灌 */
+                const area = (globalThis as unknown as { chrome?: { storage?: { local?: { get: (k: string) => Promise<Record<string, unknown>> } } } }).chrome?.storage?.local;
+                void area?.get('rednote.board.v1').then(bag => {
+                  download(`红笺-存储原始内容-${new Date().toISOString().slice(0, 10)}.json`,
+                    JSON.stringify(bag || {}, null, 2), 'application/json');
+                });
+              }}>导出备份</button>
+          </div>
+        </div>
+      )}
+      {phase.phase === 'empty' && (
+        <div className="rn-state" data-tree-empty-state>
+          <p className="rn-state__title">还没收任何东西</p>
+          <p className="rn-state__text">在小红书笔记详情页点「收藏到红笺」，或把开着的页面先放进收纳箱，之后慢慢归类。</p>
+          <div className="rn-state__actions">
+            <button className="rn-btn rn-btn--tiny" type="button" data-state-sweep
+              onClick={() => { void sweepOpenTabs().then(reply => {
+                if (!reply) { setNotice('归纳要连上扩展后台：请在扩展里打开这个页面。'); return; }
+                setNotice(`已把 ${reply.added} 个打开中的页面放进收纳箱，跳过 ${reply.skipped} 个。去收纳箱逐条处置。`);
+                if (reply.added > 0) useManager.getState().setView('inbox');
+              }); }}>先放进收纳箱</button>
+          </div>
+        </div>
       )}
 
       <ul className="rn-tree" role="tree" aria-label="红笺的树">
-        {board.domains.map(domain => {
+        {board.domains.filter(domain => !matches || matches.domains.has(domain.id)).map(domain => {
           const dKey = `d:${domain.id}`;
-          const dOpen = expanded[dKey] !== false;
+          const dOpen = matches ? true : expanded[dKey] !== false;
           const notes = domainNotes(board, domain);
           const accountTotal = domain.directions.reduce((n, r) => n + r.accounts.length, 0);
           const dirCount = domain.directions.length;
@@ -417,9 +499,9 @@ function NavCard(): React.ReactElement {
               </div>
               {dOpen && (
                 <ul role="group">
-                  {domain.directions.map(direction => {
+                  {domain.directions.filter(direction => !matches || matches.directions.has(direction.id)).map(direction => {
                     const rKey = `r:${direction.id}`;
-                    const rOpen = expanded[rKey] !== false;
+                    const rOpen = matches ? true : expanded[rKey] !== false;
                     const dirNotes = directionNotes(board, direction);
                     const latestDir = dirNotes.slice().sort((a, b) => b.savedAt - a.savedAt)[0];
                     const accountNames = direction.accounts.map(a => a.name).filter(Boolean);
@@ -456,11 +538,13 @@ function NavCard(): React.ReactElement {
                         </div>
                         {rOpen && (
                           <ul role="group">
-                            {direction.accounts.map(account => {
+                            {direction.accounts.filter(account => !matches || matches.accounts.has(account.id)).map(account => {
                               const aKey = `a:${account.id}`;
-                              const aOpen = expanded[aKey] !== false;
+                              const aOpen = matches ? true : expanded[aKey] !== false;
                               const active = filters.accountId === account.id;
-                              const accountNotes = account.noteIds.map(id => board.notes[id]).filter(Boolean)
+                              const accountNotes = account.noteIds
+                                .filter(id => !matches || matches.notes.has(id))
+                                .map(id => board.notes[id]).filter(Boolean)
                                 .sort((a, b) => b.savedAt - a.savedAt);
                               const previewText = accountNotes.length
                                 ? `${accountNotes.length} 篇笔记${account.annotation ? '，' + account.annotation.slice(0, 18) : ''}`
@@ -553,6 +637,14 @@ function NavCard(): React.ReactElement {
             </li>
           );
         })}
+        {matches && matches.domains.size === 0 && (
+          <li role="treeitem" aria-selected="false">
+            <div className="rn-state" data-tree-empty>
+              <p className="rn-state__title">树里没有匹配的分类或账号</p>
+              <p className="rn-state__text">搜的是笔记标题、账号名、批注和标签。</p>
+            </div>
+          </li>
+        )}
       </ul>
 
       <footer className="rn-nav__foot">
@@ -619,14 +711,22 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [tabNonce, setTabNonce] = useState(0);
+  /* 批注停手 600ms 自动保存（与笔记检查器、原型 manage.js 同一条规矩）：
+     写了没点「存」就切到别的账号，内容不该静默消失。账号标签点一下 / 回车也立刻落库。 */
+  const [noteStatus, setNoteStatus] = useState('自动保存在本机');
   /* 这个号的主页页签：按主页地址认，没有主页地址就按账号 id 认（URL 里带 user/profile/<id>）。
    * hooks 不能放在条件 return 之后，所以先取账号、再判空。 */
   const nodes = accountNodes(board, accountId);
   const head = nodes[0] || null;
+  const account = head?.account;
+  const saveNote = (text: string): void => {
+    if (!account || text.trim() === (account.annotation || '').trim()) return;
+    apply(setAccountAnnotation(board, accountId, text.trim()));
+    setNoteStatus('已存在本机');
+  };
   const profileHref = head?.account.profile?.href || '';
   const liveTab = useLiveTab(profileHref, accountId, tabNonce);
   if (!head) return null;
-  const account = head.account;
   /* 这个号名下的页签已经开着时，「写入之后」是这个页面自己的标题 */
   const accountTitle = makeAccountTabTitle(account.name);
   const facts = accountFacts(board, accountId);
@@ -664,8 +764,13 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
         </div>
         <div className="rn-profile__tags" data-account-tags>
           {(tagDrafts ?? tags).map(t => (
-            <button key={t} className="rn-chip is-on" type="button"
-              onClick={() => setTagDrafts((tagDrafts ?? tags).filter(x => x !== t))}>{t} ×</button>
+            <button key={t} className="rn-chip is-on" type="button" data-account-tag={t}
+              onClick={() => {
+                /* 点 × 立刻从树上摘掉（原型 tagHost：没有「存标签」这一步可忘） */
+                const next = tags.filter(x => x !== t);
+                apply(setAccountTags(board, accountId, next));
+                setTagDrafts(null);
+              }}>{t} ×</button>
           ))}
           <input className="rn-input" style={{ width: 120, minHeight: 32 }} placeholder="加标签"
             value={tagInput} aria-label="加账号标签"
@@ -674,7 +779,12 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
               if (e.key === 'Enter' && tagInput.trim()) {
                 e.preventDefault();
                 const current = tagDrafts ?? tags;
-                if (!current.includes(tagInput.trim())) setTagDrafts([...current, tagInput.trim()]);
+                const t = tagInput.trim();
+                if (!current.includes(t)) {
+                  const next = [...current, t];
+                  apply(setAccountTags(board, accountId, next));
+                  setTagDrafts(null);
+                }
                 setTagInput('');
               }
             }} />
@@ -737,8 +847,10 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
           placeholder="比如：配线留 2cm 余量这条要照抄"
           aria-label="账号批注"
           data-account-note
-          onChange={e => setDraft(e.target.value)}
+          onChange={e => { setDraft(e.target.value); setNoteStatus('正在存…'); }}
+          onBlur={e => saveNote(e.target.value)}
         />
+        <span className="rn-section__hint" data-account-note-status role="status">{noteStatus}</span>
         <div className="rn-rename">
           <button
             className="rn-btn rn-btn--tiny"
@@ -787,11 +899,16 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
             onClick={() => setFilters({ domainId: head.domain.id, directionId: head.direction.id, accountId })}>只看这个账号的笔记</button>
           <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
             onClick={() => { setRenameDraft(account.name); setRenaming(true); }}>给账号改名</button>
+          <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-account-move
+            onClick={() => openDialog('move', { kind: 'account', id: accountId, name: account.name, directionId: head.direction.id })}>换方向…</button>
           <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-account-archive
             onClick={() => {
-              apply(setArchived(board, notes.map(n => n.id), true));
-              setNotice(`已把这个账号的 ${notes.length} 篇归档，在「全部收藏」里还能看到。`);
-            }}>归档 {notes.length} 篇</button>
+              /* 只归档这个号在**当前方向**下的笔记（原型 accountFacts.here）：
+                 同一个号可能挂在两个方向，别的地方的不该跟着一起收起来 */
+              const here = account.noteIds.filter(id => board.notes[id]?.directionId === head.direction.id);
+              apply(setArchived(board, here, true));
+              setNotice(`已把「${head.direction.name}」下这个号的 ${here.length} 篇归档，在「全部收藏」里还能看到。`);
+            }}>归档 {account.noteIds.filter(id => board.notes[id]?.directionId === head.direction.id).length} 篇</button>
           <button className="rn-btn rn-btn--danger rn-btn--tiny" type="button" data-account-delete
             onClick={() => openDialog('delete', { kind: 'account', id: accountId, name: account.name })}>删除账号…</button>
         </div>
@@ -896,6 +1013,14 @@ function ScopeCard({ kind, id }: { kind: 'domain' | 'direction'; id: string }): 
       <div className="rn-block">
         <h3 className="rn-block__head">动作</h3>
         <div className="rn-profile__actions">
+          <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-scope-rename
+            onClick={() => openDialog('rename', { kind, id, name })}>改名…</button>
+          {/* 新建方向跟着当前选中的领域走（原型 openNew 用 selected.path 首段预选），
+              不让它默认落到第一个领域上 —— 在「中国风」里点新建却建到别处是最容易犯的错 */}
+          {domain && (
+            <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-scope-new
+              onClick={() => openDialog('new', { kind: 'domain', id: domain.id, name: domain.name })}>在这里新建方向…</button>
+          )}
           <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-scope-archive
             onClick={() => {
               apply(setArchived(board, notes.map(n => n.id), true));
@@ -1056,6 +1181,8 @@ function NoteInspector({ noteId, onBack }: { noteId: string; onBack: () => void 
 
 function NotesColumn(): React.ReactElement {
   const board = useManager(s => s.board);
+  const phase = useManager(s => s.phase);
+  const repoll = useManager(s => s.repoll);
   const query = useManager(s => s.query);
   const setQuery = useManager(s => s.setQuery);
   const filters = useManager(s => s.filters);
@@ -1063,7 +1190,10 @@ function NotesColumn(): React.ReactElement {
   const apply = useManager(s => s.apply);
   const setNotice = useManager(s => s.setNotice);
   const openMenu = useShell(s => s.openMenu);
-  const [segment, setSegment] = useState<NoteSegment>('scope');
+  /* 分段放进 store：点树上的节点要把它拉回「这个分类」（原型 selectSingle 同一条规矩），
+     所以这里不能再是组件本地状态，否则在「全部收藏」下点某个号会标题变了、列表没变。 */
+  const segment = useManager(s => s.segment);
+  const setSegment = useManager(s => s.setSegment);
   const [revealId, setRevealId] = useState<string | null>(null);
   const selectedNote = useManager(s => s.selectedNote);
   /* 中栏原地读：读着的时候网格壳 display:none（DOM 还在，滚动位置回来就恢复） */
@@ -1090,8 +1220,16 @@ function NotesColumn(): React.ReactElement {
     };
   }, []);
 
-  const scoped = useMemo(() => filterNotes(board, { ...filters, query }), [board, filters, query]);
-  const annotated = useMemo(() => scoped.filter(n => n.annotation), [scoped]);
+  /* 搜索是全库的（原型 visible()：有 query 时忽略当前筛选），不被选中的号收窄 */
+  const scoped = useMemo(() => filterNotes(board, query.trim()
+    ? { domainId: null, directionId: null, accountId: null, annotatedOnly: false, tag: null, query }
+    : { ...filters, query }), [board, filters, query]);
+  /* 「我标注过的」是**全库**的批注，不跟着当前选中收窄（原型 matchesFilter('annotated')
+     只看 hasNote，不调 inScope）—— 在某个号下面点它也应该看得到别处写过的批注。
+     搜索词仍然照常生效。 */
+  const annotated = useMemo(() => filterNotes(board, {
+    domainId: null, directionId: null, accountId: null, annotatedOnly: true, tag: null, query
+  }), [board, query]);
   /* 「全部收藏」按原型连归档一起列（那里写着「在『全部收藏』里还能看到」），
      每个分类都只列未归档的 —— 归档是收起来，不是丢掉。 */
   const list = segment === 'annotated' ? annotated
@@ -1140,7 +1278,7 @@ function NotesColumn(): React.ReactElement {
   const emptyText = query.trim()
     ? `没有匹配「${query.trim()}」的内容。换个关键词，或清空搜索。`
     : segment === 'annotated'
-      ? '当前分类里还没有写过批注的笔记。'
+      ? '还没有写过批注的笔记。在阅读里给一条写一句批注，它就会出现在这里。'
       : noteCount(board) === 0
         ? '还没有收进任何笔记。在小红书笔记详情页点「收藏到红笺」，或去收纳箱整理打开中的页面。'
         : '这个分类还没有笔记。展开其他方向，或从已打开的小红书页面收藏。';
@@ -1186,8 +1324,43 @@ function NotesColumn(): React.ReactElement {
           className={segment === 'all' ? 'is-on' : ''} onClick={() => setSegment('all')}>全部收藏</button>
       </div>
 
-      {list.length === 0 ? (
-        <p className="rn-notes__empty" data-grid-empty>{emptyText}</p>
+      {/* 空态也给出口（原型 states.html：空和出错都要说下一步）：搜不到清搜索，分类空就去收纳箱 */}
+      {list.length === 0 && phase.phase !== 'loading' && phase.phase !== 'error' && (
+        <div className="rn-notes__empty" data-grid-empty>
+          <p style={{ margin: 0 }}>{emptyText}</p>
+          <div className="rn-state__actions" style={{ justifyContent: 'center', marginTop: 10 }}>
+            {query.trim() ? (
+              <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" onClick={clearFilters}>清空搜索</button>
+            ) : (
+              <button className="rn-btn rn-btn--tiny" type="button"
+                onClick={() => useManager.getState().setView('inbox')}>去收纳箱看看</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 数据四态（原型 states.html §4 的「笔记网格」一行）：读数据失败时不能显示成
+          「还没有收进任何笔记」，先给错，再给下一步。 */}
+      {phase.phase === 'error' && (
+        <div className="rn-state" data-grid-error role="alert">
+          <p className="rn-state__title">数据没读出来</p>
+          <p className="rn-state__text">本机存储这次没有应答，你的数据没有丢。{phase.error ? `（${phase.error}）` : ''}</p>
+          <div className="rn-state__actions">
+            <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-state-retry onClick={repoll}>再读一次</button>
+            <button className="rn-btn rn-btn--text rn-btn--tiny" type="button" data-state-export
+              onClick={() => download(`红笺-存储原始内容-${new Date().toISOString().slice(0, 10)}.json`,
+                JSON.stringify(board, null, 2), 'application/json')}>导出备份</button>
+          </div>
+        </div>
+      )}
+      {phase.phase === 'loading' ? (
+        <div className="rn-notecards rn-notecards--skel" data-skel aria-hidden="true">
+          <span className="rn-notecard rn-notecard--skel" /><span className="rn-notecard rn-notecard--skel" />
+          <span className="rn-notecard rn-notecard--skel" />
+        </div>
+      ) : list.length === 0 ? (
+        /* 空态的出口在上面的 data-grid-empty 卡里，这里不再重复说一遍 */
+        <span className="rn-hidden" data-grid-empty-hint />
       ) : (
         <>
           <div className="rn-notecards" data-note-grid>
@@ -1325,6 +1498,13 @@ function ReadView({ note, list, scopeName }: { note: SavedNote; list: SavedNote[
               收藏那一刻页面上还没画出正文（或者是旧数据）。右栏的「打开原页」能去原页读全文。
             </p>
           )}
+          {/* 「记个笔记」带过来的引文：原文的一段，和我的批注分开摆（原型两个字段） */}
+          {note.quote && (
+            <blockquote className="rn-readview__quote" data-read-quote>
+              <span className="rn-readview__quote-label">记下时划的这一段</span>
+              {note.quote}
+            </blockquote>
+          )}
           {note.tags.length > 0 && (
             <div className="rn-tagrow rn-readview__tags" data-read-tags>
               {note.tags.map(t => <span key={t} className="rn-tag">#{t}</span>)}
@@ -1413,13 +1593,34 @@ export function ManagerApp(): React.ReactElement {
         e.preventDefault();
         searchRef.current?.focus();
       }
-      if (e.key === 'Escape' && document.activeElement === searchRef.current) setQuery('');
-      /* 整理模式：Esc 退出（原型侧边栏同一条规则），退出时顺带清空多选 */
-      if (e.key === 'Escape' && organize) setOrganize(false);
+      if (e.key !== 'Escape') return;
+      /* Esc 的优先级（原型 manager.js）：先清搜索 → 再退整理 → 最后清多选。
+         以前只有「焦点在搜索框里」才清词，鼠标点过别处就只能自己点 X。 */
+      if (useManager.getState().query) { setQuery(''); return; }
+      if (organize) { setOrganize(false); return; }
+      if (useManager.getState().multi.length > 0) useManager.getState().clearMulti();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [setQuery, organize, setOrganize]);
+
+  /* 导入 JSON：选文件之外也能直接粘（AI 回灌的常见姿势就是复制一段 JSON） */
+  const [importOpen, setImportOpen] = useState(false);
+  const [importPaste, setImportPaste] = useState('');
+  const [importError, setImportError] = useState('');
+  const doImport = (text: string): void => {
+    try {
+      const verdict = validateBoard(JSON.parse(text));
+      if (!verdict.ok) { setImportError(`这份内容读不进来：${verdict.error}`); return; }
+      apply(verdict.board);
+      setImportOpen(false);
+      setImportPaste('');
+      setImportError('');
+      setNotice('这棵树已经换成本地文件里的内容');
+    } catch {
+      setImportError('这份内容读不进来：不是完整的树');
+    }
+  };
 
   /* 浏览器后退 / 前进 = 换正在读的这条或回到网格（原型 popstate 同一条规矩）；只同步，不重复推地址 */
   useEffect(() => {
@@ -1441,14 +1642,10 @@ export function ManagerApp(): React.ReactElement {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const verdict = validateBoard(JSON.parse(String(reader.result)));
-        if (!verdict.ok) { setNotice(`这份文件读不进来：${verdict.error}`); return; }
-        apply(verdict.board);
-        setNotice('这棵树已经换成本地文件里的内容');
-      } catch {
-        setNotice('这份文件读不进来：不是完整的树');
-      }
+      /* 读进来的内容先写进粘贴框（原型同一条规矩）：出错时用户能就地看见并改 */
+      const text = String(reader.result);
+      setImportPaste(text);
+      doImport(text);
     };
     reader.readAsText(file);
   };
@@ -1498,7 +1695,7 @@ export function ManagerApp(): React.ReactElement {
             <div className="rn-mgr-menu__list" role="menu" aria-label="数据"
               onKeyDown={e => { if (e.key === 'Escape') setDataMenu(false); }}>
               <button className="rn-mgr-menu__item" type="button" role="menuitem" data-import-open
-                onClick={() => { setDataMenu(false); fileRef.current?.click(); }}>导入 JSON…</button>
+                onClick={() => { setDataMenu(false); setImportError(''); setImportOpen(true); }}>导入 JSON…</button>
               <button className="rn-mgr-menu__item" type="button" role="menuitem" data-export-json
                 onClick={() => { setDataMenu(false); download('红笺-这棵树.json', JSON.stringify(board, null, 2), 'application/json'); }}>导出 JSON</button>
               <button className="rn-mgr-menu__item" type="button" role="menuitem" data-export-md
@@ -1605,6 +1802,40 @@ export function ManagerApp(): React.ReactElement {
 
       <LruBar />
       <ManagerToast />
+
+      {/* 导入 JSON（原型 dlg-import）：选文件之外也能直接把内容粘进来 —— AI 回灌的常见姿势。
+          读文件时内容也写进粘贴框，出错就地显示，不跳走。 */}
+      {importOpen && (
+        <div className="rn-modal" role="dialog" aria-modal="true" aria-label="导入 JSON" data-import-form
+          onClick={e => { if (e.target === e.currentTarget) setImportOpen(false); }}>
+          <div className="rn-modal__panel">
+            <div className="rn-modal__head">
+              <div>
+                <p className="rn-modal__title">导入 JSON</p>
+                <p className="rn-card__meta">选一个文件，或者把整份树的内容直接粘进来</p>
+              </div>
+              <button className="rn-modal__close" type="button" aria-label="关闭" onClick={() => setImportOpen(false)}>✕</button>
+            </div>
+            <div className="rn-modal__body">
+              <div className="rn-field">
+                <label className="rn-field__label" htmlFor="rn-import-paste">粘贴内容</label>
+                <textarea className="rn-input rn-textarea" id="rn-import-paste" rows={8} data-import-paste
+                  value={importPaste} onChange={e => { setImportPaste(e.target.value); setImportError(''); }}
+                  placeholder='{"version":1,"domains":[],"notes":{}}' />
+                <span className="rn-section__hint">导入会整棵替换现在这棵树，形状不对会被拒收（不会把现有数据弄丢）。</span>
+              </div>
+              {importError && <p className="rn-notice" role="alert" data-import-error>{importError}</p>}
+            </div>
+            <div className="rn-modal__foot">
+              <button className="rn-btn rn-btn--quiet" type="button" onClick={() => fileRef.current?.click()}>选文件…</button>
+              <span className="rn-spacer" />
+              <button className="rn-btn rn-btn--quiet" type="button" onClick={() => setImportOpen(false)}>取消</button>
+              <button className="rn-btn" type="button" data-import-confirm
+                disabled={!importPaste.trim()} onClick={() => doImport(importPaste)}>导入</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* AI 任务包弹窗（2026-11-28）：技能模板 + 任务 + 数据快照 → 两个文件交给用户的 AI 工具。
           扩展自己不做 AI、不联网；AI 改完的完整 board 走「数据 → 导入 JSON」回灌（过 validateBoard）。 */}

@@ -62,6 +62,8 @@ export const SHEET = `
 .rn-fab--done{background:var(--rn-paper);border-color:var(--rn-rule-strong);color:var(--rn-ink)}
 .rn-fab--done .rn-fab__icon{color:var(--rn-accent)}
 .rn-fab:disabled{cursor:default;opacity:.85}
+/* 作者行入口在视口里时不挂浮标（原型 .fab:not(.is-shown)）：同一屏只有一颗同义入口 */
+.rn-fab.is-off{display:none}
 /* 与平台「关注」同款：白底、1px 品牌红描边、全圆角、34px 高、14px 字号、不加阴影。
    宽度由内边距决定（16px），所以「收进红笺 / 已收进红笺」都只往左长，不会压到「关注」——
    定位用的是「离锚点最近那条边」，不是写死的 left。 */
@@ -232,6 +234,9 @@ export const SHEET = `
 .rn-identity__name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rn-identity__badge{margin-left:auto;flex:none;padding:2px 8px;border-radius:var(--rn-radius-pill);
   background:var(--rn-accent-soft);color:var(--rn-accent);font-size:var(--rn-text-xs)}
+/* 用户改过号：徽标换成实心纸底 + 朱字，一眼看得出「这个是我改的，不是页面认的」 */
+[data-identity-state="corrected"] .rn-identity__badge{background:var(--rn-paper-2);color:var(--rn-ink);
+  box-shadow:inset 0 0 0 1px var(--rn-rule-strong)}
 .rn-identity__actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
 .rn-identity__hint{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
 .rn-identity__form{margin-top:12px;display:grid;gap:8px}
@@ -280,6 +285,23 @@ export const SHEET = `
 .rn-skeleton__line{height:12px;border-radius:6px;background:var(--rn-paper-3)}
 .rn-skeleton__line:nth-child(2){width:72%}
 .rn-skeleton__line:nth-child(3){width:48%}
+/* 首屏读本机数据时的占位（原型 data-skel）：树里几行、网格里几张卡，
+   让「正在读」和「本来就没有」一眼能分开，不闪一屏空态。 */
+.rn-nav__skel{padding:12px}
+.rn-nav__skel .rn-skeleton__line:nth-child(4){width:64%}
+.rn-nav__skel .rn-skeleton__line:nth-child(5){width:36%}
+.rn-notecard--skel{display:block;min-height:196px;padding:0;border:1px solid var(--rn-rule);
+  border-radius:var(--rn-radius-card);background:var(--rn-paper-3);box-shadow:none}
+/* ---- 数据四态里的「出错 / 空」（原型 states.css 的 st-state）---- */
+.rn-state{display:grid;gap:var(--rn-space-xs);align-content:start;margin:12px;padding:var(--rn-space-md);
+  border:1px solid var(--rn-rule);border-radius:var(--rn-radius-card);background:var(--rn-paper-2)}
+.rn-state__title{display:inline-flex;align-items:center;gap:var(--rn-space-xs);margin:0;color:var(--rn-ink);
+  font-weight:600;font-size:var(--rn-text-sm)}
+.rn-state__text{margin:0;color:var(--rn-ink-3);font-size:var(--rn-text-sm);line-height:1.6}
+.rn-state__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rn-space-xs);margin-top:2px}
+/* 只有标题前的标记是红的，说明文字用正文色（原型 states.html §4 的规矩） */
+[data-tree-error] .rn-state__title::before,[data-grid-error] .rn-state__title::before{
+  content:"";width:8px;height:8px;border-radius:50%;background:var(--rn-error)}
 
 /* ---- Toast ---- */
 /* 提示条落在右下角浮标的上方，不盖住「已收进红笺」 */
@@ -300,6 +322,11 @@ export const SHEET = `
 .rn-sp-search input{padding-right:64px;border-radius:var(--rn-radius-pill)}
 .rn-sp-search__kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:1px 6px;
   border:1px solid var(--rn-rule-strong);border-radius:4px;color:var(--rn-muted);font:500 var(--rn-text-xs)/1.4 var(--rn-font);pointer-events:none}
+.rn-sp-search__clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:28px;
+  padding:0 8px;color:var(--rn-ink-2);font-size:16px;line-height:1}
+.rn-sp-search__clear:hover{color:var(--rn-ink);background:var(--rn-paper-2)}
+/* 有自己那颗清空按钮时，关掉浏览器原生的 X，免得一格里两个叉 */
+.rn-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .rn-sp-top__mgr{width:32px;padding:0;display:grid;place-items:center;color:var(--rn-ink-2)}
 .rn-sp-filters{justify-content:space-between;border-bottom:0;padding:0 var(--rn-space-md) var(--rn-space-sm)}
 .rn-sp-filters .rn-count{margin-left:0}
@@ -550,6 +577,11 @@ export const SHEET = `
   white-space:pre-line;overflow-wrap:anywhere}
 .rn-readview__body--missing{padding:var(--rn-space-sm) var(--rn-space-md);border-radius:var(--rn-radius-row);
   background:var(--rn-paper-2);color:var(--rn-muted)}
+/* 「记个笔记」划的那一段引文：和我的批注分开摆，左边一道朱线 */
+.rn-readview__quote{margin:var(--rn-space-md) 0 0;padding:var(--rn-space-sm) var(--rn-space-md);
+  border-left:2px solid var(--rn-accent);background:var(--rn-paper-2);border-radius:0 var(--rn-radius-row) var(--rn-radius-row) 0;
+  color:var(--rn-ink-2);font-size:var(--rn-text-sm);line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.rn-readview__quote-label{display:block;margin-bottom:2px;color:var(--rn-muted);font-size:var(--rn-text-2xs)}
 .rn-readview__tags{margin-top:var(--rn-space-md)}
 .rn-readview__pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--rn-space-md)}
 .rn-readview__page{justify-self:start;max-width:100%;min-width:0}
