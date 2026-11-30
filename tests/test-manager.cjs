@@ -313,6 +313,26 @@ const lastBoard = (page) => page.evaluate(() => {
     record('树上的账号行带一眼可见的粉丝 / 关注',
       stats.inline.includes('251 粉丝') && stats.inline.includes('15 关注'), stats.inline);
 
+    /* 账号卡动作区（2026-11-30 用户反馈「删除找不到」）：归档 / 删除账号要一眼可见，
+     * 删除走「打出名字才解锁」确认框（原型 acct__foot / data-account-delete 同一条规矩） */
+    const acts = await page.evaluate(() => ({
+      archive: !!document.querySelector('[data-account-archive]'),
+      del: !!document.querySelector('[data-account-delete]'),
+      delText: (document.querySelector('[data-account-delete]') || {}).textContent || ''
+    }));
+    record('账号卡动作区有「归档」和「删除账号…」入口',
+      acts.archive && acts.del && acts.delText.includes('删除账号'), JSON.stringify(acts));
+    await page.evaluate(() => { document.querySelector('[data-account-delete]').click(); });
+    await page.waitForFunction(() => !!document.querySelector('[data-dlg-input]'), { timeout: 5000 });
+    const delDlg = await page.evaluate(() => ({
+      title: (document.querySelector('[data-dlg-title]') || {}).textContent || '',
+      copy: (document.querySelector('[data-delete-copy]') || {}).textContent || ''
+    }));
+    record('删除账号弹「打出名字」确认框，写明连带删掉的笔记数',
+      delDlg.title.includes('删除') && delDlg.copy.includes('篇笔记'), JSON.stringify(delDlg));
+    await page.evaluate(() => { document.querySelector('[data-dlg-close]').click(); });
+    await page.waitForFunction(() => !document.querySelector('[data-dlg-input]'), { timeout: 5000 });
+
     /* 改账号批注 → 真的写进 storage.local */
     await page.type('[data-account-note]', '。发货只等一天');
     await page.click('[data-account-note-save]');

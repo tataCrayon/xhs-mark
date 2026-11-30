@@ -2,7 +2,7 @@
 
 > **给下一个接手的 AI / 人：先读这一页，再读 `小红书树状管理插件-需求文档.md`（需求与调研全文，716 行）。**
 > 本文件是**状态快照**：做过什么、定了什么、还差什么、怎么继续。
-> 最后更新：2026-11-28（阅读并进管理页 + 宽屏 rail + 生成 AI 任务包（AI 不进插件），见 §7.53–§7.56）
+> 最后更新：2026-11-30（账号/分类动作区补齐 + 按钮实体化 v0.8.2 + 数据事故卷影恢复，见 §7.57）
 
 ---
 
@@ -1775,3 +1775,35 @@ AI 运行在用户自己的工具里、由用户亲手交出文件。
 
 **版本**：v0.8.0（功能 minor：新能力——把树数据安全地交给外部 AI 整理）。
 改过的断言都是「钉了旧文案 / 旧结构」的那种，改成钉行为（如删领域要打出领域名、统计区不出现平台数字、阅读器经 goManager 去管理页）。
+
+### 7.57 2026-11-30 账号/分类动作区补齐 + 按钮实体化 + v0.8.2
+
+**起因**（用户三条反馈）：① 账号的删除功能找不到在哪；② 按钮不够明显、看起来和文字一样；
+③ 重新设计原型再加到实现里。排查发现这全是**实现漂移**：原型 `manager.html` 的账号/分类页脚
+早就有「改名 / 归档 N 篇 / 删除账号…（danger）」三件套（`data-account-archive` / `data-account-delete` /
+`data-scope-archive` / `data-scope-delete`），实现里一个都没做——删除只在右键菜单里，而右键是隐藏交互。
+
+**实现**
+- `src/manager/App.tsx`：`AccountCard` 动作区补「归档 N 篇」（quiet）+「删除账号…」（danger）；
+  `ScopeCard` 新增「动作」区（归档 N 篇 + 删除领域/方向…）。删除走 shell 既有 `DeleteDialog`
+  （打出名字才解锁，`select(null)` 清理），不新造轮子。danger 按钮永远在一组最末（DESIGN-SYSTEM §2）。
+- `src/styles/sheet.ts` 按钮实体化（用户诉求②，对齐原型 `app.css` 并加强）：
+  `--quiet` 从「透明底 + 灰字」改成 **paper 底 + ink 字 + 600 字重**（现在一眼是按钮）；
+  主按钮加 `--rn-shadow-raised` 与按压位移，hover 由 brightness 改为变 ink（原型同款）；
+  `--danger` 实体化（paper 底 + 红描边红字，hover error-soft）；新增 `--danger-text`（补齐原型四级）；
+  统一 `:focus-visible`。
+- 原型同步（`prototype/manager.html`）：账号/分类页脚的「改名 / 归档」`btn--text` → `btn--quiet`、
+  「删除…」`btn--danger-text` → `btn--danger`——检查器动作区的删除必须是看得见的描边按钮，
+  `danger-text` 只留给列表底部（DESIGN-SYSTEM §2 的分级）。
+- 门禁 +2（管理页行为 66 → **68**）：账号卡动作区有归档/删除入口；删除账号弹「打出名字」确认框
+  并写明连带篇数。测试收尾用 `[data-dlg-close]` 而不是 Escape（Dlg 无全局 Esc 处理，焦点不在
+  输入框时 Esc 无效——真机上输入框 autoFocus 所以没问题）。
+
+**门禁**：`npm test` **21/21**（管理页行为 68/68）。
+
+**版本**：v0.8.2（patch：修复实现漂移 + 按钮可点性，无新能力）。
+
+**背景**（同一天早些时候的数据事故，详见记忆 `unpacked-ext-id-pinned`）：用户 11-28 移除扩展时
+Chrome 物理删除了存储目录，11-30 靠卷影副本 ShadowCopy9 救回（2 领域/17 账号/3 笔记），
+manifest 已加 `key` 钉死扩展 ID（dmjlcbhp…），数据库已换进 Profile 3 / Profile 4 两个档案；
+备份在 `F:\recovery-rednote\`。**规则：更新红笺只用「重新加载」，永远不点「移除」。**

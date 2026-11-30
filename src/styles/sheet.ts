@@ -260,12 +260,16 @@ export const SHEET = `
 .rn-input:hover{border-color:var(--rn-ink-3)}
 .rn-input:focus{outline:2px solid var(--rn-focus);outline-offset:1px;border-color:var(--rn-ink-3)}
 .rn-textarea{min-height:72px;resize:vertical}
-.rn-btn{min-height:32px;padding:0 14px;border:1px solid transparent;border-radius:var(--rn-radius-input);
-  background:var(--rn-accent);color:var(--rn-accent-ink);font-weight:600;font-size:var(--rn-text-sm)}
-.rn-btn:hover{filter:brightness(1.06)}
-.rn-btn--quiet{background:transparent;border-color:var(--rn-rule-strong);color:var(--rn-ink-2);font-weight:500}
+.rn-btn{min-height:32px;padding:0 14px;border:1px solid var(--rn-accent);border-radius:var(--rn-radius-input);
+  background:var(--rn-accent);color:var(--rn-accent-ink);font-weight:600;font-size:var(--rn-text-sm);
+  box-shadow:var(--rn-shadow-raised)}
+.rn-btn:hover{background:var(--rn-ink);border-color:var(--rn-ink);filter:none}
+.rn-btn:active{transform:translateY(1px);box-shadow:none}
+.rn-btn:focus-visible{outline:2px solid var(--rn-focus);outline-offset:1px}
+.rn-btn--quiet{background:var(--rn-paper);border-color:var(--rn-rule-strong);color:var(--rn-ink);font-weight:600;box-shadow:none}
+.rn-btn--quiet:hover{background:var(--rn-paper-2);border-color:var(--rn-ink-3);filter:none}
 .rn-btn--tiny{min-height:32px;padding:0 10px;font-size:var(--rn-text-xs)}
-.rn-btn:disabled{opacity:.5;cursor:not-allowed}
+.rn-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 .rn-chips{display:flex;flex-wrap:wrap;gap:6px}
 .rn-chip{min-height:32px;padding:0 10px;border-radius:var(--rn-radius-pill);border:1px solid var(--rn-rule-strong);
   background:var(--rn-paper);font-size:var(--rn-text-xs)}
@@ -869,6 +873,7 @@ export const SHEET = `
 .rn-profile__tags{display:flex;flex-wrap:wrap;gap:8px;grid-column:1 / -1;margin-top:4px}
 .rn-profile__actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .rn-profile__actions .rn-btn{flex:none}
+.rn-profile__actions .rn-btn--danger{margin-left:auto}
 .rn-avatar-fallback--xl{width:88px;height:88px;font-size:1.75rem}
 .rn-scopecard{display:grid;gap:12px}
 .rn-scopecard__kicker{margin:0;color:var(--rn-muted);font-size:var(--rn-text-xs)}
@@ -1085,11 +1090,13 @@ export const SHEET = `
   border-radius:var(--rn-radius-row);background:var(--rn-error-soft)}
 .rn-reader__confirmtext{margin:0;font-size:var(--rn-text-sm);line-height:1.6}
 .rn-reader__confirmrow{display:flex;justify-content:flex-end;gap:var(--rn-space-xs);margin-top:var(--rn-space-xs)}
-/* 三级 / 危险按钮（DESIGN-SYSTEM §2）：没有框；危险的永远在一组最末 */
+/* 三级 / 危险按钮（DESIGN-SYSTEM §2）：三级没有框但有 hover 底；危险红描边实体化，永远在一组最末 */
 .rn-btn--text{background:transparent;border-color:transparent;color:var(--rn-ink-2);font-weight:500}
 .rn-btn--text:hover{background:var(--rn-paper-3);filter:none}
-.rn-btn--danger{background:transparent;border-color:var(--rn-error);color:var(--rn-error);font-weight:500}
+.rn-btn--danger{background:var(--rn-paper);border-color:var(--rn-error);color:var(--rn-error);font-weight:600;box-shadow:none}
 .rn-btn--danger:hover{background:var(--rn-error-soft);filter:none}
+.rn-btn--danger-text{background:transparent;border-color:transparent;color:var(--rn-error);font-weight:500}
+.rn-btn--danger-text:hover{background:var(--rn-error-soft);filter:none}
 .rn-btn--danger-text{min-height:32px;padding:0 var(--rn-space-xs);background:transparent;border-color:transparent;
   color:var(--rn-error);font-weight:500;font-size:var(--rn-text-sm)}
 .rn-btn--danger-text:hover{background:var(--rn-error-soft);filter:none}

@@ -608,6 +608,7 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
   const setFilters = useManager(s => s.setFilters);
   const apply = useManager(s => s.apply);
   const setNotice = useManager(s => s.setNotice);
+  const openDialog = useShell(s => s.openDialog);
   const [draft, setDraft] = useState<string | null>(null);
   const [tagDrafts, setTagDrafts] = useState<string[] | null>(null);
   const [tagInput, setTagInput] = useState('');
@@ -782,6 +783,13 @@ function AccountCard({ accountId }: { accountId: string }): React.ReactElement |
             onClick={() => setFilters({ domainId: head.domain.id, directionId: head.direction.id, accountId })}>只看这个账号的笔记</button>
           <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button"
             onClick={() => { setRenameDraft(account.name); setRenaming(true); }}>给账号改名</button>
+          <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-account-archive
+            onClick={() => {
+              apply(setArchived(board, notes.map(n => n.id), true));
+              setNotice(`已把这个账号的 ${notes.length} 篇归档，在「全部收藏」里还能看到。`);
+            }}>归档 {notes.length} 篇</button>
+          <button className="rn-btn rn-btn--danger rn-btn--tiny" type="button" data-account-delete
+            onClick={() => openDialog('delete', { kind: 'account', id: accountId, name: account.name })}>删除账号…</button>
         </div>
         {renaming && (
           <div className="rn-rename">
@@ -815,6 +823,8 @@ function ScopeCard({ kind, id }: { kind: 'domain' | 'direction'; id: string }): 
   const board = useManager(s => s.board);
   const select = useManager(s => s.select);
   const setFilters = useManager(s => s.setFilters);
+  const apply = useManager(s => s.apply);
+  const openDialog = useShell(s => s.openDialog);
 
   const domain = kind === 'domain' ? board.domains.find(d => d.id === id) : undefined;
   const direction = kind === 'direction'
@@ -878,6 +888,18 @@ function ScopeCard({ kind, id }: { kind: 'domain' | 'direction'; id: string }): 
           </ul>
         </div>
       )}
+
+      <div className="rn-block">
+        <h3 className="rn-block__head">动作</h3>
+        <div className="rn-profile__actions">
+          <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-scope-archive
+            onClick={() => {
+              apply(setArchived(board, notes.map(n => n.id), true));
+            }}>归档 {notes.length} 篇</button>
+          <button className="rn-btn rn-btn--danger rn-btn--tiny" type="button" data-scope-delete
+            onClick={() => openDialog('delete', { kind, id, name })}>删除{domain ? '领域' : '方向'}…</button>
+        </div>
+      </div>
     </aside>
   );
 }
