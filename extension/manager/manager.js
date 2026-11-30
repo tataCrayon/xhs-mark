@@ -8402,23 +8402,16 @@
       setFlash(`已把「${name}」挂到 ${path.label}，改名在树上按 ✎ 就行。`);
       say(`已添加「${name}」到 ${path.label}。`);
     };
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("details", { className: "rn-quickadd", "data-quickadd": true, children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("summary", { children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-quickadd__icon", "aria-hidden": "true", children: "＋" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: "快速添加账号" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("small", { children: "粘贴主页链接，归到一个方向" })
-        ] })
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { className: "rn-quickadd__form", onSubmit: submit, children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "rn-field__label", htmlFor: "rn-qa-url", children: "主页链接或小红书号" }),
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { className: "rn-quickadd", "data-quickadd": true, onSubmit: submit, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-quickadd__row", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "visually-hidden", htmlFor: "rn-qa-url", children: "主页链接或小红书号" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "input",
           {
             className: "rn-input",
             id: "rn-qa-url",
             "data-quickadd-url": true,
-            placeholder: "主页链接或小红书号",
+            placeholder: "粘贴主页链接或小红书号",
             value: url,
             onChange: (e) => {
               setUrl(e.target.value);
@@ -8426,11 +8419,11 @@
             }
           }
         ),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "rn-field__label", htmlFor: "rn-qa-dest", children: "归到" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "visually-hidden", htmlFor: "rn-qa-dest", children: "归到哪个方向" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("select", { className: "rn-input", id: "rn-qa-dest", "data-quickadd-dest": true, value: label, onChange: (e) => setLabel(e.target.value), children: paths.map((p) => /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: p.label, children: p.label }, p.label)) }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--tiny", type: "submit", "data-quickadd-add": true, children: "添加" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-section__hint", role: "status", "data-quickadd-flash": true, children: flash || "收藏后自动挂到树上，数据只存在本地。" })
-      ] })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-btn rn-btn--tiny", type: "submit", "data-quickadd-add": true, children: "添加" })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-quickadd__hint", role: "status", "data-quickadd-flash": true, children: flash || "只挂在树上，下次打开它的主页时补齐头像和简介；数据只存在本地。" })
     ] });
   }
   function SettingsDialog() {
@@ -9469,6 +9462,7 @@ ${task.trim()}
     const openMenu = useShell((s) => s.openMenu);
     const openDialog = useShell((s) => s.openDialog);
     const [edit, setEdit] = reactExports.useState(null);
+    const [adding, setAdding] = reactExports.useState(false);
     const [creating, setCreating] = reactExports.useState(false);
     const [newParent, setNewParent] = reactExports.useState("");
     const [newName, setNewName] = reactExports.useState("");
@@ -9596,56 +9590,73 @@ ${task.trim()}
     };
     return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "rn-panel rn-nav", "aria-labelledby": "rn-nav-title", "data-nav": true, children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "rn-nav__head", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-nav__heading", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-nav__title", id: "rn-nav-title", children: "内容导航" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-nav__summary", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("strong", { children: [
-              totalNotes,
-              " 篇笔记"
-            ] }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-              accounts,
-              " 个账号"
-            ] }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-              directions,
-              " 个方向"
-            ] })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "rn-nav__title", id: "rn-nav-title", children: "内容导航" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "rn-nav__summary", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("strong", { children: [
+            totalNotes,
+            " 篇"
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+            accounts,
+            " 个账号"
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+            directions,
+            " 个方向"
           ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-nav__actions", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "button",
-            {
-              className: "rn-nav__act",
-              type: "button",
-              "data-new-node": true,
-              onClick: () => openDialog("new"),
-              children: "新建方向"
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "rn-nav__act", type: "button", "data-collapse-all": true, onClick: toggleAll, children: anyOpen ? "全部收起" : "全部展开" })
         ] })
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-nav__legend", "aria-hidden": "true", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-legend__item rn-legend__item--domain", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: "rn-legend__mark" }),
-          "领域"
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-legend__item rn-legend__item--direction", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: "rn-legend__mark" }),
-          "方向"
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-legend__item rn-legend__item--account", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: "rn-legend__mark" }),
-          "账号"
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rn-legend__item rn-legend__item--note", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: "rn-legend__mark" }),
-          "笔记"
-        ] })
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-nav__tools", role: "toolbar", "aria-label": "树的操作", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            type: "button",
+            "data-add-account": true,
+            "aria-expanded": adding,
+            onClick: () => setAdding(!adding),
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { "aria-hidden": "true", children: "＋" }),
+              " 添加账号"
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            type: "button",
+            "data-new-node": true,
+            onClick: () => openDialog("new"),
+            children: "新建方向"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rn-nav__tools-gap" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: `rn-btn rn-btn--tiny${organize ? "" : " rn-btn--quiet"}`,
+            type: "button",
+            "data-organize": true,
+            "aria-pressed": organize,
+            title: organize ? "再按一下退出整理模式（Esc 也行）" : "整理模式：点一下树上的行就是多选，不必按住 ⌘",
+            onClick: () => setOrganize(!organize),
+            children: organize ? "完成整理" : "整理树"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "rn-btn rn-btn--quiet rn-btn--tiny",
+            type: "button",
+            "data-collapse-all": true,
+            onClick: toggleAll,
+            children: anyOpen ? "全部收起" : "全部展开"
+          }
+        )
       ] }),
-      board.domains.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", style: { margin: "4px 12px 12px" }, children: "这棵树还空着。在小红书笔记详情页点「收藏到红笺」，或去收纳箱把打开中的页面整理进来。" }),
+      adding && /* @__PURE__ */ jsxRuntimeExports.jsx(QuickAdd, {}),
+      board.domains.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "rn-empty__lead", style: { margin: "12px" }, children: "这棵树还空着。在小红书笔记详情页点「收藏到红笺」，或去收纳箱把打开中的页面整理进来。" }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "rn-tree", role: "tree", "aria-label": "红笺的树", children: board.domains.map((domain) => {
         const dKey = `d:${domain.id}`;
         const dOpen = expanded[dKey] !== false;
@@ -9876,7 +9887,7 @@ ${task.trim()}
                                   ]
                                 }
                               ),
-                              aOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: accountNotes.map((note) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+                              aOpen && accountNotes.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { role: "group", children: accountNotes.map((note) => /* @__PURE__ */ jsxRuntimeExports.jsx(
                                 "li",
                                 {
                                   role: "treeitem",
@@ -9948,18 +9959,7 @@ ${task.trim()}
           rows,
           " 个账号挂在树上"
         ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            className: "rn-nav__act",
-            type: "button",
-            "data-organize": true,
-            "aria-pressed": organize,
-            title: organize ? "再按一下退出整理模式（Esc 也行）" : "整理模式：点一下树上的行就是多选，不必按住 ⌘",
-            onClick: () => setOrganize(!organize),
-            children: organize ? "完成整理" : "整理树"
-          }
-        )
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "拖动分隔条可调栏宽" })
       ] })
     ] });
   }
@@ -11388,7 +11388,6 @@ ${task.trim()}
       ] }),
       view === "inbox" ? /* @__PURE__ */ jsxRuntimeExports.jsx(InboxView, {}) : /* @__PURE__ */ jsxRuntimeExports.jsxs("main", { className: `rn-mgr${wide ? " rn-mgr--sized" : ""}`, style: layoutVars(layout), children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rn-mgr__tree", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(QuickAdd, {}),
           /* @__PURE__ */ jsxRuntimeExports.jsx(NavCard, {}),
           /* @__PURE__ */ jsxRuntimeExports.jsx(RecentsCard, {})
         ] }),
@@ -12465,30 +12464,19 @@ ${task.trim()}
 /* ---- 左栏的两张卡：内容导航 / 最近收藏 ---- */
 .rn-panel{border:1px solid var(--rn-rule);border-radius:var(--rn-radius-card);background:var(--rn-paper)}
 .rn-nav{padding:0;overflow:hidden}
-.rn-nav__head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:12px 12px 8px}
-.rn-nav__heading{min-width:0}
-.rn-nav__title{margin:0;font-size:var(--rn-text-md);font-weight:600;line-height:1.5}
-.rn-nav__summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:2px 0 0;
-  color:var(--rn-muted);font-size:var(--rn-text-xs)}
-.rn-nav__summary strong{color:var(--rn-ink-2);font-weight:500}
-.rn-nav__summary span::before{content:"";display:inline-block;width:1px;height:10px;margin-right:8px;
-  background:var(--rn-rule-strong);vertical-align:-1px}
-.rn-nav__actions{display:flex;align-items:center;gap:2px;flex:none}
-.rn-nav__act{min-height:32px;padding:0 8px;border:0;border-radius:var(--rn-radius-row);
-  background:transparent;color:var(--rn-muted);font-size:var(--rn-text-xs);white-space:nowrap}
-.rn-nav__act:hover{background:var(--rn-paper-3);color:var(--rn-ink)}
-.rn-nav__act[aria-pressed="true"]{background:var(--rn-accent-soft);color:var(--rn-accent);font-weight:500}
-.rn-nav__legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 12px 8px;
-  padding:8px 0 12px;border-bottom:1px solid var(--rn-rule);color:var(--rn-muted);font-size:var(--rn-text-xs)}
-.rn-legend__item{display:inline-flex;align-items:center;gap:4px}
-.rn-legend__item:not(:first-child)::before{content:"";width:10px;height:1px;margin-right:2px;
-  background:var(--rn-rule-strong)}
-.rn-legend__mark{display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--rn-ink)}
-.rn-legend__item--direction .rn-legend__mark{width:6px;height:6px;border-radius:50%;background:var(--rn-ink-3)}
-.rn-legend__item--account .rn-legend__mark{width:6px;height:6px;border-radius:50%;background:var(--rn-accent)}
-.rn-legend__item--note .rn-legend__mark{width:5px;height:5px;border-radius:1px;background:var(--rn-rule-strong)}
+/* 树头一行装下标题与计数（原型 navigator__head）：标题不折行，计数在后、多了才换行 */
+.rn-nav__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:14px 14px 0}
+.rn-nav__title{margin:0;font-size:var(--rn-text-md);font-weight:600;line-height:1.4;white-space:nowrap}
+.rn-nav__summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin:0;
+  color:var(--rn-muted);font-size:var(--rn-text-xs);font-variant-numeric:tabular-nums}
+.rn-nav__summary strong{color:var(--rn-ink-2);font-weight:600}
+.rn-nav__summary span::before{content:"·";margin-right:6px;color:var(--rn-rule-strong)}
+/* 工具行：四个 32px 按钮一行，改看法的靠右（原型 navigator__tools 同一条排法） */
+.rn-nav__tools{display:flex;align-items:center;gap:4px;padding:10px 12px;
+  border-bottom:1px solid var(--rn-rule)}
+.rn-nav__tools-gap{flex:1 1 auto}
 .rn-nav__foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:8px 12px;border-top:1px solid var(--rn-rule);color:var(--rn-muted);font-size:var(--rn-text-xs)}
+  padding:8px 14px;border-top:1px solid var(--rn-rule);color:var(--rn-muted);font-size:var(--rn-text-xs)}
 .rn-nav__foot-live{display:inline-flex;align-items:center;gap:6px}
 .rn-live-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--rn-success)}
 .rn-nav__new{display:grid;gap:6px;margin:0 12px 10px;padding:10px;border:1px dashed var(--rn-rule-strong);
@@ -12578,21 +12566,12 @@ ${task.trim()}
 .rn-nav .rn-node.is-multi{background:var(--rn-accent-soft);box-shadow:inset 3px 0 var(--rn-accent)}
 .rn-nav .rn-node.is-multi.is-selected{box-shadow:inset 3px 0 var(--rn-brand)}
 .rn-nav .rn-tree[aria-multiselectable="true"]{user-select:none}
-.rn-quickadd{margin-bottom:12px;border:1px solid var(--rn-rule);border-radius:var(--rn-radius-card);
-  background:var(--rn-paper-2);overflow:hidden}
-.rn-quickadd > summary{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;
-  font-size:var(--rn-text-xs);color:var(--rn-ink-2);list-style:none}
-.rn-quickadd > summary::-webkit-details-marker{display:none}
-.rn-quickadd > summary strong{display:block;font-size:var(--rn-text-sm);font-weight:600;color:var(--rn-ink)}
-.rn-quickadd > summary small{display:block;color:var(--rn-muted)}
-/* 展开标记是一个字形，不是一个带底的圆币：22px 的淡红圆底会让「＋」看起来像按钮。
-   用 currentColor 的字形，展开时转 45° 变成 × —— 形态变化本身就是状态。 */
-.rn-quickadd__icon{flex:none;display:grid;place-items:center;width:1em;height:1em;
-  color:var(--rn-ink-3);font-size:var(--rn-text-lg);line-height:1;
-  transition:transform .22s cubic-bezier(.16,1,.3,1),color .22s cubic-bezier(.16,1,.3,1)}
-.rn-quickadd[open] .rn-quickadd__icon{transform:rotate(45deg);color:var(--rn-accent)}
-.rn-quickadd__form{display:grid;gap:6px;padding:0 12px 12px}
-.rn-quickadd__form .rn-btn{justify-self:start}
+/* 快速添加账号：工具行展开的内联面板（原型「添加账号」对话框的内联版），不常驻占位 */
+.rn-quickadd{margin:0;padding:12px;border-bottom:1px solid var(--rn-rule);background:var(--rn-paper-2)}
+.rn-quickadd__row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,120px) auto;gap:6px;align-items:center}
+.rn-quickadd__row .rn-input{min-height:32px;font-size:var(--rn-text-xs)}
+.rn-quickadd__row .rn-btn{white-space:nowrap}
+.rn-quickadd__hint{margin:8px 0 0;color:var(--rn-muted);font-size:var(--rn-text-xs);line-height:1.5}
 
 /* ---- 右键菜单（原型 .menu--float）---- */
 .rn-menu{position:fixed;z-index:50;min-width:168px;padding:4px;border:1px solid var(--rn-rule-strong);
@@ -12938,12 +12917,13 @@ ${task.trim()}
   border-radius:var(--rn-radius-row);background:var(--rn-error-soft)}
 .rn-reader__confirmtext{margin:0;font-size:var(--rn-text-sm);line-height:1.6}
 .rn-reader__confirmrow{display:flex;justify-content:flex-end;gap:var(--rn-space-xs);margin-top:var(--rn-space-xs)}
-/* 三级 / 危险按钮（DESIGN-SYSTEM §2）：三级没有框但有 hover 底；危险红描边实体化，永远在一组最末 */
-.rn-btn--text{background:transparent;border-color:transparent;color:var(--rn-ink-2);font-weight:500}
+/* 三级 / 危险按钮（DESIGN-SYSTEM §2）：三级没有框也没有影，只有 hover 底色；
+   危险红描边实体化，永远在一组最末。框与影都不带 —— 否则次级/三级会被看成输入框。 */
+.rn-btn--text{background:transparent;border-color:transparent;color:var(--rn-ink-2);font-weight:500;box-shadow:none}
 .rn-btn--text:hover{background:var(--rn-paper-3);filter:none}
 .rn-btn--danger{background:var(--rn-paper);border-color:var(--rn-error);color:var(--rn-error);font-weight:600;box-shadow:none}
 .rn-btn--danger:hover{background:var(--rn-error-soft);filter:none}
-.rn-btn--danger-text{background:transparent;border-color:transparent;color:var(--rn-error);font-weight:500}
+.rn-btn--danger-text{background:transparent;border-color:transparent;color:var(--rn-error);font-weight:500;box-shadow:none}
 .rn-btn--danger-text:hover{background:var(--rn-error-soft);filter:none}
 .rn-btn--danger-text{min-height:32px;padding:0 var(--rn-space-xs);background:transparent;border-color:transparent;
   color:var(--rn-error);font-weight:500;font-size:var(--rn-text-sm)}

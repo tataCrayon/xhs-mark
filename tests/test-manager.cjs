@@ -816,7 +816,8 @@ const lastBoard = (page) => page.evaluate(() => {
       `默认 ${archivedDefault.ids.join(',')} / 全部 ${archivedAll.cards} 张 / 角标 ${archivedAll.badge}`);
 
     /* 快速添加账号：粘一个主页链接就挂到树上（不请求主页，只认链接里的 userId） */
-    await page.evaluate(() => { document.querySelector('[data-quickadd]').open = true; });
+    await page.evaluate(() => { document.querySelector('[data-add-account]').click(); });
+    await page.waitForFunction(() => !!document.querySelector('[data-quickadd-url]'), { timeout: 5000 });
     await setField(page, '[data-quickadd-url]', 'https://www.xiaohongshu.com/user/profile/5f1a2b3c4d5e6f708192a3b4');
     await page.evaluate(() => { document.querySelector('[data-quickadd-add]').click(); });
     await page.waitForFunction(() => {

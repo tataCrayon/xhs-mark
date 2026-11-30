@@ -357,7 +357,7 @@ function NewDirectionDialog(): React.ReactElement {
   );
 }
 
-/* ---------- 快速添加账号（原型左上角常驻那一条） ---------- */
+/* ---------- 快速添加账号（左栏工具行「添加账号」展开的内联面板） ---------- */
 
 function QuickAdd(): React.ReactElement {
   const board = useManager(s => s.board);
@@ -385,25 +385,21 @@ function QuickAdd(): React.ReactElement {
     say(`已添加「${name}」到 ${path.label}。`);
   };
   return (
-    <details className="rn-quickadd" data-quickadd>
-      <summary>
-        <span className="rn-quickadd__icon" aria-hidden="true">＋</span>
-        <span><strong>快速添加账号</strong><small>粘贴主页链接，归到一个方向</small></span>
-      </summary>
-      <form className="rn-quickadd__form" onSubmit={submit}>
-        <label className="rn-field__label" htmlFor="rn-qa-url">主页链接或小红书号</label>
-        <input className="rn-input" id="rn-qa-url" data-quickadd-url placeholder="主页链接或小红书号"
+    <form className="rn-quickadd" data-quickadd onSubmit={submit}>
+      <div className="rn-quickadd__row">
+        <label className="visually-hidden" htmlFor="rn-qa-url">主页链接或小红书号</label>
+        <input className="rn-input" id="rn-qa-url" data-quickadd-url placeholder="粘贴主页链接或小红书号"
           value={url} onChange={e => { setUrl(e.target.value); setFlash(''); }} />
-        <label className="rn-field__label" htmlFor="rn-qa-dest">归到</label>
+        <label className="visually-hidden" htmlFor="rn-qa-dest">归到哪个方向</label>
         <select className="rn-input" id="rn-qa-dest" data-quickadd-dest value={label} onChange={e => setLabel(e.target.value)}>
           {paths.map(p => <option key={p.label} value={p.label}>{p.label}</option>)}
         </select>
         <button className="rn-btn rn-btn--tiny" type="submit" data-quickadd-add>添加</button>
-        <p className="rn-section__hint" role="status" data-quickadd-flash>
-          {flash || '收藏后自动挂到树上，数据只存在本地。'}
-        </p>
-      </form>
-    </details>
+      </div>
+      <p className="rn-quickadd__hint" role="status" data-quickadd-flash>
+        {flash || '只挂在树上，下次打开它的主页时补齐头像和简介；数据只存在本地。'}
+      </p>
+    </form>
   );
 }
 

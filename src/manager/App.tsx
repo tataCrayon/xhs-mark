@@ -196,6 +196,7 @@ function NavCard(): React.ReactElement {
   const openMenu = useShell(s => s.openMenu);
   const openDialog = useShell(s => s.openDialog);
   const [edit, setEdit] = useState<EditState | null>(null);
+  const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newParent, setNewParent] = useState('');
   const [newName, setNewName] = useState('');
@@ -344,32 +345,35 @@ function NavCard(): React.ReactElement {
   return (
     <section className="rn-panel rn-nav" aria-labelledby="rn-nav-title" data-nav>
       <header className="rn-nav__head">
-        <div className="rn-nav__heading">
-          <h2 className="rn-nav__title" id="rn-nav-title">内容导航</h2>
-          <p className="rn-nav__summary">
-            <strong>{totalNotes} 篇笔记</strong>
-            <span>{accounts} 个账号</span>
-            <span>{directions} 个方向</span>
-          </p>
-        </div>
-        <div className="rn-nav__actions">
-          <button className="rn-nav__act" type="button" data-new-node
-            onClick={() => openDialog('new')}>新建方向</button>
-          <button className="rn-nav__act" type="button" data-collapse-all onClick={toggleAll}>
-            {anyOpen ? '全部收起' : '全部展开'}
-          </button>
-        </div>
+        <h2 className="rn-nav__title" id="rn-nav-title">内容导航</h2>
+        <p className="rn-nav__summary">
+          <strong>{totalNotes} 篇</strong>
+          <span>{accounts} 个账号</span>
+          <span>{directions} 个方向</span>
+        </p>
       </header>
 
-      <div className="rn-nav__legend" aria-hidden="true">
-        <span className="rn-legend__item rn-legend__item--domain"><i className="rn-legend__mark" />领域</span>
-        <span className="rn-legend__item rn-legend__item--direction"><i className="rn-legend__mark" />方向</span>
-        <span className="rn-legend__item rn-legend__item--account"><i className="rn-legend__mark" />账号</span>
-        <span className="rn-legend__item rn-legend__item--note"><i className="rn-legend__mark" />笔记</span>
+      {/* 工具行（原型 navigator__tools）：新建在上，改看法在右。按钮一律实体化，不做文字链。 */}
+      <div className="rn-nav__tools" role="toolbar" aria-label="树的操作">
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-add-account
+          aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <span aria-hidden="true">＋</span> 添加账号
+        </button>
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-new-node
+          onClick={() => openDialog('new')}>新建方向</button>
+        <span className="rn-nav__tools-gap" />
+        <button className={`rn-btn rn-btn--tiny${organize ? '' : ' rn-btn--quiet'}`} type="button" data-organize
+          aria-pressed={organize}
+          title={organize ? '再按一下退出整理模式（Esc 也行）' : '整理模式：点一下树上的行就是多选，不必按住 ⌘'}
+          onClick={() => setOrganize(!organize)}>{organize ? '完成整理' : '整理树'}</button>
+        <button className="rn-btn rn-btn--quiet rn-btn--tiny" type="button" data-collapse-all
+          onClick={toggleAll}>{anyOpen ? '全部收起' : '全部展开'}</button>
       </div>
 
+      {adding && <QuickAdd />}
+
       {board.domains.length === 0 && (
-        <p className="rn-empty__lead" style={{ margin: '4px 12px 12px' }}>
+        <p className="rn-empty__lead" style={{ margin: '12px' }}>
           这棵树还空着。在小红书笔记详情页点「收藏到红笺」，或去收纳箱把打开中的页面整理进来。
         </p>
       )}
@@ -500,7 +504,9 @@ function NavCard(): React.ReactElement {
                                     <button className="rn-node__edit" type="button" aria-label={`给${account.name}改名`}
                                       onClick={e => { e.stopPropagation(); startRename(aKey, 'account', account.id, account.name); }}>✎</button>
                                   </div>
-                                  {aOpen && (
+                                  {/* 0 篇账号不画那口「笔记井」：空 ul 会只剩一张描边灰条，
+                                      看着像坏掉的控件。没笔记时行尾的预览已经说清了。 */}
+                                  {aOpen && accountNotes.length > 0 && (
                                     <ul role="group">
                                       {accountNotes.map(note => (
                                         <li key={note.id} role="treeitem"
@@ -551,9 +557,7 @@ function NavCard(): React.ReactElement {
 
       <footer className="rn-nav__foot">
         <span className="rn-nav__foot-live"><i className="rn-live-dot" aria-hidden="true" />{rows} 个账号挂在树上</span>
-        <button className="rn-nav__act" type="button" data-organize aria-pressed={organize}
-          title={organize ? '再按一下退出整理模式（Esc 也行）' : '整理模式：点一下树上的行就是多选，不必按住 ⌘'}
-          onClick={() => setOrganize(!organize)}>{organize ? '完成整理' : '整理树'}</button>
+        <span>拖动分隔条可调栏宽</span>
       </footer>
     </section>
   );
@@ -1571,7 +1575,6 @@ export function ManagerApp(): React.ReactElement {
       {view === 'inbox' ? <InboxView /> : (
         <main className={`rn-mgr${wide ? ' rn-mgr--sized' : ''}`} style={layoutVars(layout)}>
           <div className="rn-mgr__tree">
-            <QuickAdd />
             <NavCard />
             <RecentsCard />
           </div>
