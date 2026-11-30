@@ -2,6 +2,7 @@
 
 > **给下一个接手的 AI / 人：先读这一页，再读 `小红书树状管理插件-需求文档.md`（需求与调研全文，716 行）。**
 > 本文件是**状态快照**：做过什么、定了什么、还差什么、怎么继续。
+> 换一台电脑继续开发：先读 [data/README.md](data/README.md)（clone → npm install → `npm test` → 装扩展 → 装回数据）。
 > 最后更新：2026-11-30（原型×实现逐屏复核，修掉 9 个真缺陷 v0.8.4，见 §7.59；上一版左栏内容导航重做 v0.8.3 见 §7.58）
 
 ---
@@ -72,17 +73,22 @@ xhs-mark/
 │   ├── background/service-worker.js  worker 构建产物：开侧边栏 + MAIN world 白名单读取 + 落库 + 标题改写
 │   ├── content/placeholder.js        content script 构建产物：Shadow DOM 注入面板
 │   └── sidepanel/                    React 主界面构建产物 + M0 静态骨架降级 + 自检
+├── data/                             ← 用户真实数据的落地目录（2026-11-30 起）
+│   ├── README.md                     换机器怎么装回来（导入 JSON / 拷 LevelDB / 临时页注入）
+│   └── private/                      已被 .gitignore 排除，不进公开仓库（本机快照放这里）
 ├── tests/                            ← 扩展层门禁，与原型门禁分开
-│   ├── test-invariants.cjs           源码红线 46/46（含 src/ 与五个产物）
+│   ├── test-invariants.cjs           源码红线 43/43（含 src/ 与四个产物）
 │   ├── test-extract.mjs              T2 判据行为 24/24
 │   ├── test-manifest.cjs             权限白名单 8/8
-│   ├── test-sidepanel.cjs            渲染 + 零联网 13/13
-│   ├── test-runtime.mjs              运行链路行为 66/66（含 M3/M4/M5/M7 纯函数）
-│   ├── test-manager.cjs              管理页行为 43/43（2026-11-24）
-│   ├── test-reader.cjs               阅读器行为 25/25（2026-11-24）
-│   ├── verify-live-flow.cjs          真机完整闭环 30/30
-│   └── run-all.mjs                   一键全量验收（npm test 19/19）
-│   └── verify-live-extension.cjs     真实 Chrome 加载 + 侧边栏 19/19
+│   ├── test-columns.mjs              三栏宽度行为
+│   ├── test-sidepanel.cjs            侧边栏渲染 + 零联网 18/18
+│   ├── test-runtime.mjs              运行链路行为 137/137（含 M3/M4/M5/M7 纯函数）
+│   ├── test-manager.cjs              管理页行为 72/72（含数据四态 / 搜索全库 / 删除策略）
+│   ├── test-readview.cjs             管理页原地阅读 29/29
+│   ├── test-content-anchors.cjs      注入层入口位置 14/14
+│   ├── verify-live-flow.cjs          真机完整闭环 42/42
+│   ├── verify-live-extension.cjs     真实 Chrome 加载 + 侧边栏 19/19
+│   └── run-all.mjs                   一键全量验收（npm test 21/21，自动找 Chrome）
 └── src/                              手写源码（见 §7.15 / §7.16）：共享纯函数层（board / views / lru）/ extract 判据 / content 注入面板 / worker / sidepanel / manager 管理页 / reader 阅读器；由 scripts/build.mjs + vite.config.mjs 五次 IIFE 产出覆盖 extension/ 对应路径
 └── .hallmark/
     ├── brand-spec.md                 ← 小红书品牌事实的抓取证据（附来源 URL）

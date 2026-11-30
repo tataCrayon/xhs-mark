@@ -1,21 +1,62 @@
 /* 红笺 · 一键全量验收
  * 用法：npm test
- * 顺序：类型检查 → 构建 → 16 条门禁 → Hallmark 设计体检。任何一步失败即退出 1。
+ * 顺序：类型检查 → 构建 → 20 条门禁 → Hallmark 设计体检。任何一步失败即退出 1。
+ *
+ * 换机器也能跑（2026-11-30）：以前跑不起来只因为环境里缺三样东西 ——
+ *   puppeteer-core（现在写进 devDependencies，npm install 就有）、CHROME_PATH、
+ *   以及 Windows 上要用 npm.cmd / npx.cmd 而不是 npm / npx。
+ * 这里自动探：
+ *   - CHROME_PATH 没设就按平台常见安装位置找一遍（Windows / macOS / Linux）；
+ *   - 有本地 node_modules/puppeteer-core 就不需要 NODE_PATH 了，仍然兼容旧的全局安装。
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const isWin = process.platform === 'win32';
+const npmBin = isWin ? 'npm.cmd' : 'npm';
+const npxBin = isWin ? 'npx.cmd' : 'npx';
+
+/** 找 Chrome：先看环境变量，再按平台常见位置，最后看系统 PATH */
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const candidates = isWin
+    ? [
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+    ]
+    : process.platform === 'darwin'
+      ? [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+      ]
+      : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'];
+  for (const c of candidates) {
+    try { if (c && fs.existsSync(c)) return c; } catch { /* 忽略探测失败 */ }
+  }
+  /* 退一步：让 puppeteer 自己去 PATH 里找，这里只是不给一个错的绝对路径 */
+  return isWin ? 'chrome.exe' : 'google-chrome';
+}
+
 const env = {
   ...process.env,
-  NODE_PATH: process.env.NODE_PATH || 'F:\\ProgrammingEnvironment\\nvm\\v22.17.0\\node_modules',
-  CHROME_PATH: process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+  NODE_PATH: process.env.NODE_PATH
+    || path.join(ROOT, 'node_modules')          // 本地装了就用自己的
+    || '',
+  CHROME_PATH: findChrome()
 };
+if (!fs.existsSync(path.join(ROOT, 'node_modules', 'puppeteer-core')) && !process.env.NODE_PATH) {
+  console.log('提示：没找到 puppeteer-core —— 先跑 `npm install`（它已列在 devDependencies）。');
+}
 
 const steps = [
-  ['类型检查',        ['npx.cmd', ['tsc', '--noEmit']]],
-  ['构建三入口',      ['npm.cmd', ['run', 'build']]],
+  ['类型检查',        [npxBin, ['tsc', '--noEmit']]],
+  ['构建三入口',      [npmBin, ['run', 'build']]],
   ['原型结构',        ['node', ['prototype/.hallmark/audit.cjs']]],
   ['管理页交互',      ['node', ['prototype/.hallmark/test-manage.cjs']]],
   ['多屏交互',        ['node', ['prototype/.hallmark/test-screens.cjs']]],
@@ -38,11 +79,12 @@ const steps = [
                                 '--scope', 'app', '--genre', 'modern-minimal', '--render']]]
 ];
 
+console.log(`Chrome：${env.CHROME_PATH}`);
 let failed = 0;
 for (const [name, [bin, args]] of steps) {
   const r = spawnSync(bin, args, {
     cwd: ROOT, env, encoding: 'utf8', timeout: 300000,
-    shell: process.platform === 'win32'
+    shell: isWin
   });
   const out = ((r.stdout || '') + (r.stderr || '')).trim().split(/\r?\n/).filter(Boolean);
   const tail = out.slice(-1)[0] || '(无输出)';
